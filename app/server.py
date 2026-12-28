@@ -82,6 +82,15 @@ class ObservatoryHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args) -> None:  # journal concis, sans corps
         sys.stderr.write("[observatoire] %s\n" % (fmt % args))
 
+    def handle(self) -> None:
+        # Sur mobile, Safari ferme ou réinitialise souvent une connexion
+        # (arrière-plan iOS, rechargement) avant même la lecture de la
+        # requête : ce n'est pas une erreur de la machine, pas de traceback.
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            self.close_connection = True
+
     def _send(self, status: int, payload: bytes, content_type: str,
               extra: dict | None = None) -> None:
         self.send_response(status)
