@@ -93,7 +93,12 @@ class ObservatoryHandler(BaseHTTPRequestHandler):
             self.send_header(key, value)
         self.end_headers()
         if self.command != "HEAD":
-            self.wfile.write(payload)
+            try:
+                self.wfile.write(payload)
+            except (BrokenPipeError, ConnectionResetError):
+                # Le navigateur a fermé la connexion (fréquent sur mobile) :
+                # ce n'est pas une erreur de la machine.
+                self.close_connection = True
 
     def _send_json(self, status: int, data: dict,
                    extra: dict | None = None) -> None:
