@@ -23,6 +23,9 @@
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 }
 * { box-sizing: border-box; }
+/* L'attribut hidden doit toujours gagner, même sur les composants
+   en display:flex/inline-flex (badges DÉMO, état de vie, panneaux). */
+[hidden] { display: none !important; }
 html { color-scheme: dark; }
 body {
   margin: 0; background: radial-gradient(1100px 520px at 50% -180px, #16302a 0, var(--bg) 55%);

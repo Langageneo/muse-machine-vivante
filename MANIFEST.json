@@ -2,10 +2,10 @@
   "project": "MUSE",
   "version": "0.11.0",
   "title": "MUSE 0.11 — Machine vivante & Observatoire",
-  "created_utc": "2026-12-28T13:35:33.772952+00:00",
+  "created_utc": "2026-12-28T13:49:13.016711+00:00",
   "coverage": "100% des fichiers livrés hors données runtime et hors MANIFEST.json lui-même",
   "file_count": 67,
-  "total_bytes": 674162,
+  "total_bytes": 675228,
   "files": [
     {
       "path": ".env.example",
@@ -39,18 +39,18 @@
     },
     {
       "path": "app/static/app.js",
-      "size_bytes": 60445,
-      "sha256": "f7d45e4b34b378abd4ff2a229475c9b7a5442cc2ced1347441e74455493e07b4"
+      "size_bytes": 61092,
+      "sha256": "59e0ff33d6de58db24f9640b3d5d573d40b2608ee0ce704aea6551df5ad4ada2"
     },
     {
       "path": "app/static/index.html",
-      "size_bytes": 23472,
-      "sha256": "a571b7bbbac5d64b291b9ac220a1c6472264d6b1be2ce07ef81642fb7fea7e5a"
+      "size_bytes": 23710,
+      "sha256": "cc668487af04f3a80e39374ee3168f0ba8ae7e038962cbe56f39292a92cc25af"
     },
     {
       "path": "app/static/styles.css",
-      "size_bytes": 12861,
-      "sha256": "94a92d9ed7dcbdc620725aec2a0f9f0faf4214a70926ac2320d1fe69c30868bf"
+      "size_bytes": 13042,
+      "sha256": "03ca49497395fc11ad2a9e302165a33b23279e761797e5cae91737da4f84d271"
     },
     {
       "path": "docs/API.md",

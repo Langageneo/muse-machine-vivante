@@ -70,6 +70,7 @@
       <button type="submit" class="btn btn-primary">Créer</button>
     </form>
     <p id="status-line" class="status-line" role="status" aria-live="polite"></p>
+    <p id="data-dir-line" class="hint mono"></p>
   </section>
 
   <nav class="tabs" role="tablist" aria-label="Sections de l'Observatoire">
@@ -85,12 +86,15 @@
 
   <!-- ======================= Vue d'ensemble ======================= -->
   <section id="tab-overview" class="tab-panel">
-    <div id="overview-empty" class="card empty" hidden>
-      <h2>Aucune instance pour le moment</h2>
-      <p>Créez une instance ci-dessus, ou lancez le serveur avec <code>--demo</code>
-         pour observer l'instance de démonstration étiquetée DÉMO.</p>
+    <div id="overview-empty" class="card empty">
+      <h2>Aucune instance dans le dossier de données lu par le serveur</h2>
+      <p>Le serveur tourne, mais le dossier indiqué ci-dessus ne contient
+         aucune instance. Vérifiez l'option <code>--data-dir</code> au
+         lancement, ou créez une instance ci-dessus. L'option
+         <code>--demo</code> crée seulement une instance d'accueil
+         étiquetée DÉMO, sans IA.</p>
     </div>
-    <div id="overview-content">
+    <div id="overview-content" hidden>
       <div class="kpi-grid" id="kpi-grid"></div>
       <div class="grid-2">
         <article class="card">

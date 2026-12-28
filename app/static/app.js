@@ -931,13 +931,32 @@ async function loadHealth() {
       ? "Serveur local · " + fmtNum(h.instances) + " instance(s)"
       : "Runtime indisponible";
     pill.className = "pill " + (h.runtime_available ? "pill-ok" : "pill-bad");
+    const dataDirLine = $("data-dir-line");
+    if (dataDirLine) {
+      dataDirLine.textContent = h.data_dir
+        ? "Dossier de données lu par le serveur : " + h.data_dir : "";
+    }
   } catch (e) {
     $("health-pill").textContent = "Serveur injoignable";
     $("health-pill").className = "pill pill-bad";
   }
 }
 async function loadInstances(keepSelection) {
-  const data = await api("/api/instances");
+  let data;
+  try {
+    data = await api("/api/instances");
+  } catch (e) {
+    /* État cohérent même si la liste échoue : pas de badge DÉMO fantôme,
+       pas de formulaires d'instance sans instance. */
+    instances = [];
+    currentId = null;
+    $("instance-select").innerHTML = '<option value="">Aucune instance</option>';
+    $("overview-empty").hidden = false;
+    $("overview-content").hidden = true;
+    $("demo-badge").hidden = true;
+    $("life-badge").hidden = true;
+    throw e;
+  }
   instances = Array.isArray(data.instances) ? data.instances : [];
   const select = $("instance-select");
   const previous = keepSelection ? (currentId || select.value) : null;
