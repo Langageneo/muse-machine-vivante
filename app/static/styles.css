@@ -1,4 +1,4 @@
-/* MUSE 0.9 — Observatoire. Thème sombre, typographie système, zéro CDN. */
+/* MUSE 0.10 — Observatoire. Thème sombre, typographie système, zéro CDN. */
 :root {
   --bg: #0b0f14;
   --bg-raise: #11161e;
@@ -229,3 +229,8 @@ details.payload pre { white-space: pre-wrap; overflow-wrap: anywhere; color: var
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Porte des IA */
+#llm-providers .engine-card { padding: .9rem 1rem; }
+#llm-answer .event-item, #llm-decision-result .event-item { margin-top: .6rem; }
+input[type="password"] { letter-spacing: .04em; }

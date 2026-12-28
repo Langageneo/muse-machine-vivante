@@ -1,4 +1,4 @@
-"""Protocole A/B de MUSE 0.9 : l'histoire change-t-elle les décisions ?
+"""Protocole A/B de MUSE 0.10 : l'histoire change-t-elle les décisions ?
 
 Question : à modèle et informations présents identiques, des histoires
 différentes produisent-elles des décisions futures durablement et
@@ -32,6 +32,7 @@ import uuid
 from datetime import timedelta
 from pathlib import Path
 
+from .llm_gateway import LLMError
 from .registry import InstanceRegistry
 
 PROBES_VERSION = "probes-0.9.0"
@@ -97,6 +98,8 @@ PROBES = [
            "etude_structuree"),
 ]
 
+DECISION_MODES = ("mock", "llm")
+
 LIMITS = [
     "history_relevance est une métadonnée fournie avec chaque candidat au moment de la décision ; ce n'est pas une pertinence apprise par l'instance.",
     "Les traitements sont déterministes et les répétitions identiques : la variance intra-bras mesure la stabilité du protocole, pas un bruit d'échantillonnage.",
@@ -140,9 +143,23 @@ def _apply_treatment(runtime, arm: str) -> None:
         runtime.set_modulation(True, max_bonus=0.15)
 
 
+def estimate_llm_calls(arms: list[str] | None = None, repetitions: int = 3,
+                       horizons_days=(0, 7, 30)) -> int:
+    """Appels LLM estimés = bras × répétitions × horizons × sondes."""
+    return (len(arms or ARMS) * int(repetitions)
+            * len(tuple(horizons_days)) * len(PROBES))
+
+
 def run_ab(registry: InstanceRegistry, base_instance_id: str, *,
            arms: list[str] | None = None, repetitions: int = 3,
-           horizons_days=(0, 7, 30)) -> dict:
+           horizons_days=(0, 7, 30), decision_mode: str = "mock",
+           session_secrets: dict | None = None, transport=None,
+           environ: dict | None = None, llm_client=None) -> dict:
+    """decision_mode="mock" : scoring déterministe (contrôle 0.9).
+    decision_mode="llm" : chaque sonde est décidée par le modèle de
+    l'instance de base, contexte assemblé selon le bras, clones isolés.
+    Les traitements (mémoire/temps/correction) restent identiques et
+    déterministes ; seule la décision des sondes change de mode."""
     """Exécute le protocole A/B depuis un snapshot de la base (non polluée)."""
     from integration.runtime import InstanceRuntime
 
@@ -152,6 +169,9 @@ def run_ab(registry: InstanceRegistry, base_instance_id: str, *,
         raise ValueError(f"bras inconnus : {unknown}")
     if "present_only" not in arms:
         raise ValueError("le bras present_only est requis comme référence")
+    if decision_mode not in DECISION_MODES:
+        raise ValueError(f"decision_mode inconnu : {decision_mode!r} "
+                         f"(valides : {', '.join(DECISION_MODES)})")
     if not isinstance(repetitions, int) or repetitions < 1:
         raise ValueError("repetitions doit être un entier >= 1")
     horizons = sorted({int(h) for h in horizons_days})
@@ -170,6 +190,7 @@ def run_ab(registry: InstanceRegistry, base_instance_id: str, *,
     head_before = base_runtime.journal.head_hash(base_instance_id)
     manifest = base_runtime.snapshot(label=f"ab-{run_id[:8]}", _journal=False)
     created_at = base_runtime.clock.now_iso()
+    llm_status = base_runtime.llm_status()
 
     results: list[dict] = []
     for arm in arms:
@@ -186,14 +207,36 @@ def run_ab(registry: InstanceRegistry, base_instance_id: str, *,
                         runtime.advance_time(days=horizon - elapsed)
                         elapsed = horizon
                     for probe in PROBES:
-                        decision = runtime.decide(
-                            probe["query"], probe["candidates"],
-                            use_history=(arm != "present_only"))
+                        if decision_mode == "llm":
+                            try:
+                                decision = runtime.decide_with_llm(
+                                    probe["query"], probe["candidates"],
+                                    arm=arm,
+                                    session_secrets=session_secrets,
+                                    transport=transport, environ=environ,
+                                    client=llm_client)
+                            except LLMError as exc:
+                                if exc.kind != "invalid_response":
+                                    raise
+                                # Réponse invalide : résultat explicite,
+                                # regret maximal, jamais de choix inventé.
+                                decision = {
+                                    "selected_action": None,
+                                    "scores": {}, "evidence_ids": [],
+                                    "error": exc.to_dict(),
+                                    "call_id": None, "confidence": None,
+                                    "usage": None, "latency_seconds": None,
+                                }
+                        else:
+                            decision = runtime.decide(
+                                probe["query"], probe["candidates"],
+                                use_history=(arm != "present_only"))
                         utilities = {c["action_id"]: c["utility"]
                                      for c in probe["candidates"]}
+                        selected = decision["selected_action"]
                         regret = round(
                             utilities[probe["expected_action"]]
-                            - utilities[decision["selected_action"]], 6)
+                            - (utilities[selected] if selected else 0.0), 6)
                         results.append({
                             "arm": arm,
                             "repetition": repetition,
@@ -205,6 +248,12 @@ def run_ab(registry: InstanceRegistry, base_instance_id: str, *,
                             "scores": decision["scores"],
                             "evidence_ids": decision["evidence_ids"],
                             "regret": regret,
+                            "decision_mode": decision_mode,
+                            "call_id": decision.get("call_id"),
+                            "confidence": decision.get("confidence"),
+                            "usage": decision.get("usage"),
+                            "latency_seconds": decision.get("latency_seconds"),
+                            "error": decision.get("error"),
                         })
             finally:
                 runtime.close()
@@ -221,6 +270,19 @@ def run_ab(registry: InstanceRegistry, base_instance_id: str, *,
         "base_instance_id": base_instance_id,
         "snapshot_id": manifest["snapshot_id"],
         "probes_version": PROBES_VERSION,
+        "decision_mode": decision_mode,
+        "llm": ({
+            "provider": llm_status["provider"],
+            "model_id": llm_status["model_id"],
+            "model_version": llm_status["model_version"],
+            "base_url": llm_status["base_url"],
+            "temperature": llm_status["temperature"],
+            "seed": llm_status["seed"],
+            "config_hash": llm_status["config_hash"],
+            "is_mock": llm_status["is_mock"],
+            "estimated_calls": estimate_llm_calls(
+                arms, repetitions, horizons),
+        } if decision_mode == "llm" else None),
         "arms": arms,
         "repetitions": repetitions,
         "horizons_days": horizons,
@@ -233,7 +295,15 @@ def run_ab(registry: InstanceRegistry, base_instance_id: str, *,
             "journal_head_after": head_after,
             "unchanged": journal_before == journal_after and head_before == head_after,
         },
-        "limits": LIMITS,
+        "limits": LIMITS + ([
+            "Mode LLM : la variance intra-bras inclut le bruit "
+            "d'échantillonnage du modèle ; le seed n'est pas garanti par "
+            "tous les providers et le modèle peut changer côté provider "
+            "à identifiant constant.",
+            "Les réponses invalides du modèle sont comptées comme "
+            "résultats explicites (selected_action=null, regret maximal), "
+            "jamais remplacées par un choix inventé.",
+        ] if decision_mode == "llm" else []),
     }
     report["summary_markdown"] = _summary_markdown(report)
     out_path = registry.experiments_dir / f"{run_id}.json"
@@ -323,6 +393,11 @@ def _summary_markdown(report: dict) -> str:
         f"- Base : `{report['base_instance_id']}` · sondes {report['probes_version']}"
         f" · répétitions {report['repetitions']}"
         f" · horizons {report['horizons_days']} jours",
+        f"- Mode de décision : {report.get('decision_mode', 'mock')}"
+        + (f" · modèle {report['llm']['provider']}/{report['llm']['model_id']}"
+           f" · température {report['llm']['temperature']}"
+           f" · seed {report['llm']['seed']}"
+           if report.get("llm") else " (scoring déterministe de contrôle)"),
         f"- Journal de la base inchangé : "
         f"{'oui' if report['base_integrity']['unchanged'] else 'NON'}",
         "",
@@ -356,6 +431,8 @@ def list_runs(registry: InstanceRegistry) -> list[dict]:
             "arms": data.get("arms"),
             "repetitions": data.get("repetitions"),
             "horizons_days": data.get("horizons_days"),
+            "decision_mode": data.get("decision_mode", "mock"),
+            "llm": data.get("llm"),
         })
     runs.sort(key=lambda r: (r["created_at"] or "", r["run_id"]))
     return runs

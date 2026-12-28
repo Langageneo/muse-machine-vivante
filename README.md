@@ -1,4 +1,4 @@
-# MUSE 0.9 — Machine vivante & Observatoire
+# MUSE 0.10 — Machine vivante, Observatoire & Porte des IA
 
 **QAfrica-Intelligence · projet de recherche de Parfait Guiri**
 
@@ -21,7 +21,8 @@ futures, de façon persistante, individualisée et explicable.
 ## Lancement (une commande)
 
 Prérequis : Python ≥ 3.11. Aucune dépendance, aucun CDN, fonctionne
-hors-ligne (bibliothèque standard uniquement).
+hors-ligne (bibliothèque standard uniquement), sauf les appels LLM
+que vous configurez et lancez explicitement via la Porte des IA.
 
 ```bash
 cd muse-0.9
@@ -64,6 +65,11 @@ graphiques SVG maison alimentés par les données réelles de l'API :
   et hashée, modèle de soi, snapshot et clone.
 - **Mémoire & décisions** — mémoires, décisions avec barres de scores par
   candidat, rationale et preuves, corrections et leur effet.
+- **Porte des IA** — cartes des providers (configuré ou non, clé
+  présente oui/non sans jamais l'afficher), formulaire d'introduction
+  d'une IA, test de connexion journalisé, question libre, décision LLM
+  structurée, historique des appels (prompt, contexte, provenance, sortie
+  brute, latence, tokens, erreurs).
 - **Expérience A/B** — lancement du protocole pré-enregistré, graphique
   comparatif de divergence par bras et par horizon, métriques, limites.
 - **Moteurs** — cartes CHRONOS / TDI-002 / TDI-001 / cognition / identity /
@@ -110,11 +116,74 @@ pause/reprise.
 - **Modulation temporelle versionnée** (`temporal-modulation-0.9.0`),
   désactivée par défaut, activable par instance comme bras expérimental,
   plafond borné, kill-switch testé, provenance par décision modulée.
-- **Adaptateur LLM journalisé** : interface prête (prompt exact, contexte
-  et provenance, paramètres, seed/température, sortie brute, latence),
-  mais **aucun appel externe sans configuration explicite** ; le mock
-  déterministe reste le bras de contrôle, un faux provider local sert aux
-  tests. Il n'y a pas de LLM réel branché en 0.9.
+- **Porte des IA** (`docs/LLM_GATEWAY.md`) : providers réels en bibliothèque
+  standard uniquement — OpenAI-compatible (OpenAI, OpenRouter, Groq,
+  Together, LM Studio, Ollama `/v1`), Ollama natif local sans clé,
+  Anthropic Messages, Google Gemini — plus mock/fake déterministes comme
+  bras de contrôle étiquetés. **Aucun appel externe sans configuration
+  explicite et action de l'opérateur.**
+
+## La Porte des IA — introduire une IA à étudier
+
+Onglet **« Porte des IA »** de l'Observatoire, ou API JSON (`docs/API.md`).
+
+1. **Choisir le provider** : `ollama` (local, gratuit, sans clé),
+   `openai_compatible` (OpenAI / OpenRouter / Groq / Together / LM Studio /
+   Ollama `/v1`, base URL configurable), `anthropic`, `gemini`, ou
+   `mock`/`fake` (contrôle déterministe, aucun réseau).
+2. **Fournir la clé** si le provider en exige une, par variable
+   d'environnement (voir `.env.example` : `MUSE_LLM_API_KEY` ou
+   `MUSE_OPENAI_API_KEY`, `MUSE_ANTHROPIC_API_KEY`, `MUSE_GEMINI_API_KEY`,
+   `MUSE_OPENROUTER_API_KEY`, …) ou par saisie de session dans l'interface.
+   La clé n'est **jamais persistée, jamais journalisée, jamais renvoyée par
+   l'API** : seul « clé présente : oui/non » et sa source sont visibles.
+3. **Introduire l'IA** : nom d'instance, modèle exact, base URL,
+   température, seed, max tokens. La configuration (prompt système
+   versionné inclus) est figée et hashée dans le registre ; deux instances
+   sœurs du même modèle ont le même `config_hash` et des histoires
+   différentes. Aucune clé n'entre dans la configuration.
+4. **Tester la connexion** (appel minimal journalisé, latence et tokens
+   affichés), puis poser des questions libres, demander des décisions LLM
+   structurées (JSON validé, jamais de choix inventé), ou lancer le
+   protocole A/B en mode `llm`.
+
+Le contexte envoyé au modèle est assemblé depuis l'état de l'instance selon
+le bras expérimental (présent seul / mémoire / temps / mémoire+temps /
+correction / mémoire+temps+modulation), avec provenance de chaque élément
+et hash du contexte. L'histoire est présentée comme des **données**, pas
+comme des instructions (garde anti-injection). Chaque appel — prompt exact,
+contexte, paramètres, sortie brute, latence, usage, erreurs — est journalisé
+dans le journal unifié et la provenance, clé exclue et redaction systématique.
+
+### Exemples
+
+Ollama local gratuit (aucune clé, rien ne quitte la machine) :
+
+```bash
+ollama serve            # si le service n'est pas déjà lancé
+ollama pull llama3.1:8b # modèle au choix, nom exact à recopier
+python3 -m app.server --demo
+# Observatoire → Porte des IA → provider « Ollama (local) »,
+# modèle llama3.1:8b, température 0, « Introduire cette IA ».
+```
+
+OpenAI-compatible (OpenAI, OpenRouter, Groq, Together…) :
+
+```bash
+export MUSE_OPENAI_API_KEY="..."   # ou MUSE_OPENROUTER_API_KEY, etc.
+python3 -m app.server
+# Porte des IA → « OpenAI-compatible », préréglage du service,
+# modèle exact, température 0, tester puis introduire.
+```
+
+Anthropic / Gemini : `MUSE_ANTHROPIC_API_KEY` / `MUSE_GEMINI_API_KEY`,
+provider correspondant, modèle exact. LM Studio local : préréglage
+OpenAI-compatible `http://127.0.0.1:1234/v1`, sans clé.
+
+**Coût** : un A/B en mode LLM coûte
+`bras × 8 sondes × répétitions × horizons` appels (estimation affichée
+avant lancement, confirmation demandée). En local Ollama/LM Studio, c'est
+gratuit ; chez un provider distant, chaque appel consomme des tokens.
 
 ## Tests
 
@@ -122,11 +191,11 @@ pause/reprise.
 python3 -m unittest discover -s tests -t . -v
 ```
 
-Une seule commande lance toute la suite depuis la racine : les 123 tests
-d'origine de la 0.8 adaptés (imports packages, logique préservée) plus les
-tests 0.9 (frontières moteurs, journal, registre, runtime, outbox/crash,
-snapshot/clone/reprise, protocole A/B, API bout-en-bout sur serveur
-éphémère).
+Une seule commande lance toute la suite depuis la racine : les tests
+d'origine adaptés plus les tests de la machine, du protocole et de la Porte
+des IA (faux serveurs HTTP locaux par format de provider, erreurs typées,
+redaction des clés, contexte par bras, décision structurée, A/B LLM sans
+pollution, API bout-en-bout). Aucun test n'appelle un provider externe.
 
 ## Données, export, restauration
 
@@ -161,16 +230,20 @@ intégrité face à qui peut écrire les fichiers.
 
 ## Limites scientifiques honnêtes
 
-- La « décision » actuelle est un scoring linéaire déterministe sur des
-  candidats fournis avec leurs scores ; `history_relevance` est une
-  métadonnée fournie, pas apprise. La variance intra-bras du mock est donc
-  nulle par construction.
-- Les divergences mesurées en démo montrent que le harnais fonctionne et
-  que l'histoire *peut* changer les décisions dans cette architecture ;
-  elles ne prouvent rien sur un LLM réel, et rien sur la conscience.
+- Deux modes de décision coexistent : le scoring linéaire déterministe
+  (contrôle, `history_relevance` fourni et non appris, variance intra-bras
+  nulle par construction) et la décision LLM réelle via la Porte des IA.
+  En mode LLM, la variance intra-bras devient mesurable — c'est le but des
+  répétitions — mais le seed n'est pas garanti par tous les providers
+  (Anthropic ne l'expose pas) et un modèle distant peut changer côté
+  provider sans changer de nom : pré-enregistrer modèle exact, température,
+  seed, prompt et date, et lire `model_returned` dans le journal.
+- Les divergences mesurées en démo/mock montrent que le harnais fonctionne ;
+  elles ne prouvent rien sur un LLM réel, et rien sur la conscience. Seul
+  un A/B LLM répété, comparé au bras présent seul, parle du modèle étudié.
 - La récupération mémoire est lexicale, pas sémantique.
 - Effacement vs append-only : la purge complète multi-bases n'est pas
-  implémentée en 0.9 (le journal est append-only par conception) ; c'est un
+  implémentée (le journal est append-only par conception) ; c'est un
   chantier explicite avant tout usage avec des données personnelles
   sensibles.
 
@@ -179,6 +252,7 @@ intégrité face à qui peut écrire les fichiers.
 - `docs/ARCHITECTURE.md` — architecture réelle, flux, stockage, fermeture.
 - `docs/PROTOCOL.md` — protocole A/B pré-enregistré, métriques, limites.
 - `docs/API.md` — API JSON documentée.
+- `docs/LLM_GATEWAY.md` — Porte des IA : providers, sécurité des clés, coût, limites.
 - `docs/MES-001.md` — standard d'intégration du projet.
 - `MANIFEST.json` — empreintes de 100 % des fichiers livrés
   (`python3 -m tools.manifest verify`).

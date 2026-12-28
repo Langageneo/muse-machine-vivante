@@ -1,4 +1,4 @@
-"""Journal unifié append-only de MUSE 0.9 (``experiment.sqlite``).
+"""Journal unifié append-only de MUSE 0.10 (``experiment.sqlite``).
 
 Chaque fait significatif d'une instance y entre une fois, avec une révision
 monotone par instance et une chaîne SHA-256 (``prev_hash``/``hash``) calculée

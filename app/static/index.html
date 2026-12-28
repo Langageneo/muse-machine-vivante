@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MUSE — Observatoire</title>
-<meta name="description" content="Observatoire local de MUSE 0.9 : trajectoire, histoire, mémoire, décisions et protocole A/B d'une instance expérimentale.">
+<meta name="description" content="Observatoire local de MUSE 0.10 : Porte des IA, trajectoire, histoire, mémoire, décisions et protocole A/B d'une instance expérimentale.">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <div>
         <p class="brand-name">MUSE <span class="brand-sub">— Observatoire</span></p>
-        <p class="brand-org">QAfrica-Intelligence · version 0.9</p>
+        <p class="brand-org">QAfrica-Intelligence · version 0.10 — La Porte des IA</p>
       </div>
     </div>
     <div class="topbar-status">
@@ -78,6 +78,7 @@
     <button type="button" role="tab" class="tab" data-tab="history" aria-selected="false">Histoire</button>
     <button type="button" role="tab" class="tab" data-tab="identity" aria-selected="false">État &amp; identité</button>
     <button type="button" role="tab" class="tab" data-tab="memory" aria-selected="false">Mémoire &amp; décisions</button>
+    <button type="button" role="tab" class="tab" data-tab="llm" aria-selected="false">Porte des IA</button>
     <button type="button" role="tab" class="tab" data-tab="ab" aria-selected="false">Expérience A/B</button>
     <button type="button" role="tab" class="tab" data-tab="engines" aria-selected="false">Moteurs</button>
   </nav>
@@ -318,6 +319,97 @@
     </article>
   </section>
 
+
+  <!-- ======================= Porte des IA ======================= -->
+  <section id="tab-llm" class="tab-panel" hidden>
+    <article class="card">
+      <h2>La Porte des IA — introduire un modèle dans la machine</h2>
+      <p class="hint">Chaque IA introduite devient une instance : modèle exact,
+         paramètres figés et hashés, prompt système versionné, histoire propre.
+         Deux instances sœurs du même modèle partagent la configuration,
+         jamais l'histoire. Les clés vivent dans l'environnement ou la session
+         locale — jamais persistées, jamais journalisées, jamais affichées.</p>
+      <div id="llm-providers" class="engines-grid"></div>
+    </article>
+
+    <div class="grid-2">
+      <article class="card">
+        <h2>Introduire une IA</h2>
+        <form id="llm-introduce-form">
+          <label for="llm-name">Nom de l'instance</label>
+          <input id="llm-name" type="text" maxlength="120" required
+                 placeholder="ex. Instance A — modèle local">
+          <label for="llm-provider">Provider</label>
+          <select id="llm-provider"></select>
+          <label for="llm-preset">Préréglage (OpenAI-compatible)</label>
+          <select id="llm-preset"></select>
+          <label for="llm-model">Modèle exact (model_id)</label>
+          <input id="llm-model" type="text" maxlength="200" required
+                 placeholder="ex. llama3.1:8b, gpt-…, claude-…, gemini-…">
+          <label for="llm-base-url">Base URL</label>
+          <input id="llm-base-url" type="text" maxlength="500"
+                 placeholder="défaut du provider si vide">
+          <div class="inline-form">
+            <div class="field">
+              <label for="llm-temperature">Température (0–2)</label>
+              <input id="llm-temperature" type="number" min="0" max="2" step="0.1" value="0">
+            </div>
+            <div class="field">
+              <label for="llm-seed">Seed (optionnel)</label>
+              <input id="llm-seed" type="number" step="1" placeholder="—">
+            </div>
+            <div class="field">
+              <label for="llm-max-tokens">Max tokens</label>
+              <input id="llm-max-tokens" type="number" min="1" max="32768" step="1" value="512">
+            </div>
+            <div class="field">
+              <label for="llm-clock">Horloge</label>
+              <select id="llm-clock">
+                <option value="virtual" selected>Virtuelle</option>
+                <option value="real">Réelle</option>
+              </select>
+            </div>
+          </div>
+          <label for="llm-api-key">Clé API (session locale uniquement, jamais persistée)</label>
+          <input id="llm-api-key" type="password" autocomplete="off"
+                 placeholder="Laisser vide si variable d'environnement ou modèle local">
+          <div class="btn-row">
+            <button type="button" id="llm-test-btn" class="btn">Tester la connexion</button>
+            <button type="submit" class="btn btn-primary">Introduire cette IA</button>
+          </div>
+          <p id="llm-test-result" class="status-line" role="status" aria-live="polite"></p>
+        </form>
+      </article>
+
+      <article class="card">
+        <h2>Parler au modèle de l'instance</h2>
+        <div id="llm-current" class="mini-list"></div>
+        <form id="llm-ask-form">
+          <label for="llm-arm">Bras de contexte</label>
+          <select id="llm-arm"></select>
+          <label for="llm-question">Question libre (journalisée)</label>
+          <textarea id="llm-question" rows="3" maxlength="8000" required
+            placeholder="Le contexte d'histoire assemblé selon le bras accompagnera la question."></textarea>
+          <button type="submit" class="btn btn-primary">Demander au modèle</button>
+        </form>
+        <div id="llm-answer" class="mini-list"></div>
+        <h3>Décision LLM structurée</h3>
+        <p class="hint">Utilise la question et les candidats de l'onglet
+           Mémoire &amp; décisions. Réponse JSON validée ; invalide = erreur
+           journalisée, jamais de choix inventé.</p>
+        <button type="button" id="llm-decide-btn" class="btn">Décider avec le modèle</button>
+        <div id="llm-decision-result" class="mini-list"></div>
+      </article>
+    </div>
+
+    <article class="card">
+      <h2>Appels LLM journalisés</h2>
+      <p class="hint">Prompt exact, contexte et provenance, sortie brute,
+         latence, tokens, erreurs. La clé n'y figure jamais.</p>
+      <div id="llm-calls"></div>
+    </article>
+  </section>
+
   <!-- ======================= Expérience A/B ======================= -->
   <section id="tab-ab" class="tab-panel" hidden>
     <article class="card">
@@ -333,12 +425,20 @@
         </fieldset>
         <div class="inline-form">
           <div class="field">
+            <label for="ab-mode">Mode de décision</label>
+            <select id="ab-mode">
+              <option value="mock" selected>Mock déterministe (contrôle, gratuit)</option>
+              <option value="llm">Modèle LLM de l'instance (Porte des IA)</option>
+            </select>
+          </div>
+          <div class="field">
             <label for="ab-repetitions">Répétitions par bras</label>
             <input id="ab-repetitions" type="number" min="1" max="10" step="1" value="3">
           </div>
           <button type="submit" class="btn btn-primary" id="ab-run-btn">Lancer le protocole</button>
         </div>
       </form>
+      <p id="ab-cost" class="hint" role="note"></p>
       <p id="ab-status" class="status-line" role="status" aria-live="polite"></p>
     </article>
     <article class="card" id="ab-result-card" hidden>
@@ -379,7 +479,7 @@
   </section>
 
   <footer class="footer">
-    <p>MUSE 0.9 · Observatoire local — aucune donnée ne quitte cette machine.
+    <p>MUSE 0.10 · Observatoire local — les clés ne quittent jamais cette machine ; seuls les appels LLM que vous lancez partent vers le provider choisi.
        Instrument expérimental : trajectoire ≠ conscience.</p>
   </footer>
 </main>

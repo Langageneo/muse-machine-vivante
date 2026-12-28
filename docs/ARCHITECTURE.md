@@ -1,13 +1,13 @@
-# Architecture MUSE 0.9 — état réel
+# Architecture MUSE 0.10 — état réel
 
-Version 0.9.0. Bibliothèque standard Python ≥ 3.11 uniquement, zéro
+Version 0.10.0 — « La Porte des IA ». Bibliothèque standard Python ≥ 3.11 uniquement, zéro
 dépendance, zéro CDN, fonctionne hors-ligne. Conventions : SQLite, UUID,
 SHA-256, UTC aware normalisé, dataclasses immuables, `threading.RLock`,
 identité d'instance distincte de l'identité du modèle.
 
 ## Principe
 
-La 0.9 ne réécrit pas les noyaux 0.8 (CHRONOS, TDI-002, cognition v0.6) :
+La 0.10 ne réécrit pas les noyaux 0.8 (CHRONOS, TDI-002, cognition v0.6) :
 elle les corrige aux frontières et ajoute une **couche expérimentale
 versionnée** (`experiment/`) reliant les quatre dimensions :
 
@@ -28,8 +28,9 @@ engines/
   cognition/    mémoire, scoring auditable, corrections, modèle de soi (v0.6)
   identity/     identité d'instance, chaîne SHA-256 par instance
   temporal/     TDI-001 (journal temporel), TDI-002 (sessions à bail, échéances)
-experiment/     couche 0.9 : horloge virtuelle, journal unifié, registre
-                d'instances, modulation, protocole A/B, adaptateur LLM
+experiment/     couche expérimentale : horloge virtuelle, journal unifié,
+                registre d'instances, modulation, protocole A/B,
+                Porte des IA (llm_gateway, llm_context, llm_adapter)
 integration/    InstanceRuntime : alimente réellement tous les moteurs
 provenance/     registre append-only chaîné SHA-256
 scripts/        seed de démonstration DÉMO reproductible
@@ -133,10 +134,23 @@ Kill-switch : `set_modulation(False)` journalisé, effet immédiat, testé.
 
 ## Ce qui n'est pas là (honnêtement)
 
-- Aucun LLM réel branché : mock déterministe + interface d'adaptateur
-  journalisée, aucun appel externe sans configuration explicite.
+- LLM réel uniquement via la Porte des IA, sur configuration explicite et
+  action de l'opérateur ; mock/fake restent les bras de contrôle. Aucun
+  streaming, pas d'outils/fonctions du modèle, pas de vision : texte seul.
+  Voir `docs/LLM_GATEWAY.md`.
 - Pas de purge complète multi-bases (journal append-only par conception).
 - Pas d'authentification : instrument local loopback uniquement.
 - Chaînes SHA-256 non signées/non ancrées : cohérence interne, pas preuve
   d'intégrité face à un accès fichier.
 - Récupération mémoire lexicale, pas sémantique.
+
+## Porte des IA (0.10)
+
+`experiment/llm_gateway.py` (providers, secrets, redaction, erreurs typées),
+`experiment/llm_context.py` (assemblage de contexte par bras, provenance,
+anti-injection), `experiment/llm_adapter.py` (compatibilité journalisée).
+Le runtime expose `ask_llm`, `decide_with_llm`, `test_llm_connection`,
+`llm_calls` ; chaque appel entre au journal unifié et alimente identity,
+provenance, CHRONOS et TDI, clé exclue. Le protocole A/B accepte
+`decision_mode="llm"` sur les mêmes clones isolés. Détail :
+`docs/LLM_GATEWAY.md`.

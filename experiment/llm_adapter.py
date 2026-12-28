@@ -1,7 +1,7 @@
 """Adaptateur LLM journalisé — aucun appel externe implicite.
 
 Sans provider configuré, ``call()`` lève une ``RuntimeError`` explicite :
-MUSE 0.9 ne contacte jamais un modèle « en douce ». Avec un provider
+MUSE ne contacte jamais un modèle « en douce ». Avec un provider
 (callable ``request -> dict`` ou objet ``generate(prompt, context=...)``),
 chaque appel est journalisé intégralement via le callback fourni :
 prompt, contexte, provenance du contexte, paramètres, seed, température,
@@ -16,6 +16,8 @@ import time
 import uuid
 from dataclasses import asdict, dataclass, field
 from typing import Any, Callable
+
+from .llm_gateway import redact_secrets
 
 
 @dataclass(frozen=True)
@@ -120,7 +122,7 @@ class JournalizedLLMAdapter:
             provider_label=str(label),
             fake=fake,
         )
-        payload = record.to_dict()
+        payload = redact_secrets(record.to_dict())
         if self.journal_append is not None:
             self.journal_append(event_type="llm_call", payload=payload)
         return payload

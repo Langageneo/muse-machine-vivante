@@ -1,3 +1,8 @@
+# Secrets — jamais versionnés (.env.example seul est livré)
+.env
+.env.*
+!.env.example
+
 # Données runtime — jamais livrées, jamais versionnées
 data/
 *.sqlite

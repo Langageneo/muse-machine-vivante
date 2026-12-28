@@ -1,9 +1,9 @@
-# API JSON — Observatoire MUSE 0.9
+# API JSON — Observatoire MUSE 0.10
 
 Base locale : `http://127.0.0.1:8765` (loopback uniquement, contrôle
 Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
 `{"error": {"code": "...", "message": "..."}}` avec codes 400/403/404/
-405/409/413/500, jamais de stacktrace. Champs inconnus rejetés,
+401/403/404/405/409/413/429/500/502/504, jamais de stacktrace. Champs inconnus rejetés,
 `instance_id` au format UUID, `limit`/`offset` bornés.
 
 ## Lecture
@@ -21,12 +21,14 @@ Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
 | `GET /api/instances/<id>/export` | export JSON complet de l'instance |
 | `GET /api/ab` | runs A/B précédents (résumés) |
 | `GET /api/ab/<run_id>` | rapport A/B complet |
+| `GET /api/llm/providers` | providers de la Porte des IA : état, clé présente oui/non + source (jamais la clé), préréglages, variables d'environnement |
+| `GET /api/instances/<id>/llm/calls?limit` | appels LLM journalisés (prompt, contexte, provenance, sortie, latence, tokens, erreurs) |
 
 ## Actions
 
 | Route | Corps | Effet |
 |---|---|---|
-| `POST /api/instances` | `{name, user_id?, model_id?, provider?, model_version?, clock_mode?, demo?}` | crée une instance (201) |
+| `POST /api/instances` | `{name, user_id?, model_id?, provider?, model_version?, clock_mode?, demo?, llm?}` | crée une instance (201) ; `llm` introduit une IA (voir ci-dessous) |
 | `POST /api/instances/<id>/interact` | `{text, actor?}` | interaction journalisée, moteurs alimentés |
 | `POST /api/instances/<id>/remember` | `{kind, content, importance?}` | mémoire persistée (201) |
 | `POST /api/instances/<id>/decide` | `{query, candidates:[{action_id, description, present_relevance, history_relevance?, risk?, feasibility?, temporal_fit?}], use_history?}` | décision auditée |
@@ -39,7 +41,12 @@ Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
 | `POST /api/instances/<id>/clone` | `{name?}` | clone isolé, nouvel UUID (201) |
 | `POST /api/instances/<id>/pause` | `{}` | pause propre |
 | `POST /api/instances/<id>/resume` | `{}` | reprise |
-| `POST /api/ab` | `{base_instance_id, arms?, repetitions?, horizons_days?}` | run du protocole A/B (201) |
+| `POST /api/ab` | `{base_instance_id, arms?, repetitions?, horizons_days?, decision_mode?}` | run du protocole A/B (201) ; `decision_mode` : `mock` (défaut) ou `llm` |
+| `POST /api/llm/session` | `{provider, api_key}` | clé en mémoire de session uniquement, jamais persistée ni renvoyée |
+| `POST /api/llm/session/clear` | `{provider?}` | efface la ou les clés de session |
+| `POST /api/llm/test` | `{provider, model_id, base_url?, temperature?, seed?, max_tokens?, api_key?, instance_id?}` | appel minimal de test ; journalisé si `instance_id` fourni, sinon `journalized: false` |
+| `POST /api/instances/<id>/llm/ask` | `{question, arm?}` | question libre au modèle, contexte selon le bras, journalisée |
+| `POST /api/instances/<id>/llm/decide` | `{query, candidates, arm?}` | décision LLM structurée validée ; invalide = erreur journalisée, aucun choix inventé |
 
 Les scores des candidats sont des nombres entre 0 et 1, 1 à 20 candidats,
 `action_id` uniques. `kind` de mémoire : `preference`, `correction`,
@@ -49,3 +56,21 @@ Les scores des candidats sont des nombres entre 0 et 1, 1 à 20 candidats,
 
 Liste blanche stricte : `/`, `/index.html`, `/app.js`, `/styles.css`.
 Tout le reste (sauvegardes, données, traversal) renvoie 404.
+
+## Porte des IA
+
+Objet `llm` à la création d'instance : `{provider, model_id, model_version?,
+base_url?, temperature?, seed?, max_tokens?, timeout_seconds?,
+system_prompt?, system_prompt_version?}`. Providers : `mock`, `fake`,
+`openai_compatible`, `ollama`, `anthropic`, `gemini`. La configuration est
+figée et hashée (`config_hash`) ; tout champ de secret (`api_key`, `token`,
+…) est rejeté en 400. Les clés viennent de l'environnement
+(`MUSE_LLM_API_KEY`, `MUSE_OPENAI_API_KEY`, `MUSE_ANTHROPIC_API_KEY`,
+`MUSE_GEMINI_API_KEY`, `MUSE_OPENROUTER_API_KEY`, …) ou de
+`POST /api/llm/session` ; elles ne sont jamais persistées, journalisées ni
+renvoyées. Bras de contexte (`arm`) : `present_only`, `memory`, `time`,
+`memory_time`, `correction`, `memory_time_modulation`.
+
+Erreurs LLM : code `llm_<kind>` (`llm_auth` 401, `llm_rate_limit` 429,
+`llm_timeout` 504, `llm_not_configured` 409, `llm_validation` 400, autres
+502), provider inclus, message sans secret. Voir `docs/LLM_GATEWAY.md`.

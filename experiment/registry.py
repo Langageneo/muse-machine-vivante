@@ -1,4 +1,4 @@
-"""Registre des instances MUSE 0.9 (``registry.sqlite``).
+"""Registre des instances MUSE 0.10 (``registry.sqlite``).
 
 Une instance n'est pas un modèle : c'est un individu expérimental défini par
 un modèle figé, une configuration hashée, une horloge et un répertoire de
@@ -16,6 +16,7 @@ from pathlib import Path
 
 from .clock import VirtualClock
 from .journal import canonical_hash, canonical_json
+from .llm_gateway import LLMConfig, assert_no_secret_keys
 from .modulation import DEFAULT_MAX_BONUS, POLICY_VERSION
 
 _UPDATABLE = ("life_state", "clock", "modulation", "name", "demo")
@@ -103,9 +104,23 @@ class InstanceRegistry:
             raise ValueError("name requis")
         if clock_mode not in VirtualClock.MODES:
             raise ValueError(f"clock_mode inconnu : {clock_mode!r}")
-        config = {} if config is None else config
+        config = {} if config is None else dict(config)
         if not isinstance(config, dict):
             raise TypeError("config doit être un dict")
+        # Aucun secret ne doit jamais entrer dans le registre persistant.
+        assert_no_secret_keys(config)
+        if "llm" in config and config["llm"] is not None:
+            # Introduction d'une IA : configuration LLM figée et hashée.
+            # Le prompt système est stocké (ce n'est pas un secret) pour
+            # rejouer exactement le même appel ; la clé, jamais.
+            llm = LLMConfig.from_dict(config["llm"])
+            provider = llm.provider
+            model_id = llm.model_id
+            if llm.model_version:
+                model_version = llm.model_version
+            config["llm"] = {**llm.public_dict(),
+                             "system_prompt": llm.system_prompt,
+                             "config_hash": llm.config_hash}
         canonical_json(config)
         start = None
         if start_at is not None:

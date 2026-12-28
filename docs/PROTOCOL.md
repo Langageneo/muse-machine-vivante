@@ -1,4 +1,4 @@
-# Protocole A/B pré-enregistré — MUSE 0.9
+# Protocole A/B pré-enregistré — MUSE 0.10
 
 ## Question
 
@@ -65,17 +65,17 @@ Défauts : 6 bras × 3 répétitions × 3 horizons × 8 sondes = 432 décisions.
 
 ## Limites et interprétation
 
-- Le provider actuel est un **mock déterministe** : ces résultats valident
-  l'instrument (clones, horloge, journal, métriques, non-pollution), pas
-  une propriété d'un LLM.
+- En mode `mock`, le provider est un **mock déterministe** : les résultats
+  valident l'instrument (clones, horloge, journal, métriques,
+  non-pollution), pas une propriété d'un LLM.
 - Aucune conclusion sur la conscience, l'expérience subjective ou
   l'identité au sens humain ne peut être tirée de ces mesures.
 - Avant toute collecte « scientifique » avec un modèle réel : figer
   version du modèle, prompt système, température/seed, paramètres
-  d'échantillonnage ; journaliser chaque appel (l'adaptateur
-  `experiment/llm_adapter.py` est prévu pour) ; mesurer la variance
-  intra-bras ; pré-enregistrer corpus, bras, métriques et critères
-  d'arrêt avant la première collecte.
+  d'échantillonnage ; mesurer la variance intra-bras ; pré-enregistrer
+  corpus, bras, métriques et critères d'arrêt avant la première collecte.
+  La Porte des IA (`docs/LLM_GATEWAY.md`) journalise chaque appel et fige
+  la configuration par `config_hash`.
 
 ## Lancement
 
@@ -97,3 +97,28 @@ registry = InstanceRegistry("data")
 report = run_ab(registry, base_instance_id)  # défauts du protocole
 print(report["summary_markdown"])
 ```
+
+## Mode de décision LLM (0.10)
+
+`decision_mode` vaut `mock` (défaut, scoring déterministe, contrôle gratuit)
+ou `llm` (chaque sonde est décidée par le modèle de l'instance de base, via
+la Porte des IA, sur les clones isolés de chaque bras). Les traitements
+(mémoire, temps, correction) restent déterministes et identiques ; seul le
+décideur change. Le contexte envoyé suit le bras, avec provenance et garde
+anti-injection ; les métadonnées d'expérimentateur ne sont jamais montrées
+au modèle.
+
+- **Coût estimé** : `bras × 8 sondes × répétitions × horizons` appels
+  (`estimate_llm_calls`), affiché dans l'Observatoire avant lancement.
+- **Répétitions** : elles mesurent la variance intra-bras du vrai modèle ;
+  une divergence sans variance de référence n'est pas interprétable.
+- **Réponses invalides** : comptées explicitement (`selected_action: null`,
+  regret maximal, erreur conservée), jamais remplacées par un choix inventé.
+- **Rapport** : `decision_mode`, bloc `llm` (provider, modèle exact,
+  version, base URL, température, seed, `config_hash`, `is_mock`,
+  `estimated_calls`), limites spécifiques (variance, seed non garanti,
+  modèle mutable côté provider).
+- Pré-enregistrer avant collecte : modèle exact, température, seed, prompt
+  système, corpus `probes-0.9.0`, bras, horizons, répétitions, critères
+  d'arrêt. Préférer un modèle local figé (Ollama) pour les comparaisons
+  longues.

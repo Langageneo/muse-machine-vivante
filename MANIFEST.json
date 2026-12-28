@@ -1,61 +1,71 @@
 {
   "project": "MUSE",
-  "version": "0.9.0",
-  "title": "MUSE 0.9 — Machine vivante & Observatoire",
-  "created_utc": "2026-12-28T09:49:09.269191+00:00",
+  "version": "0.10.0",
+  "title": "MUSE 0.10 — Machine vivante & Observatoire",
+  "created_utc": "2026-12-28T10:16:08.834846+00:00",
   "coverage": "100% des fichiers livrés hors données runtime et hors MANIFEST.json lui-même",
-  "file_count": 57,
-  "total_bytes": 501472,
+  "file_count": 62,
+  "total_bytes": 643802,
   "files": [
     {
+      "path": ".env.example",
+      "size_bytes": 712,
+      "sha256": "c177645bf3a3011c553e2dc07471f1ce97f5e855bb6e3b9c6dbdbfe84c3a187a"
+    },
+    {
       "path": ".gitignore",
-      "size_bytes": 313,
-      "sha256": "48cb3c7588006907b363c819a77a9a0ca9a2d84685f84742d46eb521608126c5"
+      "size_bytes": 404,
+      "sha256": "9f643e07697c91a92e37702b9b59e2055873b92da677b5696628013d2ba5617f"
     },
     {
       "path": "README.md",
-      "size_bytes": 9416,
-      "sha256": "665882fd6d02ddb017c4c134065638e6308df1d546ce13291037e7bccc3903a5"
+      "size_bytes": 13537,
+      "sha256": "440e7923dc68158aa34fb49b582a274bd91f6ea315aa729995f5fb19afe2e69b"
     },
     {
       "path": "app/__init__.py",
-      "size_bytes": 255,
-      "sha256": "73f1995045794418f47414e976ee9f080d0f470e3f4f97a1fa4acf694bb647c9"
+      "size_bytes": 257,
+      "sha256": "e3ce360d5b82592f52f0b5a4a73b1bcd34306f0ca0c86cc5948c4b8d134309e8"
     },
     {
       "path": "app/api.py",
-      "size_bytes": 30415,
-      "sha256": "c374eea7b79b2365b729875db2a4580554d9cf3608363cb9eba5a640b3363c51"
+      "size_bytes": 41222,
+      "sha256": "8de47d90495d2772c5b64900a03ec2692e42d96fc65568950ff10932f2d8116d"
     },
     {
       "path": "app/server.py",
-      "size_bytes": 12085,
-      "sha256": "eaa05e7d1e45bc6627d32680538bc972fc00938953a90bfcc879efca3f913394"
+      "size_bytes": 12089,
+      "sha256": "ac78d54a3d0d8df7a580b33d359b2c85671247f76787c477dfa4080f3d65144d"
     },
     {
       "path": "app/static/app.js",
-      "size_bytes": 47409,
-      "sha256": "7e956b463feebfb0137299669e69fbf32ca4fe47d6a4ae88b17eba2f7596c4f5"
+      "size_bytes": 59718,
+      "sha256": "d1427185e72c1c346d884ca9b74d8b62ec0ab8a61025d965ce4ef63d929e6b3e"
     },
     {
       "path": "app/static/index.html",
-      "size_bytes": 17843,
-      "sha256": "78e2564628acca0af0a5770ac9e8b9de3335b187ab85a67bcb6bc163faeba7fa"
+      "size_bytes": 23040,
+      "sha256": "4dc0565fb980813e59bafa15196407fc485df2bc49e3839f629adf39c1b54c4b"
     },
     {
       "path": "app/static/styles.css",
-      "size_bytes": 12656,
-      "sha256": "878b981676bfeed3dfa2f432f35603803c5e314cd0e4bfb99c1f244a39f28106"
+      "size_bytes": 12861,
+      "sha256": "87ec6150f58995d7ccd4f8920b974756196fc2d23b5c66be82ad5dd144ee1c8a"
     },
     {
       "path": "docs/API.md",
-      "size_bytes": 3132,
-      "sha256": "517b47857fe85cdf3355b90316c9ba5e5b4c965caadee1d0c13b20acfb03c095"
+      "size_bytes": 5275,
+      "sha256": "afa56ff44337210ed7267b97c9774a390e107585f67222807711215c32b5b265"
     },
     {
       "path": "docs/ARCHITECTURE.md",
-      "size_bytes": 6990,
-      "sha256": "840ad9f96350f8497710a2e95017eb30991ce4f1d95974ffde0cb628f758591a"
+      "size_bytes": 7750,
+      "sha256": "67797f98b9c5fcf73a32c6ab86805e61a5e5ca5312d51ab417b17f064bd1c19c"
+    },
+    {
+      "path": "docs/LLM_GATEWAY.md",
+      "size_bytes": 7847,
+      "sha256": "a0916420ad17f91c61b85f74decbd2cd84146247bb3dfea010ccca96a917b2b7"
     },
     {
       "path": "docs/MES-001.md",
@@ -64,8 +74,8 @@
     },
     {
       "path": "docs/PROTOCOL.md",
-      "size_bytes": 4513,
-      "sha256": "73fd055578bb7e2cde17dff3200d07eee03c2965417f7a09449bd796688ce855"
+      "size_bytes": 6001,
+      "sha256": "c542d9acdc887211bedd57b3c9ec5729983e35f5d1405a75a75b2a8bfc19b632"
     },
     {
       "path": "engines/__init__.py",
@@ -129,48 +139,58 @@
     },
     {
       "path": "experiment/__init__.py",
-      "size_bytes": 595,
-      "sha256": "7c0d0863c7419328e19f3bd8f879a8d3b4fa6d57cc0f06790f7d9147ab3f5d9f"
+      "size_bytes": 870,
+      "sha256": "1b4bd5aa6eb9997ff495d22ed15f6adec5615ff1fe1cd14336732a43e548af39"
     },
     {
       "path": "experiment/clock.py",
-      "size_bytes": 4160,
-      "sha256": "0236e8e0373796a9e6e6b15d2db0b7ac69ed449d5b9a529a26eab800bf719a25"
+      "size_bytes": 4161,
+      "sha256": "596837495df95a67a1c441e0b044c1eeae066c0d9c9465641854c9c8170bcdb8"
     },
     {
       "path": "experiment/journal.py",
-      "size_bytes": 13897,
-      "sha256": "da54d6711bc6b2ecff5d4ffe944dd3305742fe72606918f8f7b164854e3fb412"
+      "size_bytes": 13898,
+      "sha256": "1066f4e498bb5263672ec7a323878a7444c3104f4e8260205fef97c8f8440b75"
     },
     {
       "path": "experiment/llm_adapter.py",
-      "size_bytes": 4481,
-      "sha256": "de03932a2d88bce8c6576aae9182e76a4fda0f171dc0829bbb6ab4ba39cdbf17"
+      "size_bytes": 4534,
+      "sha256": "ec50b678a0af92da13bf4c781df5998ef20ba29c79bc2ea6f575076798742a4f"
+    },
+    {
+      "path": "experiment/llm_context.py",
+      "size_bytes": 10533,
+      "sha256": "8f12d0de7e885f4d8ae7f45bd130b05c1df37fdd75dddc9a37b1ee075b83d81b"
+    },
+    {
+      "path": "experiment/llm_gateway.py",
+      "size_bytes": 34467,
+      "sha256": "d80ed19a9b56879dd257394c50177e004c7462423a39f9a7887a10d24a86e986"
     },
     {
       "path": "experiment/modulation.py",
-      "size_bytes": 3869,
-      "sha256": "8dbb9fc537f379ce9bbc8ed57e6399436aab334c89e4b01d865263ebd8037cd3"
+      "size_bytes": 3870,
+      "sha256": "52094a5bf04a6f98378b28db345788a5e92e4ca974579517dd40221fed0a0999"
     },
     {
       "path": "experiment/protocol.py",
-      "size_bytes": 18424,
-      "sha256": "4de402a9fdf47e2304537535447b58ec8f6b1d011de6ad001fa79237a7742319"
+      "size_bytes": 22796,
+      "sha256": "a9ee04bb5b3e66417bc4910bdd8a7cf9b5889f367076579ec894ae102274aa05"
     },
     {
       "path": "experiment/registry.py",
-      "size_bytes": 8577,
-      "sha256": "94748337c8b1ad5ca54856ce88e6a1579e0a00a84031bd8732d5aec5294a489e"
+      "size_bytes": 9414,
+      "sha256": "ec5c794ff31a51e971831320668c0335e8ba382cade03b36da5548782fce42e2"
     },
     {
       "path": "integration/__init__.py",
-      "size_bytes": 134,
-      "sha256": "c6469eb8c07741d6360459fc3a80efc147d7c1757333d1c06ab514bb19a86cf1"
+      "size_bytes": 135,
+      "sha256": "42d89d11fc7ce3ae7717c6d5eb739af61838c17e6935cadfb99f135239f24637"
     },
     {
       "path": "integration/runtime.py",
-      "size_bytes": 61455,
-      "sha256": "13d70d631d8ce775ce1c770a1a303e1b9be6e5008492b58e68b341c5881b8b01"
+      "size_bytes": 79758,
+      "sha256": "0460f8746306b01aa772ad179b980482b9a8f9c10ec2ed11b61e910f14f3a92e"
     },
     {
       "path": "provenance/__init__.py",
@@ -189,8 +209,8 @@
     },
     {
       "path": "pyproject.toml",
-      "size_bytes": 851,
-      "sha256": "7a64d67dc021d96546bd9bf5587f2d52d109ba2b37741079345b0d1a8df5fdb9"
+      "size_bytes": 853,
+      "sha256": "1118297f67d0ab32095a0ee52b0fcd7001a883a2ce514bbf7ffbfa95ed2c06a5"
     },
     {
       "path": "scripts/__init__.py",
@@ -253,6 +273,11 @@
       "sha256": "cf3cef44c93c66c825e0453f2af08bb99f5524e9f4de11a2b1fb6559615e01a7"
     },
     {
+      "path": "tests/test_llm_gateway.py",
+      "size_bytes": 27665,
+      "sha256": "61d3ff0eb489d73932b8428ef01275ceb39d806022e3e65a9f406f73161c6a9a"
+    },
+    {
       "path": "tests/test_muse_v06.py",
       "size_bytes": 6730,
       "sha256": "120c276e15334d4c3c1f2a4227d9238a96547a8e865063be802573bd8785c382"
@@ -284,13 +309,13 @@
     },
     {
       "path": "tools/__init__.py",
-      "size_bytes": 57,
-      "sha256": "05e784f7dd6f31d6d3c2b8251189ac2388d4e2ab5db9c17ca721cc6f3809e5c0"
+      "size_bytes": 58,
+      "sha256": "576d8bbbf665a67178243a50c919ab9a0062294279b2fafdded862ad9ea08d69"
     },
     {
       "path": "tools/manifest.py",
-      "size_bytes": 3971,
-      "sha256": "f931ea0da7a6fbf4fe2fafb136e11c7dabae7f25e95de2b130ce38af22594973"
+      "size_bytes": 4103,
+      "sha256": "fba40e56e032d57dc8a781e29542cdcb5494cfe0a6573b8af40129227829b9ab"
     }
   ]
 }

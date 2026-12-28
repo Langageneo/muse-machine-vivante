@@ -1,4 +1,4 @@
-"""API JSON de l'Observatoire MUSE 0.9 — routage et validation.
+"""API JSON de l'Observatoire MUSE 0.10 — routage et validation.
 
 La logique est volontairement séparée du transport HTTP : ``handle()``
 prend (méthode, chemin, query, corps déjà parsé, contexte) et renvoie
@@ -26,7 +26,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-VERSION = "0.9.0"
+from experiment.llm_gateway import LLMError
+
+VERSION = "0.10.0"
 ARMS = [
     "present_only",
     "memory",
@@ -90,6 +92,9 @@ class AppContext:
         self._registry_error: str | None = None
         self._runtimes: dict[str, Any] = {}
         self._closed = False
+        # Clés de session : mémoire du processus uniquement, jamais
+        # persistées, jamais renvoyées par l'API (présence/source seulement).
+        self.session_secrets: dict[str, str] = {}
 
     # -- registry ------------------------------------------------------
     @property
@@ -167,6 +172,7 @@ class AppContext:
                 except Exception:
                     pass
             self._runtimes.clear()
+            self.session_secrets.clear()
             if self._registry is not None:
                 try:
                     self._registry.close()
@@ -334,6 +340,143 @@ def _jsonable(value: Any) -> Any:
 
 
 # ---------------------------------------------------------------------------
+# Porte des IA (0.10)
+# ---------------------------------------------------------------------------
+
+_LLM_PROVIDERS = {"mock", "fake", "openai_compatible", "ollama",
+                  "anthropic", "gemini"}
+_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-/:@]{0,199}$")
+
+
+def _model_field(body: dict, name: str = "model_id", *,
+                 required: bool = False, default: str | None = None):
+    value = _str_field(body, name, required=required, max_len=200,
+                       default=default)
+    if value is not None and not _MODEL_RE.match(value):
+        raise _bad(f"Le champ « {name} » contient des caractères non autorisés.")
+    return value
+
+
+def _llm_config_from_body(body: dict, *, require_model: bool = True):
+    """Construit une LLMConfig validée depuis un corps API (sans clé)."""
+    from experiment.llm_gateway import LLMConfig
+
+    _reject_unknown(body, {"provider", "model_id", "model_version",
+                           "base_url", "temperature", "seed", "max_tokens",
+                           "timeout_seconds", "system_prompt",
+                           "system_prompt_version"})
+    provider = _str_field(body, "provider", required=True, max_len=40)
+    if provider not in _LLM_PROVIDERS:
+        raise _bad(f"Provider inconnu : {provider}. "
+                   f"Valides : {', '.join(sorted(_LLM_PROVIDERS))}.")
+    model_id = _model_field(body, required=require_model)
+    data = {
+        "provider": provider,
+        "model_id": model_id or "deterministic-mock",
+        "model_version": _str_field(body, "model_version", max_len=120,
+                                    default="") or "",
+        "base_url": _str_field(body, "base_url", max_len=500),
+        "temperature": _num_field(body, "temperature", minimum=0.0,
+                                  maximum=2.0, default=0.0),
+        "seed": _int_field(body, "seed", minimum=-2**31, maximum=2**31 - 1),
+        "max_tokens": _int_field(body, "max_tokens", minimum=1,
+                                 maximum=32768, default=512),
+        "timeout_seconds": _num_field(body, "timeout_seconds", minimum=1.0,
+                                      maximum=600.0, default=60.0),
+    }
+    system_prompt = _str_field(body, "system_prompt", max_len=8000)
+    if system_prompt:
+        data["system_prompt"] = system_prompt
+        data["system_prompt_version"] = _str_field(
+            body, "system_prompt_version", max_len=80,
+            default="custom-0.10.0")
+    try:
+        return LLMConfig.from_dict(data)
+    except ValueError as exc:
+        raise _bad(str(exc)) from None
+
+
+def _llm_providers(ctx: AppContext) -> tuple[int, dict]:
+    from experiment.llm_gateway import provider_status
+
+    return 200, {"providers": provider_status(ctx.session_secrets)}
+
+
+def _llm_session(ctx: AppContext, body: dict) -> tuple[int, dict]:
+    """Clé de session en mémoire uniquement (jamais persistée/renvoyée)."""
+    _reject_unknown(body, {"provider", "api_key"})
+    provider = _str_field(body, "provider", required=True, max_len=40)
+    if provider not in _LLM_PROVIDERS:
+        raise _bad(f"Provider inconnu : {provider}.")
+    api_key = body.get("api_key")
+    if not isinstance(api_key, str) or not api_key.strip():
+        raise _bad("Le champ « api_key » est requis (session locale).")
+    if len(api_key) > 1000:
+        raise _bad("Clé trop longue.")
+    with ctx.lock:
+        ctx.session_secrets[provider] = api_key.strip()
+    return 200, {"provider": provider, "key_present": True,
+                 "key_source": "session", "persisted": False}
+
+
+def _llm_session_clear(ctx: AppContext, body: dict) -> tuple[int, dict]:
+    _reject_unknown(body, {"provider"})
+    provider = _str_field(body, "provider", max_len=40)
+    with ctx.lock:
+        if provider:
+            ctx.session_secrets.pop(provider, None)
+        else:
+            ctx.session_secrets.clear()
+    return 200, {"cleared": provider or "all", "persisted": False}
+
+
+def _llm_test(ctx: AppContext, body: dict) -> tuple[int, dict]:
+    """Appel minimal. Journalisé si instance_id fourni, sinon étiqueté non."""
+    from experiment.llm_gateway import make_client
+    from dataclasses import replace as _replace
+
+    allowed = {"provider", "model_id", "model_version", "base_url",
+               "temperature", "seed", "max_tokens", "timeout_seconds",
+               "system_prompt", "system_prompt_version",
+               "api_key", "instance_id"}
+    _reject_unknown(body, allowed)
+    config_body = {k: v for k, v in body.items()
+                   if k not in ("api_key", "instance_id")}
+    config = _llm_config_from_body(config_body)
+    api_key = body.get("api_key")
+    if api_key is not None:
+        if not isinstance(api_key, str) or not api_key.strip() \
+                or len(api_key) > 1000:
+            raise _bad("« api_key » invalide.")
+        with ctx.lock:
+            ctx.session_secrets[config.provider] = api_key.strip()
+    instance_raw = _str_field(body, "instance_id", max_len=64)
+    with ctx.lock:
+        if instance_raw:
+            runtime = ctx.get_runtime(_uuid(instance_raw))
+            return 200, _jsonable(runtime.test_llm_connection(
+                config=config, session_secrets=ctx.session_secrets))
+        client, key_source = make_client(config, ctx.session_secrets)
+        test_client_config = _replace(
+            config, max_tokens=min(config.max_tokens, 16))
+        from experiment.llm_gateway import LLMProviderClient
+        test_client = LLMProviderClient(
+            test_client_config, getattr(client, "_api_key", None),
+            transport=client.transport)
+        result = test_client.generate(
+            config.system_prompt, "Réponds uniquement : OK", context={})
+        return 200, {
+            "ok": True, "journalized": False,
+            "note": "aucune instance fournie : appel non journalisé",
+            "provider": config.provider, "model_id": config.model_id,
+            "model_returned": result.model_returned,
+            "output": result.text, "usage": result.usage,
+            "latency_seconds": result.latency_seconds,
+            "fake": result.fake, "key_source": key_source,
+        }
+
+
+# ---------------------------------------------------------------------------
 # Handlers par route
 # ---------------------------------------------------------------------------
 
@@ -371,7 +514,7 @@ def _create_instance(ctx: AppContext, body: dict) -> tuple[int, dict]:
     _reject_unknown(
         body,
         {"name", "user_id", "model_id", "provider", "model_version",
-         "clock_mode", "demo", "start_at", "config"},
+         "clock_mode", "demo", "start_at", "config", "llm"},
     )
     name = _str_field(body, "name", required=True, max_len=120)
     clock_mode = _str_field(body, "clock_mode", max_len=16, default="virtual")
@@ -386,16 +529,26 @@ def _create_instance(ctx: AppContext, body: dict) -> tuple[int, dict]:
     config = body.get("config")
     if config is not None and not isinstance(config, dict):
         raise _bad("« config » doit être un objet.")
+    config = dict(config or {})
+    llm_body = body.get("llm")
+    if llm_body is not None:
+        if not isinstance(llm_body, dict):
+            raise _bad("« llm » doit être un objet (Porte des IA).")
+        llm_config = _llm_config_from_body(llm_body)
+        # Configuration figée stockée sans secret ; registre = source.
+        config["llm"] = {**llm_config.public_dict(),
+                         "system_prompt": llm_config.system_prompt,
+                         "config_hash": llm_config.config_hash}
     kwargs: dict[str, Any] = {
         "user_id": _ident_field(body, "user_id", default="parfait"),
-        "model_id": _ident_field(body, "model_id", default="deterministic-mock"),
+        "model_id": _model_field(body, default="deterministic-mock"),
         "provider": _ident_field(body, "provider", default="mock"),
         "model_version": _ident_field(body, "model_version",
                                        default="muse-policy-0.6"),
         "demo": _bool_field(body, "demo", default=False),
         "clock_mode": clock_mode,
         "start_at": start_at,
-        "config": config,
+        "config": config or None,
     }
     with ctx.lock:
         instance = ctx.registry.create_instance(name, **kwargs)
@@ -563,6 +716,43 @@ def _instance_post(ctx: AppContext, instance_id: str, action: str,
     raise _err(404, "not_found", f"Action inconnue : {action}")
 
 
+
+def _instance_llm(ctx: AppContext, instance_id: str, action: str,
+                  method: str, query: dict, body: dict) -> tuple[int, dict]:
+    """Routes /api/instances/<id>/llm/{calls,ask,decide}."""
+    if action == "calls":
+        if method != "GET":
+            raise _err(405, "method_not_allowed", "Méthode non autorisée.")
+        limit = _query_int(query, "limit", default=50, minimum=1, maximum=200)
+        with ctx.lock:
+            runtime = ctx.get_runtime(instance_id)
+            return 200, {"calls": _jsonable(runtime.llm_calls(limit=limit))}
+    if method != "POST":
+        raise _err(405, "method_not_allowed", "Méthode non autorisée.")
+    arm = _str_field(body, "arm", max_len=40, default="memory_time")
+    if arm not in ARMS:
+        raise _bad(f"Bras inconnu : {arm}. Valides : {', '.join(ARMS)}.")
+    with ctx.lock:
+        runtime = ctx.get_runtime(instance_id)
+        if action == "ask":
+            _reject_unknown(body, {"question", "arm"})
+            question = _str_field(body, "question", required=True,
+                                  max_len=8000)
+            return 200, _jsonable(runtime.ask_llm(
+                question, arm=arm, session_secrets=ctx.session_secrets))
+        if action == "decide":
+            _reject_unknown(body, {"query", "candidates", "arm"})
+            query_text = _str_field(body, "query", required=True,
+                                    max_len=2000)
+            if "candidates" not in body:
+                raise _bad("Le champ « candidates » est requis.")
+            candidates = _validate_candidates(body["candidates"])
+            return 200, _jsonable(runtime.decide_with_llm(
+                query_text, candidates, arm=arm,
+                session_secrets=ctx.session_secrets))
+    raise _err(404, "not_found", f"Action LLM inconnue : {action}")
+
+
 def _ab_get_list(ctx: AppContext) -> tuple[int, dict]:
     try:
         from experiment.protocol import list_runs
@@ -592,7 +782,7 @@ def _ab_get_one(ctx: AppContext, run_id: str) -> tuple[int, dict]:
 
 def _ab_post(ctx: AppContext, body: dict) -> tuple[int, dict]:
     _reject_unknown(body, {"base_instance_id", "arms", "repetitions",
-                           "horizons_days"})
+                           "horizons_days", "decision_mode"})
     base_raw = _str_field(body, "base_instance_id", required=True, max_len=64)
     base_id = _uuid(base_raw, "base_instance_id")
     arms = body.get("arms")
@@ -608,6 +798,10 @@ def _ab_post(ctx: AppContext, body: dict) -> tuple[int, dict]:
             raise _bad("« arms » contient des doublons.")
     repetitions = _int_field(body, "repetitions", minimum=1, maximum=10,
                              default=3)
+    decision_mode = _str_field(body, "decision_mode", max_len=16,
+                               default="mock")
+    if decision_mode not in ("mock", "llm"):
+        raise _bad("« decision_mode » doit valoir « mock » ou « llm ».")
     horizons = body.get("horizons_days")
     if horizons is not None:
         if (not isinstance(horizons, list) or not (1 <= len(horizons) <= 6)
@@ -628,7 +822,9 @@ def _ab_post(ctx: AppContext, body: dict) -> tuple[int, dict]:
         # Fermer le runtime de la base : fichiers checkpointés avant clonage,
         # et le protocole ne doit jamais polluer la base.
         ctx.evict_runtime(base_id)
-        kwargs: dict[str, Any] = {"arms": arms, "repetitions": repetitions}
+        kwargs: dict[str, Any] = {"arms": arms, "repetitions": repetitions,
+                                  "decision_mode": decision_mode,
+                                  "session_secrets": ctx.session_secrets}
         if horizons is not None:
             kwargs["horizons_days"] = tuple(horizons)
         report = run_ab(ctx.registry, base_id, **kwargs)
@@ -665,6 +861,26 @@ def handle(method: str, path: str, query: dict | None, body: Any,
                 raise _err(405, "method_not_allowed", "Méthode non autorisée.")
             return _health(ctx)
 
+        if segments == ["api", "llm", "providers"]:
+            if method != "GET":
+                raise _err(405, "method_not_allowed", "Méthode non autorisée.")
+            return _llm_providers(ctx)
+
+        if segments == ["api", "llm", "session"]:
+            if method != "POST":
+                raise _err(405, "method_not_allowed", "Méthode non autorisée.")
+            return _llm_session(ctx, _require_object(body))
+
+        if segments == ["api", "llm", "session", "clear"]:
+            if method != "POST":
+                raise _err(405, "method_not_allowed", "Méthode non autorisée.")
+            return _llm_session_clear(ctx, _require_object(body))
+
+        if segments == ["api", "llm", "test"]:
+            if method != "POST":
+                raise _err(405, "method_not_allowed", "Méthode non autorisée.")
+            return _llm_test(ctx, _require_object(body))
+
         if segments == ["api", "instances"]:
             if method == "GET":
                 return _list_instances(ctx, query)
@@ -688,6 +904,11 @@ def handle(method: str, path: str, query: dict | None, body: Any,
                                       _require_object(body))
             raise _err(404, "not_found", f"Action inconnue : {action}")
 
+        if (len(segments) == 5 and segments[1] == "instances"
+                and segments[3] == "llm"):
+            return _instance_llm(ctx, _uuid(segments[2]), segments[4],
+                                 method, query, _require_object(body))
+
         if segments == ["api", "ab"]:
             if method == "GET":
                 return _ab_get_list(ctx)
@@ -704,6 +925,13 @@ def handle(method: str, path: str, query: dict | None, body: Any,
 
     except ApiError as exc:
         return exc.status, {"error": {"code": exc.code, "message": exc.message}}
+    except LLMError as exc:
+        status = {"auth": 401, "rate_limit": 429, "timeout": 504,
+                  "not_configured": 409, "validation": 400}.get(
+                      exc.kind, 502)
+        return status, {"error": {"code": f"llm_{exc.kind}",
+                                  "message": exc.message,
+                                  "provider": exc.provider}}
     except ValueError as exc:
         # Erreur de domaine du runtime (ex. avancer une horloge réelle).
         return 400, {"error": {"code": "validation_error",

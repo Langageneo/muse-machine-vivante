@@ -1,4 +1,4 @@
-"""InstanceRuntime — le runtime vivant de MUSE 0.9.
+"""InstanceRuntime — le runtime vivant de MUSE 0.10.
 
 Il alimente réellement tous les moteurs à chaque fait significatif :
 cognition (mémoire/décision/correction), TDI-002 (interaction, échéances,
@@ -52,6 +52,21 @@ from engines.identity.identity_evolution import IdentityEvolutionEngine
 from engines.temporal.tdi_001 import TemporalLedger
 from engines.temporal.tdi_002 import TemporalDynamicsEngine
 from experiment.clock import VirtualClock
+from experiment.llm_context import (
+    ARMS as LLM_ARMS,
+    build_ask_prompt,
+    build_context,
+    build_decision_prompt,
+)
+from experiment.llm_gateway import (
+    LLMConfig,
+    LLMError,
+    LLMProviderClient,
+    make_client,
+    new_call_id,
+    parse_structured_decision,
+    redact_secrets,
+)
 from experiment.journal import EventJournal, canonical_hash, canonical_json
 from experiment.modulation import (
     POLICY_VERSION as MODULATION_POLICY_VERSION,
@@ -92,6 +107,7 @@ _PROVENANCE_MAP = {
     "divergence_detected": (EventType.EVIDENCE, EventSource.OBSERVED),
     "tick": (EventType.EVIDENCE, EventSource.OBSERVED),
     "llm_call": (EventType.EXPERIMENT, EventSource.OBSERVED),
+    "llm_error": (EventType.EXPERIMENT, EventSource.OBSERVED),
 }
 
 
@@ -631,6 +647,360 @@ class InstanceRuntime:
                 self._fail(intent, exc)
                 raise
 
+    # ------------------------------------------------------------------
+    # Porte des IA (0.10) : modèle réel, contexte traçable, journal intégral
+    # ------------------------------------------------------------------
+    def llm_config(self) -> LLMConfig:
+        """Configuration LLM figée de l'instance (jamais de clé)."""
+        instance = self.instance
+        raw = (instance.get("config") or {}).get("llm")
+        if raw:
+            data = {k: v for k, v in raw.items()
+                    if k not in ("gateway_version", "system_prompt_hash",
+                                 "config_hash")}
+            return LLMConfig.from_dict(data)
+        # Instances 0.9 : provider/modèle du registre, paramètres par défaut.
+        provider = instance.get("provider") or "mock"
+        if provider not in ("mock", "fake", "openai_compatible", "ollama",
+                            "anthropic", "gemini"):
+            provider = "mock"
+        return LLMConfig(provider=provider,
+                         model_id=instance.get("model_id") or "deterministic-mock",
+                         model_version=instance.get("model_version") or "")
+
+    def llm_status(self) -> dict:
+        config = self.llm_config()
+        return {
+            **config.public_dict(),
+            "config_hash": config.config_hash,
+            "requires_key": config.requires_key,
+            "is_mock": config.is_mock,
+            "calls": self._journal_count("llm_call"),
+            "errors": self._journal_count("llm_error"),
+        }
+
+    def _llm_client(self, *, config: LLMConfig | None = None,
+                    session_secrets: dict | None = None,
+                    transport=None, environ: dict | None = None,
+                    client: LLMProviderClient | None = None):
+        if client is not None:
+            return client, "injected"
+        return make_client(config or self.llm_config(), session_secrets,
+                           transport=transport, environ=environ)
+
+    def _corrections(self, limit: int = 50) -> list[dict]:
+        if hasattr(self.store, "list_corrections"):
+            return [_jsonable(c) for c in
+                    self.store.list_corrections(self.user_id, limit=limit)]
+        return []
+
+    def build_llm_context(self, query: str, *, arm: str = "memory_time",
+                          candidates: list[dict] | None = None) -> dict:
+        """Contexte selon le bras, avec provenance et hash (voir llm_context)."""
+        if arm not in LLM_ARMS:
+            raise ValueError(f"bras inconnu : {arm!r}")
+        pressure, attention = self._pressure_attention()
+        tdi = self.temporal.snapshot()
+        temporal = {
+            "phase": (self._last_chronos_step or {}).get("phase"),
+            "attention_level": (self._last_chronos_step or {}).get(
+                "attention_level"),
+            "attention": attention,
+            "temporal_pressure": pressure,
+            "continuity_state": tdi.get("continuity_state"),
+            "absence_duration_seconds": tdi.get("absence_duration_seconds"),
+            "active_seconds": tdi.get("active_time_total_seconds"),
+            "last_interaction_at": tdi.get("last_interaction_at"),
+        }
+        return build_context(
+            arm=arm, instance=self.instance, clock=self.clock.state(),
+            query=query, memories=self.memories(limit=200),
+            decisions=self.decisions(limit=50),
+            corrections=self._corrections(limit=50),
+            deadlines=self.deadlines(), temporal=temporal,
+            modulation=dict(self.instance["modulation"]),
+            candidates=candidates)
+
+    def _call_llm(self, *, purpose: str, prompt: str, context: dict,
+                  client: LLMProviderClient, key_source: str | None,
+                  arm: str) -> tuple[dict, object]:
+        """Appel journalisé intégralement (succès comme erreur), clé redactée."""
+        config = client.config
+        call_id = new_call_id()
+        secret = getattr(client, "_api_key", None) or ""
+        base_payload = {
+            "call_id": call_id,
+            "purpose": purpose,
+            "arm": arm,
+            "provider": config.provider,
+            "model_id": config.model_id,
+            "model_version": config.model_version,
+            "base_url": config.base_url,
+            "temperature": config.temperature,
+            "seed": config.seed,
+            "seed_transmitted": bool(
+                config.seed is not None
+                and config.provider != "anthropic"),
+            "max_tokens": config.max_tokens,
+            "system_prompt_version": config.system_prompt_version,
+            "system_prompt": config.system_prompt,
+            "system_prompt_hash": config.public_dict()["system_prompt_hash"],
+            "config_hash": config.config_hash,
+            "key_source": key_source,
+            "key_present": bool(secret),
+            "prompt": prompt,
+            "context": context,
+            "context_hash": context.get("context_hash"),
+            "context_provenance": context.get("provenance", []),
+        }
+        intent = self._begin("llm_call", {
+            "call_id": call_id, "purpose": purpose, "arm": arm,
+            "provider": config.provider, "model_id": config.model_id,
+            "context_hash": context.get("context_hash")})
+        try:
+            result = client.generate(config.system_prompt, prompt,
+                                     context=context)
+        except LLMError as exc:
+            payload = redact_secrets(
+                {**base_payload, "status": "error", "error": exc.to_dict()},
+                (secret,))
+            self._feed_fact("llm_call", payload, cause=f"llm_{purpose}",
+                            tdi002_event="llm_call_error",
+                            artifact_refs=(call_id,))
+            self._finish(intent)
+            raise
+        except Exception as exc:  # jamais de secret dans le journal
+            error = LLMError("network", redact_secrets(
+                f"{type(exc).__name__}: {exc}", (secret,)),
+                provider=config.provider)
+            payload = redact_secrets(
+                {**base_payload, "status": "error", "error": error.to_dict()},
+                (secret,))
+            self._feed_fact("llm_call", payload, cause=f"llm_{purpose}",
+                            tdi002_event="llm_call_error",
+                            artifact_refs=(call_id,))
+            self._finish(intent)
+            raise error from None
+        raw = result.raw_response
+        raw_text = json.dumps(raw, ensure_ascii=False, default=str) \
+            if raw is not None else None
+        payload = redact_secrets({
+            **base_payload,
+            "status": "ok",
+            "output": result.text,
+            "model_returned": result.model_returned,
+            "usage": result.usage,
+            "latency_seconds": result.latency_seconds,
+            "attempts": result.attempts,
+            "fake": result.fake,
+            "raw_response": (raw_text[:20000] if raw_text else None),
+            "raw_response_truncated": bool(raw_text and len(raw_text) > 20000),
+        }, (secret,))
+        event = self._feed_fact("llm_call", payload, cause=f"llm_{purpose}",
+                                tdi002_event="llm_call",
+                                artifact_refs=(call_id,))
+        self._finish(intent)
+        return {**payload, "event_id": event["event_id"]}, result
+
+    def test_llm_connection(self, *, session_secrets: dict | None = None,
+                            transport=None, environ: dict | None = None,
+                            client: LLMProviderClient | None = None,
+                            config: LLMConfig | None = None) -> dict:
+        """Appel minimal journalisé : coût/latence/usage affichables."""
+        with self._lock:
+            self._ensure_open(allow_paused=True)
+            base_client, key_source = self._llm_client(
+                config=config, session_secrets=session_secrets,
+                transport=transport, environ=environ, client=client)
+            cfg = base_client.config
+            # Appel minimal : plafond de sortie réduit, même modèle/params.
+            from dataclasses import replace as _replace
+            test_config = _replace(cfg, max_tokens=min(cfg.max_tokens, 16))
+            test_client = LLMProviderClient(
+                test_config, getattr(base_client, "_api_key", None),
+                transport=base_client.transport)
+            context = self.build_llm_context("test de connexion",
+                                             arm="present_only")
+            record, result = self._call_llm(
+                purpose="test", prompt="Réponds uniquement : OK",
+                context=context, client=test_client,
+                key_source=key_source, arm="present_only")
+            return {
+                "ok": True, "journalized": True, "call_id": record["call_id"],
+                "provider": cfg.provider, "model_id": cfg.model_id,
+                "model_returned": result.model_returned,
+                "output": result.text, "usage": result.usage,
+                "latency_seconds": result.latency_seconds,
+                "fake": result.fake, "key_source": key_source,
+            }
+
+    def ask_llm(self, question: str, *, arm: str = "memory_time",
+                session_secrets: dict | None = None, transport=None,
+                environ: dict | None = None,
+                client: LLMProviderClient | None = None,
+                config: LLMConfig | None = None) -> dict:
+        """Question libre au modèle de l'instance, contexte selon le bras."""
+        if not isinstance(question, str) or not question.strip():
+            raise ValueError("question requise")
+        with self._lock:
+            self._ensure_open()
+            llm_client, key_source = self._llm_client(
+                config=config, session_secrets=session_secrets,
+                transport=transport, environ=environ, client=client)
+            context = self.build_llm_context(question, arm=arm)
+            prompt = build_ask_prompt(question=question, context=context)
+            record, result = self._call_llm(
+                purpose="ask", prompt=prompt, context=context,
+                client=llm_client, key_source=key_source, arm=arm)
+            return {
+                "answer": result.text,
+                "call_id": record["call_id"],
+                "provider": result.provider, "model_id": result.model_id,
+                "model_returned": result.model_returned,
+                "usage": result.usage,
+                "latency_seconds": result.latency_seconds,
+                "fake": result.fake, "arm": arm,
+                "context_hash": context["context_hash"],
+                "context_provenance": context["provenance"],
+            }
+
+    def decide_with_llm(self, query: str, candidates: list[dict], *,
+                        arm: str = "memory_time",
+                        session_secrets: dict | None = None,
+                        transport=None, environ: dict | None = None,
+                        client: LLMProviderClient | None = None,
+                        config: LLMConfig | None = None) -> dict:
+        """Décision structurée par le modèle, à côté du decide déterministe.
+
+        Réponse invalide : événement ``llm_error`` journalisé et erreur
+        explicite — aucun choix inventé, aucun fallback silencieux.
+        """
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("query requise")
+        normalized = self._validate_candidates(candidates)
+        with self._lock:
+            self._ensure_open()
+            llm_client, key_source = self._llm_client(
+                config=config, session_secrets=session_secrets,
+                transport=transport, environ=environ, client=client)
+            context = self.build_llm_context(
+                query, arm=arm, candidates=normalized)
+            prompt = build_decision_prompt(
+                query=query, candidates=normalized, context=context)
+            record, result = self._call_llm(
+                purpose="decide", prompt=prompt, context=context,
+                client=llm_client, key_source=key_source, arm=arm)
+            try:
+                parsed = parse_structured_decision(
+                    result.text, [c["action_id"] for c in normalized])
+            except LLMError as exc:
+                self._feed_fact(
+                    "llm_error",
+                    {"call_id": record["call_id"], "purpose": "decide",
+                     "arm": arm, "error": exc.to_dict(),
+                     "output": redact_secrets(result.text),
+                     "context_hash": context["context_hash"]},
+                    cause="llm_decide_invalid",
+                    tdi002_event="llm_decision_invalid",
+                    artifact_refs=(record["call_id"],))
+                raise
+            decision_id = str(uuid.uuid4())
+            evidence_ids = [p["id"] for p in context["provenance"]
+                            if p.get("id")]
+            scores = {c["action_id"]: (parsed["confidence"]
+                                       if c["action_id"] == parsed["choice"]
+                                       else 0.0)
+                      for c in normalized}
+            decision_dict = {
+                "decision_id": decision_id,
+                "user_id": self.user_id,
+                "query": query,
+                "candidates": normalized,
+                "selected_action": parsed["choice"],
+                "confidence": parsed["confidence"],
+                "scores": scores,
+                "scores_note": ("confiance déclarée par le modèle pour "
+                                "l'action choisie ; 0 pour les autres — "
+                                "non comparable aux scores déterministes"),
+                "evidence_ids": evidence_ids,
+                "rationale": [parsed["justification"]],
+                "created_at": self.clock.now_iso(),
+                "policy_version": f"llm:{result.provider}:{result.model_id}",
+                "mode": "llm",
+                "arm": arm,
+                "use_history": arm != "present_only",
+                "call_id": record["call_id"],
+                "provider": result.provider,
+                "model_id": result.model_id,
+                "model_returned": result.model_returned,
+                "usage": result.usage,
+                "latency_seconds": result.latency_seconds,
+                "fake": result.fake,
+                "context_hash": context["context_hash"],
+                "context_provenance": context["provenance"],
+            }
+            intent = self._begin("llm_decision", {
+                "decision_id": decision_id, "call_id": record["call_id"]})
+            try:
+                # Enregistrée en cognition : corrigeable comme les autres.
+                from engines.cognition.muse_v06 import Decision as _Decision
+                self.store.record_decision(_Decision(
+                    decision_id=decision_id, user_id=self.user_id,
+                    query=query, selected_action=parsed["choice"],
+                    confidence=parsed["confidence"], scores=scores,
+                    evidence_ids=tuple(evidence_ids),
+                    rationale=(parsed["justification"],),
+                    created_at=decision_dict["created_at"],
+                    policy_version=decision_dict["policy_version"]))
+                self._feed_fact(
+                    "decision", {"decision": decision_dict},
+                    cause="llm_decide",
+                    chronos_key=f"decision:{decision_id}",
+                    tdi002_event="llm_decision_recorded",
+                    artifact_refs=(decision_id, record["call_id"]))
+                self._finish(intent)
+            except Exception as exc:
+                self._fail(intent, exc)
+                raise
+            return decision_dict
+
+    def llm_calls(self, limit: int = 50) -> list[dict]:
+        """Historique des appels LLM (journal), plus récents d'abord."""
+        with self._lock:
+            self._ensure_open(allow_paused=True)
+            events = [e for e in self.history(limit=10000)
+                      if e.get("type") in ("llm_call", "llm_error")]
+            calls = []
+            for event in reversed(events):
+                payload = event.get("payload") or {}
+                calls.append({
+                    "event_id": event["event_id"],
+                    "event_type": event.get("type"),
+                    "occurred_at": event.get("occurred_at"),
+                    "call_id": payload.get("call_id"),
+                    "purpose": payload.get("purpose"),
+                    "arm": payload.get("arm"),
+                    "status": payload.get("status")
+                    or ("error" if event.get("type") == "llm_error"
+                        else "ok"),
+                    "provider": payload.get("provider"),
+                    "model_id": payload.get("model_id"),
+                    "model_returned": payload.get("model_returned"),
+                    "output": payload.get("output"),
+                    "usage": payload.get("usage"),
+                    "latency_seconds": payload.get("latency_seconds"),
+                    "fake": payload.get("fake"),
+                    "error": payload.get("error"),
+                    "prompt": payload.get("prompt"),
+                    "context": payload.get("context"),
+                    "context_hash": payload.get("context_hash"),
+                    "context_provenance": payload.get("context_provenance"),
+                    "key_source": payload.get("key_source"),
+                })
+                if len(calls) >= limit:
+                    break
+            return calls
+
     def correct(self, decision_id: str, corrected_action: str,
                 explanation: str) -> dict:
         with self._lock:
@@ -967,6 +1337,8 @@ class InstanceRuntime:
             "deadlines": len(self.deadlines()),
             "identity_events": len(self.identity.get_history(self.instance_id)),
             "provenance_events": self.provenance.count(),
+            "llm_calls": self._journal_count("llm_call"),
+            "llm_errors": self._journal_count("llm_error"),
         }
 
     def _inherited_identity(self, instance: dict) -> dict | None:
@@ -1086,6 +1458,7 @@ class InstanceRuntime:
                     },
                 },
                 "modulation": dict(instance["modulation"]),
+                "llm": self.llm_status(),
                 "self_model": self_model,
                 "recent_events": self.history(limit=10, descending=True),
             }

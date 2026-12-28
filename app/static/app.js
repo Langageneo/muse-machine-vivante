@@ -1,5 +1,5 @@
 "use strict";
-/* MUSE 0.9 — Observatoire. Vanilla JS, zéro CDN, zéro build.
+/* MUSE 0.10 — Observatoire. Vanilla JS, zéro CDN, zéro build.
    Règle d'or : données réelles de l'API uniquement. Un champ absent ou
    null s'affiche « — » ; une section en erreur ne casse jamais la page. */
 
@@ -674,6 +674,236 @@ async function loadAbRuns() {
   }
 }
 
+/* ---------------- Porte des IA (0.10) ---------------- */
+let llmProviders = [];
+
+function llmFormConfig() {
+  const seedRaw = $("llm-seed").value;
+  return {
+    provider: $("llm-provider").value,
+    model_id: $("llm-model").value.trim(),
+    base_url: $("llm-base-url").value.trim() || undefined,
+    temperature: Number($("llm-temperature").value) || 0,
+    seed: seedRaw === "" ? undefined : Number(seedRaw),
+    max_tokens: Number($("llm-max-tokens").value) || 512,
+  };
+}
+function syncLlmPresets() {
+  const provider = llmProviders.find((p) => p.provider === $("llm-provider").value);
+  const presets = (provider && provider.presets) || [];
+  $("llm-preset").innerHTML = presets.length
+    ? presets.map((preset, i) => '<option value="' + i + '">' +
+        esc(preset.name) + " — " + esc(preset.base_url) + "</option>").join("")
+    : '<option value="">—</option>';
+  $("llm-preset").disabled = !presets.length;
+  if (provider) {
+    if (!$("llm-base-url").value) {
+      $("llm-base-url").placeholder = provider.default_base_url || "—";
+    }
+    if (!$("llm-model").value && provider.default_model) {
+      $("llm-model").value = provider.default_model;
+    }
+  }
+}
+async function loadLlmProviders() {
+  try {
+    const data = await api("/api/llm/providers");
+    llmProviders = Array.isArray(data.providers) ? data.providers : [];
+    $("llm-providers").innerHTML = llmProviders.map((p) =>
+      '<article class="card engine-card"><h2>' + esc(p.label) + " " +
+      badge(p.provider) + "</h2>" +
+      '<p class="engine-role">' + esc(p.note || "") + "</p>" +
+      kvHtml([
+        ["État", p.configured ? badge("configuré", "ok") : badge("clé manquante", "warn")],
+        ["Clé", p.requires_key
+          ? (p.key_present ? "présente (" + esc(p.key_source || "?") + ")" : "absente")
+          : "non requise"],
+        ["Base URL par défaut", '<span class="mono">' + esc(dash(p.default_base_url)) + "</span>"],
+        ["Variables d'environnement", '<span class="mono">' +
+          esc((p.env_keys || []).join(", ") || "—") + "</span>"],
+      ]) + "</article>").join("");
+    const select = $("llm-provider");
+    const previous = select.value;
+    select.innerHTML = llmProviders.map((p) =>
+      '<option value="' + esc(p.provider) + '">' + esc(p.label) + "</option>").join("");
+    if (previous && llmProviders.some((p) => p.provider === previous)) {
+      select.value = previous;
+    } else if (llmProviders.some((p) => p.provider === "ollama")) {
+      select.value = "ollama";
+    }
+    syncLlmPresets();
+  } catch (e) {
+    $("llm-providers").innerHTML = emptyState("Providers indisponibles : " + e.message);
+  }
+}
+function renderLlmCurrent() {
+  const llm = (currentState && currentState.llm) || null;
+  const inst = (currentState && currentState.instance) || {};
+  $("llm-current").innerHTML = llm
+    ? kvHtml([
+        ["Instance", esc(dash(inst.name))],
+        ["Provider / modèle", esc(dash(llm.provider)) + " / " +
+          '<span class="mono">' + esc(dash(llm.model_id)) + "</span>" +
+          (llm.is_mock ? " " + badge("mock — contrôle", "warn") : "")],
+        ["Température / seed", esc(fmtNum(llm.temperature)) + " / " + esc(dash(llm.seed))],
+        ["Config hash", '<span class="mono">' + esc(shortHash(llm.config_hash)) + "</span>"],
+        ["Appels / erreurs", esc(fmtNum(llm.calls)) + " / " + esc(fmtNum(llm.errors))],
+      ])
+    : emptyState("Choisissez une instance pour voir son modèle.");
+}
+async function loadLlmCalls() {
+  renderLlmCurrent();
+  if (!currentId) {
+    $("llm-calls").innerHTML = emptyState("Aucune instance sélectionnée.");
+    return;
+  }
+  try {
+    const data = await api(instancePath("/llm/calls?limit=30"));
+    const calls = Array.isArray(data.calls) ? data.calls : [];
+    $("llm-calls").innerHTML = calls.length
+      ? calls.map((call) => {
+          const usage = call.usage || {};
+          const head = '<div class="decision-head"><span>' +
+            badge(call.purpose || "appel") + " " +
+            (call.status === "ok" ? badge("ok", "ok") : badge("erreur", "bad")) +
+            (call.fake ? " " + badge("fake/mock", "warn") : "") +
+            '</span><span class="hint">' + esc(fmtDate(call.occurred_at)) + "</span></div>";
+          const meta = '<p class="hint">' + esc(dash(call.provider)) + " / " +
+            '<span class="mono">' + esc(dash(call.model_returned || call.model_id)) + "</span>" +
+            " · bras " + esc(dash(call.arm)) +
+            " · latence " + esc(fmtNum(call.latency_seconds, 3)) + " s" +
+            " · tokens " + esc(fmtNum(usage.total_tokens)) +
+            " · contexte <span class=\"mono\">" + esc(shortHash(call.context_hash)) + "</span></p>";
+          const body = call.error
+            ? '<p class="status-line is-error">' + esc(call.error.message || call.error.kind) + "</p>"
+            : '<p>' + esc(String(call.output || "").slice(0, 600)) + "</p>";
+          const details = '<details class="payload"><summary>Prompt, contexte et provenance</summary><pre>' +
+            esc(JSON.stringify({ prompt: call.prompt, context: call.context,
+              provenance: call.context_provenance }, null, 2)) + "</pre></details>";
+          return '<div class="event-item">' + head + meta + body + details + "</div>";
+        }).join("")
+      : emptyState("Aucun appel LLM journalisé pour cette instance. Testez la connexion ou posez une question.");
+  } catch (e) {
+    $("llm-calls").innerHTML = emptyState("Appels LLM indisponibles : " + e.message);
+  }
+}
+function updateAbCost() {
+  const mode = $("ab-mode") ? $("ab-mode").value : "mock";
+  const arms = document.querySelectorAll("#ab-arms input:checked").length;
+  const repetitions = Number($("ab-repetitions").value) || 3;
+  const horizons = 3, probes = 8;
+  const calls = arms * repetitions * horizons * probes;
+  $("ab-cost").textContent = mode === "llm"
+    ? "Mode LLM : " + calls + " appels estimés (" + arms + " bras × " +
+      repetitions + " répétitions × " + horizons + " horizons × " + probes +
+      " sondes). Chaque appel peut coûter des tokens chez le provider ; " +
+      "avec Ollama local, c'est gratuit mais plus lent."
+    : "Mode mock déterministe : aucun appel externe, aucun coût.";
+}
+function bindLlmActions() {
+  $("llm-provider").addEventListener("change", () => {
+    $("llm-base-url").value = "";
+    syncLlmPresets();
+  });
+  $("llm-preset").addEventListener("change", (e) => {
+    const provider = llmProviders.find((p) => p.provider === $("llm-provider").value);
+    const preset = provider && provider.presets[Number(e.target.value)];
+    if (preset) $("llm-base-url").value = preset.base_url;
+  });
+  $("llm-test-btn").addEventListener("click", async (e) => {
+    const config = llmFormConfig();
+    if (!config.model_id) { setStatus("Indiquez le modèle exact à tester.", true); return; }
+    await runAction(e.currentTarget, async () => {
+      const body = { ...config };
+      const key = $("llm-api-key").value.trim();
+      if (key) body.api_key = key;
+      if (currentId) body.instance_id = currentId;
+      const result = await api("/api/llm/test", { method: "POST", body });
+      $("llm-test-result").classList.remove("is-error");
+      $("llm-test-result").textContent =
+        "Connexion OK : " + dash(result.model_returned || result.model_id) +
+        " · latence " + fmtNum(result.latency_seconds, 3) + " s" +
+        " · tokens " + fmtNum(result.usage && result.usage.total_tokens) +
+        (result.journalized ? " · appel journalisé" : " · non journalisé (aucune instance)") +
+        (result.fake ? " · fake/mock, aucun réseau" : "");
+      await loadLlmProviders();
+      if (currentId) await loadLlmCalls();
+    }).then((result) => {
+      if (result === null) {
+        $("llm-test-result").classList.add("is-error");
+        $("llm-test-result").textContent = "Test échoué — voir le message ci-dessus.";
+      }
+    });
+  });
+  $("llm-introduce-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const config = llmFormConfig();
+    if (!config.model_id) { setStatus("Indiquez le modèle exact.", true); return; }
+    await runAction(e.target.querySelector("button[type=submit]"), async () => {
+      const key = $("llm-api-key").value.trim();
+      if (key) {
+        await api("/api/llm/session", { method: "POST",
+          body: { provider: config.provider, api_key: key } });
+        $("llm-api-key").value = "";
+      }
+      const data = await api("/api/instances", { method: "POST", body: {
+        name: $("llm-name").value.trim(),
+        clock_mode: $("llm-clock").value,
+        llm: config,
+      }});
+      currentId = data.instance && data.instance.instance_id;
+      if (currentId) localStorage.setItem("muse09.instance", currentId);
+      await refreshAll();
+      await loadLlmProviders();
+      await loadLlmCalls();
+    }, "IA introduite dans la machine : configuration figée et hashée, histoire à écrire.");
+  });
+  $("llm-ask-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!requireInstance()) return;
+    await runAction(e.target.querySelector("button"), async () => {
+      const result = await api(instancePath("/llm/ask"), { method: "POST",
+        body: { question: $("llm-question").value.trim(),
+                arm: $("llm-arm").value } });
+      $("llm-answer").innerHTML =
+        '<div class="event-item"><p>' + esc(result.answer) + "</p>" +
+        '<p class="hint">' + esc(dash(result.provider)) + " / " +
+        '<span class="mono">' + esc(dash(result.model_returned || result.model_id)) + "</span>" +
+        " · bras " + esc(dash(result.arm)) +
+        " · latence " + esc(fmtNum(result.latency_seconds, 3)) + " s" +
+        " · tokens " + esc(fmtNum(result.usage && result.usage.total_tokens)) +
+        (result.fake ? " · fake/mock" : "") + "</p></div>";
+      await Promise.all([loadState(false), loadLlmCalls()]);
+    }, "Réponse du modèle journalisée avec son contexte.");
+  });
+  $("llm-decide-btn").addEventListener("click", async (e) => {
+    if (!requireInstance()) return;
+    let candidates;
+    try {
+      candidates = JSON.parse($("decide-candidates").value);
+    } catch (err) {
+      setStatus("Candidats (onglet Mémoire & décisions) : JSON invalide.", true);
+      return;
+    }
+    await runAction(e.currentTarget, async () => {
+      const decision = await api(instancePath("/llm/decide"), { method: "POST",
+        body: { query: $("decide-query").value.trim() ||
+                       "Quelle action choisir ?",
+                candidates, arm: $("llm-arm").value } });
+      $("llm-decision-result").innerHTML =
+        '<div class="event-item"><p>Choix du modèle : <strong>' +
+        esc(dash(decision.selected_action)) + "</strong> · confiance " +
+        esc(fmtNum(decision.confidence, 3)) + "</p><p class=\"hint\">" +
+        esc((decision.rationale || []).join(" ")) + "</p></div>";
+      await Promise.all([loadState(false), loadLlmCalls()]);
+    }, "Décision LLM structurée et journalisée.");
+  });
+  $("ab-mode").addEventListener("change", updateAbCost);
+  $("ab-repetitions").addEventListener("input", updateAbCost);
+  document.querySelectorAll("#ab-arms input").forEach((input) =>
+    input.addEventListener("change", updateAbCost));
+}
+
 /* ---------------- Chargement global ---------------- */
 async function loadHealth() {
   try {
@@ -728,10 +958,12 @@ async function refreshAll() {
   if (currentTab === "history") await loadHistory();
   if (currentTab === "memory") await loadMemory();
   if (currentTab === "ab") await loadAbRuns();
+  if (currentTab === "llm") { await loadLlmProviders(); await loadLlmCalls(); }
 }
 
 /* ---------------- Actions ---------------- */
 function bindActions() {
+  bindLlmActions();
   $("instance-select").addEventListener("change", async (e) => {
     currentId = e.target.value || null;
     if (currentId) localStorage.setItem("muse09.instance", currentId);
@@ -743,6 +975,7 @@ function bindActions() {
     if (currentTab === "trajectory") await loadTrajectory();
     if (currentTab === "history") await loadHistory();
     if (currentTab === "memory") await loadMemory();
+    if (currentTab === "llm") await loadLlmCalls();
   });
   $("refresh-btn").addEventListener("click", (e) =>
     runAction(e.currentTarget, refreshAll, "Observatoire actualisé."));
@@ -973,17 +1206,27 @@ function bindActions() {
       .map((input) => input.value);
     if (!arms.length) { setStatus("Choisissez au moins un bras.", true); return; }
     const repetitions = Number($("ab-repetitions").value) || 3;
+    const decisionMode = $("ab-mode").value;
+    const estimatedCalls = arms.length * repetitions * 3 * 8;
+    const costNote = decisionMode === "llm"
+      ? " Mode LLM : environ " + estimatedCalls + " appels au modèle, " +
+        "avec coût en tokens chez le provider (gratuit en local Ollama)."
+      : " Mode mock : aucun appel externe.";
     if (!window.confirm("Lancer le protocole A/B (" + arms.length + " bras × " +
-        repetitions + " répétitions) sur des clones isolés ? L'instance de base ne sera pas modifiée.")) return;
+        repetitions + " répétitions) sur des clones isolés ?" + costNote +
+        " L'instance de base ne sera pas modifiée.")) return;
     const status = $("ab-status");
     status.classList.remove("is-error");
     status.textContent = "Protocole en cours : clonage, traitements et sondes…";
     await runAction($("ab-run-btn"), async () => {
       const report = await api("/api/ab", { method: "POST", body: {
         base_instance_id: currentId, arms, repetitions,
+        decision_mode: decisionMode,
       }});
       renderAbReport(report);
       status.textContent = "Run terminé : " + dash(report.run_id) +
+        " · mode " + dash(report.decision_mode) +
+        (report.llm ? " · " + report.llm.provider + "/" + report.llm.model_id : "") +
         " · sondes " + dash(report.probes_version) + ".";
       await Promise.all([loadAbRuns(), loadInstances(true), loadHealth()]);
     }).then((result) => {
@@ -1008,6 +1251,7 @@ function bindActions() {
       if (currentTab === "history") await loadHistory();
       if (currentTab === "memory") await loadMemory();
       if (currentTab === "ab") await loadAbRuns();
+      if (currentTab === "llm") { await loadLlmProviders(); await loadLlmCalls(); }
     });
   });
 }
@@ -1018,6 +1262,11 @@ function initStatic() {
     '<label class="check"><input type="checkbox" value="' + esc(value) +
     '" checked> ' + esc(label) + ' <span class="mono hint">' + esc(value) +
     "</span></label>").join("");
+  $("llm-arm").innerHTML = ARMS.map(([value, label]) =>
+    '<option value="' + esc(value) + '"' +
+    (value === "memory_time" ? " selected" : "") + ">" + esc(label) +
+    "</option>").join("");
+  updateAbCost();
   $("decide-candidates").value = JSON.stringify([
     { action_id: "travailler_profond", description: "Bloc de travail concentré",
       present_relevance: 0.7, history_relevance: 0.6, risk: 0.2,
@@ -1034,6 +1283,7 @@ async function init() {
   initStatic();
   bindActions();
   try {
+    await loadLlmProviders();
     await refreshAll();
     if (!currentId) {
       setStatus("Aucune instance : créez-en une, ou relancez le serveur avec --demo.", false);
