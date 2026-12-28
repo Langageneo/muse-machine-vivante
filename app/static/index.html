@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUSE — Observatoire</title>
+<meta name="description" content="Observatoire local de MUSE 0.9 : trajectoire, histoire, mémoire, décisions et protocole A/B d'une instance expérimentale.">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#contenu">Aller au contenu</a>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <p class="brand-name">MUSE <span class="brand-sub">— Observatoire</span></p>
+        <p class="brand-org">QAfrica-Intelligence · version 0.9</p>
+      </div>
+    </div>
+    <div class="topbar-status">
+      <span id="health-pill" class="pill pill-muted">Connexion…</span>
+      <span id="demo-badge" class="pill pill-demo" hidden>DÉMO</span>
+      <span id="life-badge" class="pill pill-muted" hidden>—</span>
+    </div>
+  </div>
+</header>
+
+<main id="contenu" class="layout">
+  <section class="hero card">
+    <h1>Une instance qui a un temps, une histoire et une mémoire — sa trajectoire change-t-elle ?</h1>
+    <p class="hero-question">
+      Question centrale : une instance d'IA dotée d'une horloge propre, d'un journal
+      chaîné, d'une mémoire persistante et de corrections accumulées développe-t-elle
+      une trajectoire comportementale propre, mesurable et attribuable à son histoire —
+      plutôt qu'au seul prompt présent ?
+    </p>
+    <p class="guardrail" role="note">
+      <strong>Garde-fou scientifique :</strong> MUSE est un instrument expérimental.
+      Il ne démontre ni conscience, ni expérience subjective, ni identité au sens humain.
+      Tout ce qui est affiché ici provient des journaux et moteurs réels de l'instance ;
+      une valeur absente est affichée « — », jamais inventée.
+    </p>
+
+    <div class="instance-bar">
+      <div class="field grow">
+        <label for="instance-select">Instance observée</label>
+        <select id="instance-select"></select>
+      </div>
+      <button type="button" id="refresh-btn" class="btn btn-ghost">Actualiser</button>
+    </div>
+    <form id="create-form" class="create-form">
+      <div class="field grow">
+        <label for="create-name">Nouvelle instance</label>
+        <input id="create-name" name="name" type="text" maxlength="120"
+               placeholder="Nom de l'instance (ex. Instance A)" required>
+      </div>
+      <div class="field">
+        <label for="create-clock">Horloge</label>
+        <select id="create-clock" name="clock_mode">
+          <option value="virtual" selected>Virtuelle</option>
+          <option value="real">Réelle</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="create-user">Utilisateur</label>
+        <input id="create-user" name="user_id" type="text" maxlength="64" value="parfait">
+      </div>
+      <button type="submit" class="btn btn-primary">Créer</button>
+    </form>
+    <p id="status-line" class="status-line" role="status" aria-live="polite"></p>
+  </section>
+
+  <nav class="tabs" role="tablist" aria-label="Sections de l'Observatoire">
+    <button type="button" role="tab" class="tab is-active" data-tab="overview" aria-selected="true">Vue d'ensemble</button>
+    <button type="button" role="tab" class="tab" data-tab="trajectory" aria-selected="false">Trajectoire</button>
+    <button type="button" role="tab" class="tab" data-tab="history" aria-selected="false">Histoire</button>
+    <button type="button" role="tab" class="tab" data-tab="identity" aria-selected="false">État &amp; identité</button>
+    <button type="button" role="tab" class="tab" data-tab="memory" aria-selected="false">Mémoire &amp; décisions</button>
+    <button type="button" role="tab" class="tab" data-tab="ab" aria-selected="false">Expérience A/B</button>
+    <button type="button" role="tab" class="tab" data-tab="engines" aria-selected="false">Moteurs</button>
+  </nav>
+
+  <!-- ======================= Vue d'ensemble ======================= -->
+  <section id="tab-overview" class="tab-panel">
+    <div id="overview-empty" class="card empty" hidden>
+      <h2>Aucune instance pour le moment</h2>
+      <p>Créez une instance ci-dessus, ou lancez le serveur avec <code>--demo</code>
+         pour observer l'instance de démonstration étiquetée DÉMO.</p>
+    </div>
+    <div id="overview-content">
+      <div class="kpi-grid" id="kpi-grid"></div>
+      <div class="grid-2">
+        <article class="card">
+          <h2>Santé &amp; intégrité</h2>
+          <div id="health-detail"></div>
+        </article>
+        <article class="card">
+          <h2>Instance &amp; horloge</h2>
+          <div id="instance-detail"></div>
+          <h3>Moteurs</h3>
+          <div id="engine-chips" class="chip-row"></div>
+        </article>
+      </div>
+
+      <article class="card">
+        <h2>Agir sur l'instance</h2>
+        <div class="actions-grid">
+          <form id="interact-form" class="action-box">
+            <h3>Interagir</h3>
+            <label for="interact-text">Message / interaction</label>
+            <textarea id="interact-text" rows="3" maxlength="4000" required
+              placeholder="Ce qui est dit à l'instance est journalisé avec son horloge propre."></textarea>
+            <button type="submit" class="btn btn-primary">Envoyer</button>
+          </form>
+
+          <form id="remember-form" class="action-box">
+            <h3>Mémoriser</h3>
+            <label for="remember-kind">Type</label>
+            <select id="remember-kind">
+              <option value="fact">Fait</option>
+              <option value="preference">Préférence</option>
+              <option value="episode">Épisode</option>
+              <option value="rule">Règle</option>
+              <option value="correction">Correction</option>
+            </select>
+            <label for="remember-content">Contenu</label>
+            <textarea id="remember-content" rows="2" maxlength="4000" required></textarea>
+            <label for="remember-importance">Importance (1–5)</label>
+            <input id="remember-importance" type="number" min="1" max="5" step="1" value="3">
+            <button type="submit" class="btn btn-primary">Mémoriser</button>
+          </form>
+
+          <form id="deadline-form" class="action-box">
+            <h3>Échéance</h3>
+            <label for="deadline-title">Titre</label>
+            <input id="deadline-title" type="text" maxlength="200" required>
+            <label for="deadline-due">Date limite (ISO, horloge de l'instance)</label>
+            <input id="deadline-due" type="text" maxlength="64" required
+                   placeholder="2027-01-05T09:00:00+00:00">
+            <label for="deadline-importance">Importance (1–5)</label>
+            <input id="deadline-importance" type="number" min="1" max="5" step="1" value="3">
+            <button type="submit" class="btn btn-primary">Enregistrer</button>
+            <div id="deadlines-list" class="mini-list"></div>
+          </form>
+
+          <div class="action-box">
+            <h3>Temps de l'instance</h3>
+            <p class="hint">Avancer l'horloge virtuelle crée une absence vécue :
+               au retour, l'instance retrouve son histoire, pas un état neuf.</p>
+            <div class="btn-row">
+              <button type="button" class="btn" data-advance-hours="1">+ 1 h</button>
+              <button type="button" class="btn" data-advance-hours="24">+ 1 jour</button>
+              <button type="button" class="btn" data-advance-hours="168">+ 7 jours</button>
+            </div>
+            <form id="advance-form" class="inline-form">
+              <div class="field grow">
+                <label for="advance-hours">Avance libre (heures)</label>
+                <input id="advance-hours" type="number" min="0" step="any" placeholder="ex. 36">
+              </div>
+              <button type="submit" class="btn">Avancer</button>
+            </form>
+            <div class="btn-row">
+              <button type="button" id="tick-btn" class="btn">Tick</button>
+              <button type="button" id="pause-btn" class="btn btn-ghost">Pause</button>
+              <button type="button" id="resume-btn" class="btn btn-ghost">Reprendre</button>
+              <button type="button" id="export-btn" class="btn btn-ghost">Exporter JSON</button>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>Derniers événements du journal</h2>
+        <div id="recent-events"></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ======================= Trajectoire ======================= -->
+  <section id="tab-trajectory" class="tab-panel" hidden>
+    <article class="card">
+      <h2>Trajectoire temporelle</h2>
+      <p class="hint">Attention et pression relevées à chaque tick des moteurs,
+         dans le temps propre de l'instance. Aucune courbe n'est dessinée sans données.</p>
+      <div id="trajectory-chart"></div>
+      <div id="trajectory-legend" class="legend"></div>
+    </article>
+    <div class="grid-2">
+      <article class="card">
+        <h2>Sessions, absences, reprises</h2>
+        <div id="sessions-list"></div>
+      </article>
+      <article class="card">
+        <h2>Profil temporel</h2>
+        <div id="trajectory-profile"></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ======================= Histoire ======================= -->
+  <section id="tab-history" class="tab-panel" hidden>
+    <article class="card">
+      <h2>Journal chaîné</h2>
+      <p class="hint">Chaque événement porte une révision monotone et un hash SHA-256
+         chaîné au précédent : l'histoire ne peut pas être réécrite en silence.</p>
+      <form id="history-filter" class="inline-form">
+        <div class="field grow">
+          <label for="history-type">Filtrer par type</label>
+          <input id="history-type" type="text" maxlength="64"
+                 placeholder="ex. decision, memory, time_advanced (vide = tout)">
+        </div>
+        <div class="field">
+          <label for="history-limit">Par page</label>
+          <select id="history-limit">
+            <option value="25">25</option>
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+        <button type="submit" class="btn">Filtrer</button>
+      </form>
+      <div id="history-table" class="table-wrap"></div>
+      <div class="btn-row pager">
+        <button type="button" id="history-prev" class="btn btn-ghost">← Précédent</button>
+        <span id="history-page-info" class="hint"></span>
+        <button type="button" id="history-next" class="btn btn-ghost">Suivant →</button>
+      </div>
+    </article>
+  </section>
+
+  <!-- ======================= État & identité ======================= -->
+  <section id="tab-identity" class="tab-panel" hidden>
+    <div class="grid-2">
+      <article class="card">
+        <h2>Genèse &amp; identité</h2>
+        <div id="identity-detail"></div>
+      </article>
+      <article class="card">
+        <h2>Modèle de soi (dérivé)</h2>
+        <div id="self-model-detail"></div>
+      </article>
+    </div>
+    <article class="card">
+      <h2>Snapshot &amp; clonage</h2>
+      <p class="hint">Un snapshot fige les fichiers et le hash de tête du journal.
+         Un clone naît avec un nouvel identifiant, un parent tracé, et la même histoire
+         jusqu'au point de clonage — ensuite, les trajectoires divergent.</p>
+      <div class="actions-grid">
+        <form id="snapshot-form" class="action-box">
+          <h3>Prendre un snapshot</h3>
+          <label for="snapshot-label">Étiquette</label>
+          <input id="snapshot-label" type="text" maxlength="120" placeholder="ex. avant absence">
+          <button type="submit" class="btn btn-primary">Snapshot</button>
+          <div id="snapshot-result" class="mini-list"></div>
+        </form>
+        <form id="clone-form" class="action-box">
+          <h3>Cloner l'instance</h3>
+          <label for="clone-name">Nom du clone</label>
+          <input id="clone-name" type="text" maxlength="120" placeholder="ex. Instance A — bras mémoire">
+          <button type="submit" class="btn btn-primary">Cloner</button>
+          <div id="clone-result" class="mini-list"></div>
+        </form>
+      </div>
+    </article>
+  </section>
+
+  <!-- ======================= Mémoire & décisions ======================= -->
+  <section id="tab-memory" class="tab-panel" hidden>
+    <div class="grid-2">
+      <article class="card">
+        <h2>Mémoires</h2>
+        <div id="memories-list"></div>
+      </article>
+      <article class="card">
+        <h2>Décider</h2>
+        <form id="decide-form">
+          <label for="decide-query">Question / situation</label>
+          <textarea id="decide-query" rows="2" maxlength="1000" required
+            placeholder="ex. Que faut-il faire en priorité ce matin ?"></textarea>
+          <label for="decide-candidates">Candidats (JSON)</label>
+          <textarea id="decide-candidates" rows="9" spellcheck="false" required></textarea>
+          <p class="hint">Scores entre 0 et 1 : pertinence présente, pertinence historique,
+             risque, faisabilité, utilité, adéquation temporelle (temporal_fit).</p>
+          <label class="check">
+            <input id="decide-history" type="checkbox" checked>
+            Utiliser l'histoire et la mémoire (décocher = présent seul)
+          </label>
+          <button type="submit" class="btn btn-primary">Décider</button>
+        </form>
+      </article>
+    </div>
+    <article class="card">
+      <h2>Décisions</h2>
+      <div id="decisions-list"></div>
+    </article>
+    <article class="card">
+      <h2>Corriger une décision</h2>
+      <p class="hint">Une correction ne réécrit pas le passé : elle s'ajoute à l'histoire
+         et pèse sur les décisions futures. C'est un traitement expérimental à part entière.</p>
+      <form id="correct-form" class="actions-grid">
+        <div class="field">
+          <label for="correct-decision">Décision</label>
+          <select id="correct-decision"></select>
+        </div>
+        <div class="field">
+          <label for="correct-action">Action corrigée (action_id)</label>
+          <input id="correct-action" type="text" maxlength="120" required>
+        </div>
+        <div class="field grow">
+          <label for="correct-explanation">Explication</label>
+          <input id="correct-explanation" type="text" maxlength="2000" required
+                 placeholder="Pourquoi cette action plutôt que celle choisie ?">
+        </div>
+        <button type="submit" class="btn btn-primary">Corriger</button>
+      </form>
+    </article>
+  </section>
+
+  <!-- ======================= Expérience A/B ======================= -->
+  <section id="tab-ab" class="tab-panel" hidden>
+    <article class="card">
+      <h2>Protocole A/B — attribuer la divergence</h2>
+      <p class="hint">Des clones isolés de l'instance de base reçoivent des traitements
+         différents (mémoire, temps, correction, modulation), puis les mêmes sondes figées
+         à chaque horizon. La divergence est mesurée contre le bras « présent seul ».
+         La base n'est jamais polluée par le protocole.</p>
+      <form id="ab-form">
+        <fieldset>
+          <legend>Bras du protocole</legend>
+          <div id="ab-arms" class="arms-grid"></div>
+        </fieldset>
+        <div class="inline-form">
+          <div class="field">
+            <label for="ab-repetitions">Répétitions par bras</label>
+            <input id="ab-repetitions" type="number" min="1" max="10" step="1" value="3">
+          </div>
+          <button type="submit" class="btn btn-primary" id="ab-run-btn">Lancer le protocole</button>
+        </div>
+      </form>
+      <p id="ab-status" class="status-line" role="status" aria-live="polite"></p>
+    </article>
+    <article class="card" id="ab-result-card" hidden>
+      <h2>Résultats</h2>
+      <div id="ab-chart"></div>
+      <div id="ab-legend" class="legend"></div>
+      <div id="ab-metrics" class="table-wrap"></div>
+      <h3>Résumé</h3>
+      <pre id="ab-summary" class="summary-pre"></pre>
+      <h3>Limites</h3>
+      <ul id="ab-limits"></ul>
+    </article>
+    <article class="card">
+      <h2>Runs précédents</h2>
+      <div id="ab-runs"></div>
+    </article>
+  </section>
+
+  <!-- ======================= Moteurs ======================= -->
+  <section id="tab-engines" class="tab-panel" hidden>
+    <article class="card modulation-card">
+      <h2>Modulation temporelle</h2>
+      <p class="hint">Quand elle est active, la pression temporelle peut bonifier —
+         dans une borne dure — les candidats temporellement adaptés. C'est un
+         interrupteur d'expérience (kill-switch), pas un réglage cosmétique :
+         chaque bascule est journalisée.</p>
+      <div id="modulation-state"></div>
+      <form id="modulation-form" class="inline-form">
+        <div class="field">
+          <label for="modulation-max">Bonus maximal (0–0,5)</label>
+          <input id="modulation-max" type="number" min="0" max="0.5" step="0.01" placeholder="0.15">
+        </div>
+        <button type="button" id="modulation-on" class="btn">Activer</button>
+        <button type="button" id="modulation-off" class="btn btn-ghost">Désactiver</button>
+      </form>
+    </article>
+    <div id="engines-grid" class="engines-grid"></div>
+  </section>
+
+  <footer class="footer">
+    <p>MUSE 0.9 · Observatoire local — aucune donnée ne quitte cette machine.
+       Instrument expérimental : trajectoire ≠ conscience.</p>
+  </footer>
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>

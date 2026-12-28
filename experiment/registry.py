@@ -1,0 +1,202 @@
+"""Registre des instances MUSE 0.9 (``registry.sqlite``).
+
+Une instance n'est pas un modèle : c'est un individu expérimental défini par
+un modèle figé, une configuration hashée, une horloge et un répertoire de
+bases propres. Le registre ne fait que créer/lister/mettre à jour les fiches
+d'instance ; l'ouverture des moteurs (et la genèse) appartient au runtime.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .clock import VirtualClock
+from .journal import canonical_hash, canonical_json
+from .modulation import DEFAULT_MAX_BONUS, POLICY_VERSION
+
+_UPDATABLE = ("life_state", "clock", "modulation", "name", "demo")
+_LIFE_STATES = ("created", "running", "paused", "interrupted")
+
+
+class InstanceRegistry:
+    def __init__(self, data_dir: str | Path):
+        self.data_dir = Path(data_dir)
+        self.instances_dir = self.data_dir / "instances"
+        self.snapshots_dir = self.data_dir / "snapshots"
+        self.experiments_dir = self.data_dir / "experiments"
+        for directory in (self.data_dir, self.instances_dir,
+                          self.snapshots_dir, self.experiments_dir):
+            directory.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
+        self._closed = False
+        self._db = sqlite3.connect(
+            str(self.data_dir / "registry.sqlite"), timeout=10,
+            check_same_thread=False,
+        )
+        self._db.row_factory = sqlite3.Row
+        with self._lock:
+            self._db.execute("PRAGMA journal_mode=WAL")
+            self._db.execute("PRAGMA synchronous=FULL")
+            self._db.execute("PRAGMA foreign_keys=ON")
+            self._db.execute("PRAGMA busy_timeout=10000")
+            self._db.execute(
+                """
+                CREATE TABLE IF NOT EXISTS instances (
+                    instance_id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    user_id TEXT NOT NULL,
+                    model_id TEXT NOT NULL,
+                    provider TEXT NOT NULL,
+                    model_version TEXT NOT NULL,
+                    demo INTEGER NOT NULL DEFAULT 0,
+                    life_state TEXT NOT NULL DEFAULT 'created',
+                    clock_json TEXT NOT NULL,
+                    modulation_json TEXT NOT NULL,
+                    config_json TEXT NOT NULL,
+                    config_hash TEXT NOT NULL,
+                    parent_instance_id TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
+            self._db.commit()
+
+    # -- interne ---------------------------------------------------------
+    def _ensure_open(self) -> None:
+        if self._closed:
+            raise RuntimeError("InstanceRegistry fermé")
+
+    def _row_to_instance(self, row: sqlite3.Row) -> dict:
+        instance_id = row["instance_id"]
+        return {
+            "instance_id": instance_id,
+            "name": row["name"],
+            "user_id": row["user_id"],
+            "model_id": row["model_id"],
+            "provider": row["provider"],
+            "model_version": row["model_version"],
+            "demo": bool(row["demo"]),
+            "life_state": row["life_state"],
+            "clock": json.loads(row["clock_json"]),
+            "modulation": json.loads(row["modulation_json"]),
+            "config": json.loads(row["config_json"]),
+            "config_hash": row["config_hash"],
+            "parent_instance_id": row["parent_instance_id"],
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+            "dir": str(self.instances_dir / instance_id),
+        }
+
+    # -- API ---------------------------------------------------------------
+    def create_instance(self, name: str, *, user_id: str = "parfait",
+                        model_id: str = "deterministic-mock", provider: str = "mock",
+                        model_version: str = "muse-policy-0.6", demo: bool = False,
+                        clock_mode: str = "virtual", start_at: str | None = None,
+                        config: dict | None = None,
+                        parent_instance_id: str | None = None) -> dict:
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("name requis")
+        if clock_mode not in VirtualClock.MODES:
+            raise ValueError(f"clock_mode inconnu : {clock_mode!r}")
+        config = {} if config is None else config
+        if not isinstance(config, dict):
+            raise TypeError("config doit être un dict")
+        canonical_json(config)
+        start = None
+        if start_at is not None:
+            start = datetime.fromisoformat(start_at.replace("Z", "+00:00"))
+            if start.tzinfo is None:
+                raise ValueError("start_at doit porter un fuseau horaire")
+            start = start.astimezone(timezone.utc)
+        clock = VirtualClock(start=start, mode=clock_mode)
+        instance_id = str(uuid.uuid4())
+        modulation = {
+            "enabled": False,
+            "policy_version": POLICY_VERSION,
+            "max_bonus": DEFAULT_MAX_BONUS,
+        }
+        created_at = clock.now_iso()
+        with self._lock:
+            self._ensure_open()
+            (self.instances_dir / instance_id).mkdir(parents=True, exist_ok=True)
+            with self._db:
+                self._db.execute(
+                    "INSERT INTO instances VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        instance_id, name.strip(), user_id, model_id, provider,
+                        model_version, int(bool(demo)), "created",
+                        canonical_json(clock.state()), canonical_json(modulation),
+                        canonical_json(config), canonical_hash(config),
+                        parent_instance_id, created_at, created_at,
+                    ),
+                )
+        return self.get_instance(instance_id)
+
+    def get_instance(self, instance_id: str) -> dict | None:
+        with self._lock:
+            self._ensure_open()
+            row = self._db.execute(
+                "SELECT * FROM instances WHERE instance_id=?", (instance_id,)
+            ).fetchone()
+        return self._row_to_instance(row) if row else None
+
+    def list_instances(self, include_demo: bool = True) -> list[dict]:
+        sql = "SELECT * FROM instances"
+        if not include_demo:
+            sql += " WHERE demo=0"
+        sql += " ORDER BY created_at, instance_id"
+        with self._lock:
+            self._ensure_open()
+            rows = self._db.execute(sql).fetchall()
+        return [self._row_to_instance(r) for r in rows]
+
+    def update_instance(self, instance_id: str, **fields) -> dict:
+        unknown = set(fields) - set(_UPDATABLE)
+        if unknown:
+            raise ValueError(f"champs non modifiables : {sorted(unknown)}")
+        with self._lock:
+            self._ensure_open()
+            current = self.get_instance(instance_id)
+            if current is None:
+                raise KeyError(f"instance inconnue : {instance_id}")
+            if "life_state" in fields and fields["life_state"] not in _LIFE_STATES:
+                raise ValueError(f"life_state inconnu : {fields['life_state']!r}")
+            merged = {**current, **fields}
+            updated_at = merged["clock"]["now_iso"]
+            with self._db:
+                self._db.execute(
+                    "UPDATE instances SET name=?, demo=?, life_state=?, "
+                    "clock_json=?, modulation_json=?, updated_at=? WHERE instance_id=?",
+                    (
+                        merged["name"], int(bool(merged["demo"])),
+                        merged["life_state"], canonical_json(merged["clock"]),
+                        canonical_json(merged["modulation"]), updated_at,
+                        instance_id,
+                    ),
+                )
+        return self.get_instance(instance_id)
+
+    def instance_dir(self, instance_id: str) -> Path:
+        return self.instances_dir / instance_id
+
+    def close(self) -> None:
+        with self._lock:
+            if self._closed:
+                return
+            try:
+                self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            finally:
+                self._db.close()
+                self._closed = True
+
+    def __enter__(self) -> "InstanceRegistry":
+        self._ensure_open()
+        return self
+
+    def __exit__(self, exc_type, exc, traceback) -> None:
+        self.close()

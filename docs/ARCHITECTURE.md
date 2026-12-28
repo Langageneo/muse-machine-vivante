@@ -1,0 +1,142 @@
+# Architecture MUSE 0.9 — état réel
+
+Version 0.9.0. Bibliothèque standard Python ≥ 3.11 uniquement, zéro
+dépendance, zéro CDN, fonctionne hors-ligne. Conventions : SQLite, UUID,
+SHA-256, UTC aware normalisé, dataclasses immuables, `threading.RLock`,
+identité d'instance distincte de l'identité du modèle.
+
+## Principe
+
+La 0.9 ne réécrit pas les noyaux 0.8 (CHRONOS, TDI-002, cognition v0.6) :
+elle les corrige aux frontières et ajoute une **couche expérimentale
+versionnée** (`experiment/`) reliant les quatre dimensions :
+
+- **Identité** — quelle instance étudions-nous ? (`experiment/registry.py`,
+  Identity Evolution)
+- **Histoire** — quels événements ont constitué sa trajectoire ?
+  (`experiment/journal.py`, journal unifié chaîné)
+- **État** — qu'est-ce qui a durablement changé ? (moteurs + snapshot/clone)
+- **Comportement** — ces changements influencent-ils ses décisions
+  futures ? (cognition, modulation, protocole A/B)
+
+## Arborescence
+
+```
+app/            serveur loopback + API JSON + Observatoire statique
+engines/
+  chronos/      journal d'événements, runtime temporel (ticks), trajectoires
+  cognition/    mémoire, scoring auditable, corrections, modèle de soi (v0.6)
+  identity/     identité d'instance, chaîne SHA-256 par instance
+  temporal/     TDI-001 (journal temporel), TDI-002 (sessions à bail, échéances)
+experiment/     couche 0.9 : horloge virtuelle, journal unifié, registre
+                d'instances, modulation, protocole A/B, adaptateur LLM
+integration/    InstanceRuntime : alimente réellement tous les moteurs
+provenance/     registre append-only chaîné SHA-256
+scripts/        seed de démonstration DÉMO reproductible
+tools/          génération/vérification du MANIFEST
+tests/          suite complète, une commande depuis la racine
+docs/           cette documentation
+```
+
+L'ancien `integration/engine_registry.py` (faux dès la 0.8) est supprimé :
+l'état des moteurs affiché vient du runtime réel, pas d'un registre figé.
+`chronos_v03_fixed.py` est renommé `chronos_v03.py`. Aucun fichier
+`.bak`/`.pre*`, aucune base, aucun WAL dans l'arbre livré.
+
+## Données runtime
+
+Hors code livré, dans `--data-dir` (défaut `./data`) :
+
+```
+data/
+  registry.sqlite              instances, configurations hashées, horloges, modulation
+  instances/<uuid>/
+    cognition.sqlite           cognition + TDI-002 (cohabitation historique)
+    chronos.sqlite             journal CHRONOS + ticks + profils
+    tdi001.sqlite              journal temporel TDI-001
+    identity.sqlite            identités + chaîne d'événements
+    provenance.sqlite          registre de provenance
+    experiment.sqlite          journal unifié + outbox
+  snapshots/<snapshot_id>/     copies backup SQLite + manifeste hashé
+  experiments/<run_id>.json    rapports A/B exportés
+```
+
+## Flux d'une action
+
+Chaque fait significatif (interaction, mémoire, décision, correction,
+échéance, avance du temps, snapshot, clone, bascule de moteur…) suit le
+même chemin dans `InstanceRuntime` :
+
+1. **Outbox** : intention enregistrée (`pending`) dans `experiment.sqlite`.
+2. **Écriture moteur principal** (cognition, TDI-002, …).
+3. **Alimentation croisée** : `identity.record_event`,
+   `provenance.append` (type fin dans le payload), événement CHRONOS,
+   événement TDI-001 (et TDI-002 quand pertinent).
+4. **Journal unifié** : événement append-only, révision monotone,
+   `occurred_at`/`recorded_at` UTC, cause/parent, empreinte chaînée.
+5. **Outbox complétée**.
+
+Un crash entre l'écriture moteur et la complétion laisse une intention
+`pending` : à la réouverture, elle devient un événement
+`divergence_detected`, marquée `diverged` et visible dans
+`state().health`. Testé par injection de crash. Les ouvertures/fermetures
+ordinaires ne journalisent rien (sessions TDI et ticks CHRONOS les
+tracent), ce qui garantit qu'un run A/B ne pollue pas l'instance de base.
+
+## Horloge
+
+`experiment/clock.py` : horloge unique injectable, murale + monotone,
+injectée dans le Store cognition, TDI-001/002, identity, CHRONOS
+(`step(now)`, `profile(now)`). Mode `real` : horloge système UTC. Mode
+`virtual` : temps figé sauf `advance()` explicite — durées, absences et
+reprises simulables de façon déterministe et rejouable. L'état d'horloge
+est persisté dans le registre.
+
+## Snapshot, clone, restauration
+
+Checkpoint WAL puis API backup SQLite de chaque base de l'instance,
+manifeste de snapshot avec SHA-256 par fichier, tête de journal et hash
+d'état. La restauration vérifie les hashes avant copie et crée une
+nouvelle instance. Le clone copie les bases, crée une **nouvelle identité
+pour le nouvel UUID** référençant parent, snapshot et tête de journal du
+parent ; la chaîne identity du parent n'est jamais réécrite et reste
+vérifiable sous l'ancien UUID (exposée comme lignée héritée). Le journal
+fusionne les segments de lignée, reliés par `parent_journal_head`.
+
+## Modulation temporelle
+
+Policy `temporal-modulation-0.9.0`, **désactivée par défaut**, activable
+par instance comme bras expérimental : bonus borné par `max_bonus`
+(défaut 0,15), fonction monotone de la pression TDI-002 et de l'attention
+CHRONOS, pondérée par le `temporal_fit` du candidat. Chaque décision
+modulée porte sa provenance (pression, attention, ajustements, plafond).
+Kill-switch : `set_modulation(False)` journalisé, effet immédiat, testé.
+
+## Fermeture et transactions
+
+- Toutes les connexions : `journal_mode=WAL`, `synchronous` explicite
+  (NORMAL ; FULL pour identity/provenance/journal), `foreign_keys=ON`,
+  `busy_timeout=10000`.
+- `close()` idempotent partout, drapeaux `_closed` homogènes, checkpoint
+  WAL TRUNCATE à la fermeture (best-effort si une transaction externe est
+  encore ouverte), context managers, usage après fermeture →
+  `RuntimeError` claire.
+- Fuite de connexions TDI-001 de la 0.8 corrigée ; provenance thread-safe
+  (RLock + `check_same_thread=False`) ; lectures Store sous verrou.
+- Serveur : `ThreadingHTTPServer` loopback, verrou global sérialisant
+  accès runtime (les moteurs SQLite ne sont pas supposés thread-safe),
+  SIGINT/SIGTERM ferment runtimes, registre et serveur proprement.
+- Ticks : aucun tick automatique en mode virtuel, pas de boucle 1 s ;
+  `tick()`/`advance_time()` explicites, historique paginé (plafond
+  10 000). En mode réel, seul un thread heartbeat TDI-002 (bail 90 s)
+  tourne, arrêté proprement à la fermeture.
+
+## Ce qui n'est pas là (honnêtement)
+
+- Aucun LLM réel branché : mock déterministe + interface d'adaptateur
+  journalisée, aucun appel externe sans configuration explicite.
+- Pas de purge complète multi-bases (journal append-only par conception).
+- Pas d'authentification : instrument local loopback uniquement.
+- Chaînes SHA-256 non signées/non ancrées : cohérence interne, pas preuve
+  d'intégrité face à un accès fichier.
+- Récupération mémoire lexicale, pas sémantique.

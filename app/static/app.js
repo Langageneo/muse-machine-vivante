@@ -1,0 +1,1050 @@
+"use strict";
+/* MUSE 0.9 — Observatoire. Vanilla JS, zéro CDN, zéro build.
+   Règle d'or : données réelles de l'API uniquement. Un champ absent ou
+   null s'affiche « — » ; une section en erreur ne casse jamais la page. */
+
+const $ = (id) => document.getElementById(id);
+const ARMS = [
+  ["present_only", "Présent seul (référence)"],
+  ["memory", "Mémoire"],
+  ["time", "Temps / absence"],
+  ["memory_time", "Mémoire + temps"],
+  ["correction", "Correction"],
+  ["memory_time_modulation", "Mémoire + temps + modulation"],
+];
+const PALETTE = ["#5ec8a5", "#6aa8e0", "#e8b34b", "#a78bda", "#e06c5f", "#7fd1c0"];
+
+let instances = [];
+let currentId = null;
+let currentState = null;
+let currentTab = "overview";
+let historyState = { offset: 0, limit: 50, type: "", count: 0 };
+let lastDecisions = [];
+
+/* ---------------- Utilitaires ---------------- */
+function esc(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function dash(value) {
+  return value === null || value === undefined || value === "" ? "—" : value;
+}
+function fmtNum(value, digits) {
+  if (value === null || value === undefined || value === "" ||
+      (typeof value === "number" && !Number.isFinite(value))) return "—";
+  if (typeof value === "number") {
+    const d = digits == null ? (Number.isInteger(value) ? 0 : 3) : digits;
+    return value.toLocaleString("fr-FR", { maximumFractionDigits: d });
+  }
+  return String(value);
+}
+function fmtDate(value) {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleString("fr-FR", {
+    day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit",
+  });
+}
+function shortHash(value) {
+  if (!value) return "—";
+  const s = String(value);
+  return s.length > 14 ? s.slice(0, 8) + "…" + s.slice(-4) : s;
+}
+function fmtValue(value) {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "boolean") return value ? "oui" : "non";
+  if (typeof value === "number") return fmtNum(value);
+  if (Array.isArray(value)) return value.length ? value.map(fmtValue).join(", ") : "—";
+  if (typeof value === "object") {
+    const entries = Object.entries(value);
+    if (!entries.length) return "—";
+    return entries.map(([k, v]) => k + " : " + fmtValue(v)).join(" · ");
+  }
+  return String(value);
+}
+function kvHtml(pairs) {
+  const rows = pairs
+    .map(([k, v]) => "<dt>" + esc(k) + "</dt><dd>" + v + "</dd>").join("");
+  return '<dl class="kv">' + rows + "</dl>";
+}
+function badge(text, kind) {
+  return '<span class="badge' + (kind ? " badge-" + kind : "") + '">' + esc(text) + "</span>";
+}
+function emptyState(message) {
+  return '<div class="empty-state">' + esc(message) + "</div>";
+}
+function setStatus(message, isError) {
+  const el = $("status-line");
+  el.textContent = message || "";
+  el.classList.toggle("is-error", Boolean(isError));
+}
+async function api(path, options) {
+  const opts = options || {};
+  const init = { method: opts.method || "GET", headers: {} };
+  if (opts.body !== undefined) {
+    init.headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(opts.body);
+  }
+  let response;
+  try {
+    response = await fetch(path, init);
+  } catch (e) {
+    throw new Error("Serveur injoignable. Vérifiez que l'Observatoire tourne toujours.");
+  }
+  let data = null;
+  try { data = await response.json(); } catch (e) { /* réponse non JSON */ }
+  if (!response.ok) {
+    const msg = data && data.error && data.error.message
+      ? data.error.message
+      : "Erreur HTTP " + response.status;
+    throw new Error(msg);
+  }
+  return data;
+}
+function instancePath(suffix) {
+  return "/api/instances/" + encodeURIComponent(currentId) + suffix;
+}
+function requireInstance() {
+  if (!currentId) {
+    setStatus("Créez ou choisissez d'abord une instance.", true);
+    return false;
+  }
+  return true;
+}
+async function runAction(button, fn, successMessage) {
+  if (button) button.disabled = true;
+  try {
+    const result = await fn();
+    if (successMessage) setStatus(successMessage, false);
+    return result;
+  } catch (e) {
+    setStatus(e.message || String(e), true);
+    return null;
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+/* ---------------- Graphiques SVG maison ---------------- */
+function lineChart(series, xLabels) {
+  const W = 720, H = 280, L = 52, R = 16, T = 14, B = 38;
+  const plotW = W - L - R, plotH = H - T - B;
+  let maxY = 1;
+  let maxN = 0;
+  series.forEach((s) => {
+    maxN = Math.max(maxN, s.points.length);
+    s.points.forEach((p) => { if (p != null) maxY = Math.max(maxY, p); });
+  });
+  if (!maxN) return "";
+  const x = (i) => L + (maxN === 1 ? plotW / 2 : (i / (maxN - 1)) * plotW);
+  const y = (v) => T + plotH - (v / maxY) * plotH;
+  let svg = '<svg class="chart" viewBox="0 0 ' + W + " " + H +
+    '" role="img" aria-label="Graphique temporel">';
+  for (let g = 0; g <= 4; g++) {
+    const v = (maxY / 4) * g, yy = y(v);
+    svg += '<line class="grid-line" x1="' + L + '" y1="' + yy + '" x2="' + (W - R) +
+      '" y2="' + yy + '"/><text x="' + (L - 8) + '" y="' + (yy + 4) +
+      '" text-anchor="end">' + esc(fmtNum(v, 2)) + "</text>";
+  }
+  svg += '<line class="axis" x1="' + L + '" y1="' + T + '" x2="' + L +
+    '" y2="' + (T + plotH) + '"/><line class="axis" x1="' + L + '" y1="' +
+    (T + plotH) + '" x2="' + (W - R) + '" y2="' + (T + plotH) + '"/>';
+  const labelIdx = [...new Set([0, Math.floor((maxN - 1) / 2), maxN - 1])];
+  labelIdx.forEach((i) => {
+    if (xLabels[i]) {
+      svg += '<text x="' + x(i) + '" y="' + (H - 12) + '" text-anchor="middle">' +
+        esc(xLabels[i]) + "</text>";
+    }
+  });
+  series.forEach((s) => {
+    let d = "", started = false;
+    s.points.forEach((p, i) => {
+      if (p == null || !Number.isFinite(p)) { started = false; return; }
+      d += (started ? " L" : " M") + x(i).toFixed(1) + " " + y(p).toFixed(1);
+      started = true;
+    });
+    if (d) {
+      svg += '<path d="' + d + '" fill="none" stroke="' + s.color +
+        '" stroke-width="2.2" stroke-linejoin="round"/>';
+    }
+    if (s.points.length <= 80) {
+      s.points.forEach((p, i) => {
+        if (p == null || !Number.isFinite(p)) return;
+        svg += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(p).toFixed(1) +
+          '" r="2.6" fill="' + s.color + '"><title>' + esc(s.name) + " : " +
+          esc(fmtNum(p, 3)) + "</title></circle>";
+      });
+    }
+  });
+  return svg + "</svg>";
+}
+function legendHtml(items) {
+  return items.map((it) =>
+    '<span class="legend-item"><span class="legend-swatch" style="background:' +
+    it.color + '"></span>' + esc(it.name) + "</span>").join("");
+}
+function barChart(groups, seriesNames) {
+  /* groups: [{label, values:[0..1|null]}] ; une barre par série et par groupe */
+  const W = 720, H = 300, L = 52, R = 16, T = 16, B = 52;
+  const plotW = W - L - R, plotH = H - T - B;
+  const y = (v) => T + plotH - v * plotH;
+  let svg = '<svg class="chart" viewBox="0 0 ' + W + " " + H +
+    '" role="img" aria-label="Graphique comparatif de divergence">';
+  for (let g = 0; g <= 4; g++) {
+    const v = g / 4, yy = y(v);
+    svg += '<line class="grid-line" x1="' + L + '" y1="' + yy + '" x2="' + (W - R) +
+      '" y2="' + yy + '"/><text x="' + (L - 8) + '" y="' + (yy + 4) +
+      '" text-anchor="end">' + esc(fmtNum(v, 2)) + "</text>";
+  }
+  svg += '<line class="axis" x1="' + L + '" y1="' + (T + plotH) + '" x2="' +
+    (W - R) + '" y2="' + (T + plotH) + '"/>';
+  const groupW = plotW / Math.max(groups.length, 1);
+  const barW = Math.min(34, (groupW * 0.72) / Math.max(seriesNames.length, 1));
+  groups.forEach((group, gi) => {
+    const cx = L + groupW * gi + groupW / 2;
+    group.values.forEach((v, si) => {
+      if (v == null || !Number.isFinite(v)) return;
+      const bx = cx - (barW * seriesNames.length) / 2 + si * barW;
+      const bh = Math.max(v * plotH, v > 0 ? 2 : 0);
+      svg += '<rect x="' + bx.toFixed(1) + '" y="' + (T + plotH - bh).toFixed(1) +
+        '" width="' + (barW - 3).toFixed(1) + '" height="' + bh.toFixed(1) +
+        '" rx="3" fill="' + PALETTE[si % PALETTE.length] + '"><title>' +
+        esc(group.label) + " · " + esc(seriesNames[si]) + " : " +
+        esc(fmtNum(v, 3)) + "</title></rect>";
+      svg += '<text x="' + (bx + barW / 2 - 1).toFixed(1) + '" y="' +
+        (T + plotH - bh - 5).toFixed(1) + '" text-anchor="middle">' +
+        esc(fmtNum(v, 2)) + "</text>";
+    });
+    const label = group.label.length > 18 ? group.label.slice(0, 17) + "…" : group.label;
+    svg += '<text x="' + cx + '" y="' + (H - 30) + '" text-anchor="middle">' +
+      esc(label) + "</text>";
+  });
+  return svg + "</svg>";
+}
+
+/* ---------------- Rendu : état global ---------------- */
+function chainBadge(chain) {
+  if (chain === null || chain === undefined) return badge("inconnu");
+  if (typeof chain === "boolean") return chain ? badge("valide", "ok") : badge("INVALIDE", "bad");
+  if (typeof chain === "object") {
+    if (chain.empty) return badge("vide");
+    const extra = chain.count != null ? " (" + fmtNum(chain.count) + ")" : "";
+    return chain.valid ? badge("valide" + extra, "ok") : badge("INVALIDE" + extra, "bad");
+  }
+  return badge(String(chain));
+}
+function countOf(value) {
+  if (Array.isArray(value)) return value.length;
+  if (typeof value === "number") return value;
+  return null;
+}
+const ENGINE_DEFS = [
+  ["chronos", "CHRONOS", "Phase, attention et pression dans le temps propre"],
+  ["tdi002", "TDI-002", "Sessions, temps actif, échéances et pression"],
+  ["tdi001", "TDI-001", "Trajectoire temporelle et profil"],
+  ["cognition", "Cognition", "Mémoire, décisions, corrections, politique"],
+  ["identity", "Identité", "Genèse et révisions chaînées"],
+  ["provenance", "Provenance", "Origine tracée de chaque fait"],
+];
+function engineOn(engines, key) {
+  const e = engines && engines[key];
+  return Boolean(e && typeof e === "object" && Object.keys(e).length);
+}
+function renderOverview(state) {
+  const inst = state.instance || {};
+  const clock = state.clock || inst.clock || {};
+  const health = state.health || {};
+  const counters = state.counters || {};
+  const engines = state.engines || {};
+
+  const kpis = [
+    ["Événements journal", counters.journal_events],
+    ["Mémoires", counters.memories],
+    ["Décisions", counters.decisions],
+    ["Corrections", counters.corrections],
+    ["Ticks", counters.ticks],
+    ["Échéances", counters.deadlines],
+    ["Divergences", countOf(health.divergences)],
+    ["Outbox en attente", countOf(health.outbox_pending)],
+  ];
+  $("kpi-grid").innerHTML = kpis.map(([label, v]) =>
+    '<div class="kpi"><div class="kpi-value">' + esc(fmtNum(v)) +
+    '</div><div class="kpi-label">' + esc(label) + "</div></div>").join("");
+
+  $("health-detail").innerHTML = kvHtml([
+    ["État général", health.ok === true ? badge("sain", "ok")
+      : health.ok === false ? badge("à examiner", "warn") : badge("inconnu")],
+    ["Chaîne du journal", chainBadge(health.journal_chain)],
+    ["Chaîne d'identité", chainBadge(health.identity_chain)],
+    ["Chaîne de provenance", chainBadge(health.provenance_chain)],
+    ["Divergences détectées", esc(fmtNum(countOf(health.divergences)))],
+    ["Intentions outbox en attente", esc(fmtNum(countOf(health.outbox_pending)))],
+  ]);
+
+  $("instance-detail").innerHTML = kvHtml([
+    ["Nom", esc(dash(inst.name)) + (inst.demo ? " " + badge("DÉMO", "warn") : "")],
+    ["Identifiant", '<span class="mono">' + esc(dash(inst.instance_id)) + "</span>"],
+    ["Utilisateur", esc(dash(inst.user_id))],
+    ["Modèle / provider", esc(dash(inst.model_id)) + " · " + esc(dash(inst.provider))],
+    ["Version du modèle", esc(dash(inst.model_version))],
+    ["État de vie", esc(dash(inst.life_state))],
+    ["Horloge", esc(dash(clock.mode)) + " — " + esc(fmtDate(clock.now_iso))],
+    ["Temps monotone", esc(fmtNum(clock.monotonic, 1)) + (clock.monotonic != null ? " s" : "")],
+    ["Créée le", esc(fmtDate(inst.created_at))],
+    ["Parent", inst.parent_instance_id
+      ? '<span class="mono">' + esc(shortHash(inst.parent_instance_id)) + "</span>" : "—"],
+  ]);
+
+  $("engine-chips").innerHTML = ENGINE_DEFS.map(([key, title]) => {
+    const on = engineOn(engines, key);
+    return '<span class="chip"><span class="dot ' + (on ? "dot-on" : "dot-off") +
+      '"></span>' + esc(title) + " " + (on ? "actif" : "absent") + "</span>";
+  }).join("") + modulationChip(state);
+
+  renderRecent(state.recent_events || []);
+  renderIdentity(state);
+  renderEngines(state);
+  updateHeaderBadges(state);
+}
+function modulationChip(state) {
+  const mod = state.modulation || (state.instance && state.instance.modulation) || {};
+  return '<span class="chip"><span class="dot ' + (mod.enabled ? "dot-on" : "") +
+    '"></span>Modulation ' + (mod.enabled ? "activée" : "désactivée") + "</span>";
+}
+function updateHeaderBadges(state) {
+  const inst = state.instance || {};
+  $("demo-badge").hidden = !inst.demo;
+  const life = $("life-badge");
+  life.hidden = !inst.life_state;
+  life.textContent = inst.life_state || "—";
+  life.className = "pill " + (inst.life_state === "running" ? "pill-ok"
+    : inst.life_state === "interrupted" ? "pill-bad" : "pill-muted");
+}
+function eventRow(ev) {
+  const payload = ev.payload && typeof ev.payload === "object" ? ev.payload : {};
+  const summary = payload.text || payload.content || payload.query ||
+    payload.title || payload.selected_action || payload.action || "";
+  return "<tr><td>" + esc(fmtNum(ev.revision)) + "</td><td>" +
+    badge(ev.type || "—") + "</td><td>" + esc(fmtDate(ev.occurred_at)) +
+    '</td><td class="mono" title="' + esc(ev.hash || "") + '">' +
+    esc(shortHash(ev.hash)) + "</td><td>" + esc(dash(ev.cause)) +
+    '</td><td class="mono">' + esc(ev.parent_id ? shortHash(ev.parent_id) : "—") +
+    "</td><td>" + esc(String(summary).slice(0, 90)) + "</td></tr>";
+}
+function eventsTable(events) {
+  if (!events.length) return emptyState("Aucun événement pour ce filtre. L'histoire commencera à la première interaction.");
+  return "<table><thead><tr><th>Rév.</th><th>Type</th><th>Quand (horloge instance)</th>" +
+    "<th>Hash</th><th>Cause</th><th>Parent</th><th>Résumé</th></tr></thead><tbody>" +
+    events.map(eventRow).join("") + "</tbody></table>";
+}
+function renderRecent(events) {
+  $("recent-events").innerHTML = events.length
+    ? '<div class="table-wrap">' + eventsTable(events) + "</div>"
+    : emptyState("Le journal est encore vide.");
+}
+
+/* ---------------- Rendu : identité & moteurs ---------------- */
+function renderIdentity(state) {
+  const inst = state.instance || {};
+  const identityEngine = (state.engines && state.engines.identity) || {};
+  const identity = identityEngine.identity || {};
+  $("identity-detail").innerHTML = kvHtml([
+    ["Genèse (création)", esc(fmtDate(inst.created_at))],
+    ["État de vie", esc(dash(inst.life_state))],
+    ["Révisions d'identité", esc(fmtNum(identityEngine.events))],
+    ["Chaîne d'identité", chainBadge(
+      identityEngine.chain_valid != null ? identityEngine.chain_valid
+        : state.health && state.health.identity_chain)],
+    ["Hash de configuration", '<span class="mono" title="' + esc(inst.config_hash || "") +
+      '">' + esc(shortHash(inst.config_hash)) + "</span>"],
+    ["Instance parente", inst.parent_instance_id
+      ? '<span class="mono">' + esc(inst.parent_instance_id) + "</span>" : "— (genèse originale)"],
+    ["Nom d'identité", esc(dash(identity.name || identity.instance_name))],
+    ["Version d'identité", esc(fmtNum(identity.version != null ? identity.version
+      : identity.revision))],
+  ]) + (Object.keys(identity).length
+    ? "<h3>Détail identité</h3>" + kvHtml(Object.entries(identity)
+        .filter(([k]) => !["name", "instance_name", "version", "revision"].includes(k))
+        .slice(0, 14)
+        .map(([k, v]) => [k, '<span class="' +
+          (typeof v === "string" && v.length > 40 ? "mono" : "") + '">' +
+          esc(fmtValue(v)) + "</span>"]))
+    : '<p class="hint">Aucun détail d\'identité fourni par le moteur pour le moment.</p>');
+
+  const selfModel = state.self_model || {};
+  const entries = Object.entries(selfModel).slice(0, 20);
+  $("self-model-detail").innerHTML = entries.length
+    ? kvHtml(entries.map(([k, v]) => [k, esc(fmtValue(v))]))
+    : emptyState("Modèle de soi pas encore constitué : il se dérive de l'histoire accumulée.");
+}
+function renderEngines(state) {
+  const engines = state.engines || {};
+  const mod = state.modulation || (state.instance && state.instance.modulation) || {};
+  $("modulation-state").innerHTML = kvHtml([
+    ["État", mod.enabled ? badge("activée", "warn") : badge("désactivée", "ok")],
+    ["Version de politique", esc(dash(mod.policy_version))],
+    ["Bonus maximal", esc(fmtNum(mod.max_bonus, 3))],
+  ]);
+  $("engines-grid").innerHTML = ENGINE_DEFS.map(([key, title, role]) => {
+    const data = engines[key];
+    const on = engineOn(engines, key);
+    let body;
+    if (!on) {
+      body = emptyState("Moteur absent ou sans données dans state().");
+    } else {
+      const pairs = Object.entries(data).slice(0, 12).map(([k, v]) =>
+        [k, esc(fmtValue(v))]);
+      body = kvHtml(pairs);
+    }
+    return '<article class="card engine-card"><h2><span class="dot ' +
+      (on ? "dot-on" : "dot-off") + '"></span>' + esc(title) + "</h2>" +
+      '<p class="engine-role">' + esc(role) + "</p>" + body + "</article>";
+  }).join("");
+}
+
+/* ---------------- Rendu : trajectoire ---------------- */
+function pickNumber(obj, keys) {
+  for (const k of keys) {
+    if (obj && typeof obj[k] === "number" && Number.isFinite(obj[k])) return obj[k];
+  }
+  return null;
+}
+async function loadTrajectory() {
+  if (!currentId) return;
+  try {
+    const data = await api(instancePath("/trajectory?limit=500"));
+    const ticks = Array.isArray(data.ticks) ? data.ticks : [];
+    const attention = ticks.map((t) => pickNumber(t, ["attention", "attention_level"]));
+    const pressure = ticks.map((t) => pickNumber(t, ["pressure", "temporal_pressure"]));
+    const labels = ticks.map((t) => {
+      const when = t.observed_at || t.at || t.timestamp || t.occurred_at || t.now_iso || t.time;
+      const d = when ? new Date(when) : null;
+      return d && !Number.isNaN(d.getTime())
+        ? d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" })
+        : (t.tick != null ? "#" + t.tick : "");
+    });
+    const series = [
+      { name: "Attention", color: PALETTE[0], points: attention },
+      { name: "Pression temporelle", color: PALETTE[2], points: pressure },
+    ].filter((s) => s.points.some((p) => p != null));
+    if (!ticks.length || !series.length) {
+      $("trajectory-chart").innerHTML = emptyState(
+        "Pas encore de ticks mesurés. Interagissez, avancez le temps ou lancez un tick : la trajectoire se dessinera à partir des relevés réels.");
+      $("trajectory-legend").innerHTML = "";
+    } else {
+      $("trajectory-chart").innerHTML = lineChart(series, labels);
+      const phases = [];
+      ticks.forEach((t) => {
+        if (t.phase && phases[phases.length - 1] !== t.phase) phases.push(t.phase);
+      });
+      $("trajectory-legend").innerHTML = legendHtml(series) +
+        '<span class="legend-item">' + ticks.length + " tick(s)</span>" +
+        (phases.length ? '<span class="legend-item">Phases : ' +
+          esc(phases.join(" → ")) + "</span>" : "");
+    }
+    const sessions = Array.isArray(data.sessions) ? data.sessions : [];
+    $("sessions-list").innerHTML = sessions.length
+      ? '<div class="table-wrap"><table><thead><tr><th>Session</th><th>Début</th><th>Fin / reprise</th><th>Durée / absence</th></tr></thead><tbody>' +
+        sessions.slice(-30).map((s, i) => "<tr><td>" +
+          esc(dash(s.session_id ? shortHash(s.session_id) : i + 1)) + "</td><td>" +
+          esc(fmtDate(s.started_at || s.start || s.opened_at)) +
+          (s.continuity_state ? " " + badge(s.continuity_state) : "") + "</td><td>" +
+          esc(fmtDate(s.ended_at || s.end || s.resumed_at || s.closed_at)) + "</td><td>" +
+          esc(fmtValue(s.active_seconds != null ? "actif " + fmtNum(s.active_seconds) + " s"
+            : s.duration_seconds != null ? fmtNum(s.duration_seconds) + " s"
+            : s.absence_seconds != null ? "absence " + fmtNum(s.absence_seconds) + " s"
+            : s.session_gap_seconds != null ? "écart " + fmtNum(s.session_gap_seconds) + " s"
+            : s.duration)) + "</td></tr>").join("") + "</tbody></table></div>"
+      : emptyState("Aucune session enregistrée pour le moment.");
+    const profile = data.profile || {};
+    const entries = Object.entries(profile).slice(0, 16);
+    $("trajectory-profile").innerHTML = entries.length
+      ? kvHtml(entries.map(([k, v]) => [k, esc(fmtValue(v))]))
+      : emptyState("Profil temporel pas encore constitué.");
+  } catch (e) {
+    $("trajectory-chart").innerHTML = emptyState("Trajectoire indisponible : " + e.message);
+  }
+}
+
+/* ---------------- Rendu : histoire ---------------- */
+async function loadHistory() {
+  if (!currentId) return;
+  const q = "?limit=" + historyState.limit + "&offset=" + historyState.offset +
+    (historyState.type ? "&type=" + encodeURIComponent(historyState.type) : "");
+  try {
+    const data = await api(instancePath("/history" + q));
+    const events = Array.isArray(data.events) ? data.events : [];
+    historyState.count = events.length;
+    $("history-table").innerHTML = eventsTable(events);
+    $("history-page-info").textContent = events.length
+      ? "Événements " + (historyState.offset + 1) + "–" +
+        (historyState.offset + events.length) +
+        (historyState.type ? " · type « " + historyState.type + " »" : "")
+      : "Aucun événement";
+    $("history-prev").disabled = historyState.offset === 0;
+    $("history-next").disabled = events.length < historyState.limit;
+  } catch (e) {
+    $("history-table").innerHTML = emptyState("Histoire indisponible : " + e.message);
+  }
+}
+
+/* ---------------- Rendu : mémoire & décisions ---------------- */
+async function loadDeadlines() {
+  if (!currentId) return;
+  try {
+    const data = await api(instancePath("/deadlines"));
+    const items = Array.isArray(data.deadlines) ? data.deadlines : [];
+    $("deadlines-list").innerHTML = items.length
+      ? items.slice(0, 8).map((d) => "<div>" + badge(d.status || "échéance") +
+          " " + esc(dash(d.title)) + " — " + esc(fmtDate(d.due_at)) + "</div>").join("")
+      : '<div class="hint">Aucune échéance enregistrée.</div>';
+  } catch (e) {
+    $("deadlines-list").innerHTML = '<div class="hint">Échéances indisponibles.</div>';
+  }
+}
+function scoreEntries(decision) {
+  const scores = decision.scores;
+  const out = [];
+  if (Array.isArray(scores)) {
+    scores.forEach((s) => {
+      if (s && typeof s === "object") {
+        const id = s.action_id || s.action || s.id;
+        const v = pickNumber(s, ["score", "total", "value", "final_score"]);
+        if (id && v != null) out.push([String(id), v]);
+      }
+    });
+  } else if (scores && typeof scores === "object") {
+    Object.entries(scores).forEach(([id, v]) => {
+      if (typeof v === "number") out.push([id, v]);
+      else if (v && typeof v === "object") {
+        const n = pickNumber(v, ["score", "total", "value", "final_score"]);
+        if (n != null) out.push([id, n]);
+      }
+    });
+  }
+  return out.sort((a, b) => b[1] - a[1]);
+}
+async function loadMemory() {
+  if (!currentId) return;
+  try {
+    const [mem, dec] = await Promise.all([
+      api(instancePath("/memories?limit=50")),
+      api(instancePath("/decisions?limit=50")),
+    ]);
+    const memories = Array.isArray(mem.memories) ? mem.memories : [];
+    $("memories-list").innerHTML = memories.length
+      ? memories.map((m) =>
+          '<div class="memory-item"><div class="memory-head"><span>' +
+          badge(m.kind || "mémoire") + '</span><span class="hint">' +
+          esc(fmtDate(m.created_at || m.occurred_at)) + " · importance " + esc(fmtNum(m.importance)) +
+          "</span></div><p>" + esc(dash(m.content)) + "</p>" +
+          (m.provenance ? '<p class="hint">Provenance : ' + esc(m.provenance) + "</p>" : "") +
+          "</div>").join("")
+      : emptyState("Aucune mémoire pour le moment. Mémorisez un fait depuis la vue d'ensemble.");
+    lastDecisions = Array.isArray(dec.decisions) ? dec.decisions : [];
+    $("decisions-list").innerHTML = lastDecisions.length
+      ? lastDecisions.map((d) => {
+          const entries = scoreEntries(d);
+          const max = Math.max(1, ...entries.map(([, v]) => Math.abs(v)));
+          const bars = entries.map(([id, v]) =>
+            '<div class="score-row"><span>' + esc(id) +
+            (id === d.selected_action ? " " + badge("choisi", "warn") : "") +
+            '</span><span class="score-bar"><span class="score-fill' +
+            (id === d.selected_action ? " is-selected" : "") +
+            '" style="display:block;width:' + Math.max(0, Math.min(100, (v / max) * 100)) +
+            '%"></span></span><span class="score-value">' + esc(fmtNum(v, 3)) +
+            "</span></div>").join("");
+          const rationale = Array.isArray(d.rationale) ? d.rationale : [];
+          const mod = d.modulation || {};
+          return '<div class="decision"><div class="decision-head">' +
+            '<span class="decision-query">' + esc(dash(d.query)) + "</span>" +
+            '<span class="hint">' + esc(fmtDate(d.created_at)) + "</span></div>" +
+            "<p>Action choisie : <strong>" + esc(dash(d.selected_action)) +
+            "</strong> · confiance " + esc(fmtNum(d.confidence, 3)) +
+            (d.policy_version ? " · politique " + esc(d.policy_version) : "") + "</p>" +
+            (bars || '<p class="hint">Scores non fournis pour cette décision.</p>') +
+            (rationale.length ? '<ul class="rationale">' +
+              rationale.map((r) => "<li>" + esc(fmtValue(r)) + "</li>").join("") + "</ul>" : "") +
+            '<p class="hint">Preuves : ' +
+            esc(Array.isArray(d.evidence_ids) && d.evidence_ids.length
+              ? d.evidence_ids.map(shortHash).join(", ") : "—") +
+            " · Modulation : " + (mod.enabled ? "activée" : "désactivée") +
+            ' · <span class="mono">' + esc(shortHash(d.decision_id)) + "</span></p></div>";
+        }).join("")
+      : emptyState("Aucune décision pour le moment. Posez une question avec des candidats ci-dessus.");
+    const select = $("correct-decision");
+    select.innerHTML = lastDecisions.length
+      ? lastDecisions.map((d) => '<option value="' + esc(d.decision_id || "") + '">' +
+          esc(String(d.query || d.decision_id || "décision").slice(0, 70)) +
+          " → " + esc(dash(d.selected_action)) + "</option>").join("")
+      : '<option value="">Aucune décision à corriger</option>';
+    suggestCorrection();
+  } catch (e) {
+    $("memories-list").innerHTML = emptyState("Mémoire indisponible : " + e.message);
+    $("decisions-list").innerHTML = emptyState("Décisions indisponibles : " + e.message);
+  }
+}
+function suggestCorrection() {
+  const id = $("correct-decision").value;
+  const decision = lastDecisions.find((d) => String(d.decision_id) === String(id));
+  if (!decision) return;
+  const candidates = Array.isArray(decision.candidates) ? decision.candidates : [];
+  const alternative = candidates
+    .map((c) => c && (c.action_id || c.action))
+    .find((a) => a && a !== decision.selected_action);
+  if (alternative && !$("correct-action").value) {
+    $("correct-action").value = alternative;
+  }
+}
+
+/* ---------------- Rendu : A/B ---------------- */
+function divergenceOf(metric, horizon) {
+  if (!metric || typeof metric !== "object") return null;
+  const dr = metric.divergence_rate;
+  if (typeof dr === "number") return dr;
+  if (dr && typeof dr === "object") {
+    const v = dr[horizon] != null ? dr[horizon] : dr[String(horizon)];
+    return typeof v === "number" ? v : null;
+  }
+  return null;
+}
+function renderAbReport(report) {
+  $("ab-result-card").hidden = false;
+  const arms = Array.isArray(report.arms) && report.arms.length
+    ? report.arms : Object.keys(report.metrics || {}).filter((k) => k !== "attribution");
+  const horizons = Array.isArray(report.horizons_days) && report.horizons_days.length
+    ? report.horizons_days : [0, 7, 30];
+  const metrics = report.metrics || {};
+  const groups = arms.map((arm) => ({
+    label: arm,
+    values: horizons.map((h) => divergenceOf(metrics[arm], h)),
+  }));
+  const hasData = groups.some((g) => g.values.some((v) => v != null));
+  const seriesNames = horizons.map((h) => "J+" + h);
+  $("ab-chart").innerHTML = hasData
+    ? barChart(groups, seriesNames)
+    : emptyState("Le rapport ne contient pas de taux de divergence exploitables.");
+  $("ab-legend").innerHTML = hasData
+    ? legendHtml(seriesNames.map((name, i) => ({ name: "Horizon " + name, color: PALETTE[i % PALETTE.length] }))) +
+      '<span class="legend-item">Divergence vs présent seul (0–1)</span>'
+    : "";
+  $("ab-metrics").innerHTML = arms.length
+    ? "<table><thead><tr><th>Bras</th>" +
+      horizons.map((h) => "<th>Divergence J+" + esc(h) + "</th>").join("") +
+      "<th>Variance intra-bras</th><th>Persistance</th><th>Regret moyen</th></tr></thead><tbody>" +
+      arms.map((arm) => {
+        const m = metrics[arm] || {};
+        return "<tr><td>" + badge(arm) + "</td>" +
+          horizons.map((h) => "<td>" + esc(fmtNum(divergenceOf(m, h), 3)) + "</td>").join("") +
+          "<td>" + esc(fmtNum(m.intra_arm_variance, 4)) + "</td><td>" +
+          esc(fmtNum(m.persistence, 3)) + "</td><td>" +
+          esc(fmtNum(m.mean_regret, 3)) + "</td></tr>";
+      }).join("") + "</tbody></table>"
+    : emptyState("Aucune métrique par bras dans ce rapport.");
+  $("ab-summary").textContent = report.summary_markdown || "—";
+  const limits = Array.isArray(report.limits) ? report.limits : [];
+  $("ab-limits").innerHTML = limits.length
+    ? limits.map((l) => "<li>" + esc(l) + "</li>").join("")
+    : "<li>—</li>";
+}
+async function loadAbRuns() {
+  try {
+    const data = await api("/api/ab");
+    const runs = Array.isArray(data.runs) ? data.runs : [];
+    $("ab-runs").innerHTML = runs.length
+      ? runs.map((r) => '<div class="event-item"><div class="decision-head"><span class="mono">' +
+          esc(shortHash(r.run_id)) + '</span><span class="hint">' +
+          esc(fmtDate(r.created_at)) + "</span></div><p class=\"hint\">Base " +
+          '<span class="mono">' + esc(shortHash(r.base_instance_id)) + "</span> · bras " +
+          esc(fmtValue(r.arms)) + " · répétitions " + esc(fmtNum(r.repetitions)) +
+          '</p><button type="button" class="btn btn-ghost" data-run-id="' +
+          esc(r.run_id || "") + '">Voir ce run</button></div>').join("")
+      : emptyState("Aucun run A/B pour le moment.");
+    $("ab-runs").querySelectorAll("[data-run-id]").forEach((btn) => {
+      btn.addEventListener("click", () => runAction(btn, async () => {
+        const report = await api("/api/ab/" + encodeURIComponent(btn.dataset.runId));
+        renderAbReport(report);
+      }));
+    });
+  } catch (e) {
+    $("ab-runs").innerHTML = emptyState("Runs A/B indisponibles : " + e.message);
+  }
+}
+
+/* ---------------- Chargement global ---------------- */
+async function loadHealth() {
+  try {
+    const h = await api("/api/health");
+    const pill = $("health-pill");
+    pill.textContent = h.runtime_available
+      ? "Serveur local · " + fmtNum(h.instances) + " instance(s)"
+      : "Runtime indisponible";
+    pill.className = "pill " + (h.runtime_available ? "pill-ok" : "pill-bad");
+  } catch (e) {
+    $("health-pill").textContent = "Serveur injoignable";
+    $("health-pill").className = "pill pill-bad";
+  }
+}
+async function loadInstances(keepSelection) {
+  const data = await api("/api/instances");
+  instances = Array.isArray(data.instances) ? data.instances : [];
+  const select = $("instance-select");
+  const previous = keepSelection ? (currentId || select.value) : null;
+  select.innerHTML = instances.length
+    ? instances.map((i) => '<option value="' + esc(i.instance_id) + '">' +
+        esc(i.name || i.instance_id) + (i.demo ? " · DÉMO" : "") +
+        (i.life_state ? " · " + esc(i.life_state) : "") + "</option>").join("")
+    : '<option value="">Aucune instance</option>';
+  const stored = localStorage.getItem("muse09.instance");
+  const wanted = [previous, stored].find((id) =>
+    id && instances.some((i) => i.instance_id === id));
+  currentId = wanted || (instances[0] && instances[0].instance_id) || null;
+  if (currentId) select.value = currentId;
+  $("overview-empty").hidden = Boolean(currentId);
+  $("overview-content").hidden = !currentId;
+  if (!currentId) {
+    $("demo-badge").hidden = true;
+    $("life-badge").hidden = true;
+  }
+}
+async function loadState(silent) {
+  if (!currentId) return;
+  try {
+    currentState = await api(instancePath("/state"));
+    renderOverview(currentState);
+  } catch (e) {
+    if (!silent) setStatus("État indisponible : " + e.message, true);
+  }
+}
+async function refreshAll() {
+  await loadHealth();
+  await loadInstances(true);
+  await loadState(false);
+  await loadDeadlines();
+  if (currentTab === "trajectory") await loadTrajectory();
+  if (currentTab === "history") await loadHistory();
+  if (currentTab === "memory") await loadMemory();
+  if (currentTab === "ab") await loadAbRuns();
+}
+
+/* ---------------- Actions ---------------- */
+function bindActions() {
+  $("instance-select").addEventListener("change", async (e) => {
+    currentId = e.target.value || null;
+    if (currentId) localStorage.setItem("muse09.instance", currentId);
+    historyState.offset = 0;
+    $("overview-empty").hidden = Boolean(currentId);
+    $("overview-content").hidden = !currentId;
+    await loadState(false);
+    await loadDeadlines();
+    if (currentTab === "trajectory") await loadTrajectory();
+    if (currentTab === "history") await loadHistory();
+    if (currentTab === "memory") await loadMemory();
+  });
+  $("refresh-btn").addEventListener("click", (e) =>
+    runAction(e.currentTarget, refreshAll, "Observatoire actualisé."));
+
+  $("create-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector("button[type=submit]");
+    await runAction(btn, async () => {
+      const data = await api("/api/instances", { method: "POST", body: {
+        name: $("create-name").value.trim(),
+        clock_mode: $("create-clock").value,
+        user_id: $("create-user").value.trim() || "parfait",
+      }});
+      currentId = data.instance && data.instance.instance_id;
+      if (currentId) localStorage.setItem("muse09.instance", currentId);
+      $("create-name").value = "";
+      await refreshAll();
+    }, "Instance créée : sa genèse est journalisée.");
+  });
+
+  $("interact-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!requireInstance()) return;
+    await runAction(e.target.querySelector("button"), async () => {
+      await api(instancePath("/interact"), { method: "POST",
+        body: { text: $("interact-text").value.trim() } });
+      $("interact-text").value = "";
+      await loadState(false);
+    }, "Interaction journalisée dans l'histoire de l'instance.");
+  });
+
+  $("remember-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!requireInstance()) return;
+    await runAction(e.target.querySelector("button"), async () => {
+      await api(instancePath("/remember"), { method: "POST", body: {
+        kind: $("remember-kind").value,
+        content: $("remember-content").value.trim(),
+        importance: Number($("remember-importance").value) || 3,
+      }});
+      $("remember-content").value = "";
+      await loadState(false);
+    }, "Mémoire enregistrée avec sa provenance.");
+  });
+
+  $("deadline-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!requireInstance()) return;
+    await runAction(e.target.querySelector("button"), async () => {
+      await api(instancePath("/deadline"), { method: "POST", body: {
+        title: $("deadline-title").value.trim(),
+        due_at: $("deadline-due").value.trim(),
+        importance: Number($("deadline-importance").value) || 3,
+      }});
+      $("deadline-title").value = "";
+      await Promise.all([loadState(false), loadDeadlines()]);
+    }, "Échéance enregistrée : la pression temporelle en tiendra compte.");
+  });
+
+  document.querySelectorAll("[data-advance-hours]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!requireInstance()) return;
+      const hours = Number(btn.dataset.advanceHours);
+      if (!window.confirm("Avancer l'horloge de l'instance de " + hours +
+          " h ? Cette absence fera partie de son histoire.")) return;
+      await runAction(btn, async () => {
+        await api(instancePath("/advance"), { method: "POST", body: { hours } });
+        await loadState(false);
+        if (currentTab === "trajectory") await loadTrajectory();
+      }, "Temps avancé : l'instance a vécu cette absence.");
+    });
+  });
+  $("advance-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!requireInstance()) return;
+    const hours = Number($("advance-hours").value);
+    if (!hours || hours <= 0) { setStatus("Indiquez un nombre d'heures positif.", true); return; }
+    if (!window.confirm("Avancer l'horloge de " + hours + " h ?")) return;
+    await runAction(e.target.querySelector("button"), async () => {
+      await api(instancePath("/advance"), { method: "POST", body: { hours } });
+      await loadState(false);
+    }, "Temps avancé.");
+  });
+
+  $("tick-btn").addEventListener("click", async (e) => {
+    if (!requireInstance()) return;
+    await runAction(e.currentTarget, async () => {
+      await api(instancePath("/tick"), { method: "POST", body: {} });
+      await loadState(false);
+    }, "Tick effectué.");
+  });
+  $("pause-btn").addEventListener("click", async (e) => {
+    if (!requireInstance()) return;
+    await runAction(e.currentTarget, async () => {
+      await api(instancePath("/pause"), { method: "POST", body: {} });
+      await refreshAll();
+    }, "Instance mise en pause proprement.");
+  });
+  $("resume-btn").addEventListener("click", async (e) => {
+    if (!requireInstance()) return;
+    await runAction(e.currentTarget, async () => {
+      await api(instancePath("/resume"), { method: "POST", body: {} });
+      await refreshAll();
+    }, "Instance reprise : son histoire est intacte.");
+  });
+  $("export-btn").addEventListener("click", async (e) => {
+    if (!requireInstance()) return;
+    await runAction(e.currentTarget, async () => {
+      const data = await api(instancePath("/export"));
+      const blob = new Blob([JSON.stringify(data, null, 2)],
+        { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "muse-export-" + currentId.slice(0, 8) + ".json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }, "Export JSON téléchargé.");
+  });
+
+  $("history-filter").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    historyState.type = $("history-type").value.trim();
+    historyState.limit = Number($("history-limit").value) || 50;
+    historyState.offset = 0;
+    await loadHistory();
+  });
+  $("history-prev").addEventListener("click", async () => {
+    historyState.offset = Math.max(0, historyState.offset - historyState.limit);
+    await loadHistory();
+  });
+  $("history-next").addEventListener("click", async () => {
+    historyState.offset += historyState.limit;
+    await loadHistory();
+  });
+
+  $("snapshot-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!requireInstance()) return;
+    await runAction(e.target.querySelector("button"), async () => {
+      const snap = await api(instancePath("/snapshot"), { method: "POST",
+        body: { label: $("snapshot-label").value.trim() } });
+      $("snapshot-result").innerHTML = "<div>Snapshot <span class=\"mono\">" +
+        esc(shortHash(snap.snapshot_id)) + "</span> · tête du journal <span class=\"mono\">" +
+        esc(shortHash(snap.journal_head)) + "</span> · " + esc(fmtDate(snap.created_at)) + "</div>";
+      await loadState(false);
+    }, "Snapshot pris, hashes figés.");
+  });
+  $("clone-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!requireInstance()) return;
+    await runAction(e.target.querySelector("button"), async () => {
+      const data = await api(instancePath("/clone"), { method: "POST",
+        body: { name: $("clone-name").value.trim() || undefined } });
+      const clone = data.instance || {};
+      $("clone-result").innerHTML = "<div>Clone créé : <strong>" +
+        esc(dash(clone.name)) + "</strong> <span class=\"mono\">" +
+        esc(shortHash(clone.instance_id)) + "</span> — sélectionnez-le ci-dessus pour suivre sa trajectoire propre.</div>";
+      await loadInstances(true);
+      await loadHealth();
+    }, "Clone créé avec parent tracé.");
+  });
+
+  $("decide-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!requireInstance()) return;
+    let candidates;
+    try {
+      candidates = JSON.parse($("decide-candidates").value);
+    } catch (err) {
+      setStatus("Candidats : JSON invalide (" + err.message + ").", true);
+      return;
+    }
+    await runAction(e.target.querySelector("button"), async () => {
+      const decision = await api(instancePath("/decide"), { method: "POST", body: {
+        query: $("decide-query").value.trim(),
+        candidates,
+        use_history: $("decide-history").checked,
+      }});
+      await Promise.all([loadState(false), loadMemory()]);
+      setStatus("Décision : " + dash(decision.selected_action) +
+        " (confiance " + fmtNum(decision.confidence, 3) + ").", false);
+    });
+  });
+  $("correct-decision").addEventListener("change", () => {
+    $("correct-action").value = "";
+    suggestCorrection();
+  });
+  $("correct-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!requireInstance()) return;
+    if (!$("correct-decision").value) {
+      setStatus("Aucune décision à corriger pour le moment.", true);
+      return;
+    }
+    await runAction(e.target.querySelector("button"), async () => {
+      await api(instancePath("/correct"), { method: "POST", body: {
+        decision_id: $("correct-decision").value,
+        corrected_action: $("correct-action").value.trim(),
+        explanation: $("correct-explanation").value.trim(),
+      }});
+      $("correct-explanation").value = "";
+      await Promise.all([loadState(false), loadMemory()]);
+    }, "Correction journalisée : elle pèsera sur l'avenir, sans réécrire le passé.");
+  });
+
+  const setModulation = async (enabled, btn) => {
+    if (!requireInstance()) return;
+    const verb = enabled ? "Activer" : "Désactiver";
+    if (!window.confirm(verb + " la modulation temporelle ? La bascule sera journalisée (engine_toggled).")) return;
+    const maxBonus = $("modulation-max").value === ""
+      ? undefined : Number($("modulation-max").value);
+    await runAction(btn, async () => {
+      await api(instancePath("/modulation"), { method: "POST",
+        body: { enabled, max_bonus: maxBonus } });
+      await loadState(false);
+    }, "Modulation " + (enabled ? "activée" : "désactivée") + ".");
+  };
+  $("modulation-on").addEventListener("click", (e) => setModulation(true, e.currentTarget));
+  $("modulation-off").addEventListener("click", (e) => setModulation(false, e.currentTarget));
+
+  $("ab-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!requireInstance()) return;
+    const arms = [...document.querySelectorAll("#ab-arms input:checked")]
+      .map((input) => input.value);
+    if (!arms.length) { setStatus("Choisissez au moins un bras.", true); return; }
+    const repetitions = Number($("ab-repetitions").value) || 3;
+    if (!window.confirm("Lancer le protocole A/B (" + arms.length + " bras × " +
+        repetitions + " répétitions) sur des clones isolés ? L'instance de base ne sera pas modifiée.")) return;
+    const status = $("ab-status");
+    status.classList.remove("is-error");
+    status.textContent = "Protocole en cours : clonage, traitements et sondes…";
+    await runAction($("ab-run-btn"), async () => {
+      const report = await api("/api/ab", { method: "POST", body: {
+        base_instance_id: currentId, arms, repetitions,
+      }});
+      renderAbReport(report);
+      status.textContent = "Run terminé : " + dash(report.run_id) +
+        " · sondes " + dash(report.probes_version) + ".";
+      await Promise.all([loadAbRuns(), loadInstances(true), loadHealth()]);
+    }).then((result) => {
+      if (result === null) {
+        status.textContent = "Le protocole a échoué — voir le message ci-dessus.";
+        status.classList.add("is-error");
+      }
+    });
+  });
+
+  document.querySelectorAll(".tab").forEach((tab) => {
+    tab.addEventListener("click", async () => {
+      currentTab = tab.dataset.tab;
+      document.querySelectorAll(".tab").forEach((t) => {
+        t.classList.toggle("is-active", t === tab);
+        t.setAttribute("aria-selected", t === tab ? "true" : "false");
+      });
+      document.querySelectorAll(".tab-panel").forEach((panel) => {
+        panel.hidden = panel.id !== "tab-" + currentTab;
+      });
+      if (currentTab === "trajectory") await loadTrajectory();
+      if (currentTab === "history") await loadHistory();
+      if (currentTab === "memory") await loadMemory();
+      if (currentTab === "ab") await loadAbRuns();
+    });
+  });
+}
+
+/* ---------------- Initialisation & polling ---------------- */
+function initStatic() {
+  $("ab-arms").innerHTML = ARMS.map(([value, label]) =>
+    '<label class="check"><input type="checkbox" value="' + esc(value) +
+    '" checked> ' + esc(label) + ' <span class="mono hint">' + esc(value) +
+    "</span></label>").join("");
+  $("decide-candidates").value = JSON.stringify([
+    { action_id: "travailler_profond", description: "Bloc de travail concentré",
+      present_relevance: 0.7, history_relevance: 0.6, risk: 0.2,
+      feasibility: 0.8, utility: 0.85, temporal_fit: 0.7 },
+    { action_id: "repondre_messages", description: "Traiter les messages en attente",
+      present_relevance: 0.85, history_relevance: 0.3, risk: 0.1,
+      feasibility: 0.95, utility: 0.5, temporal_fit: 0.4 },
+    { action_id: "se_reposer", description: "Pause de récupération",
+      present_relevance: 0.4, history_relevance: 0.5, risk: 0.05,
+      feasibility: 1.0, utility: 0.45, temporal_fit: 0.6 },
+  ], null, 2);
+}
+async function init() {
+  initStatic();
+  bindActions();
+  try {
+    await refreshAll();
+    if (!currentId) {
+      setStatus("Aucune instance : créez-en une, ou relancez le serveur avec --demo.", false);
+    }
+  } catch (e) {
+    setStatus(e.message || String(e), true);
+  }
+  /* Polling raisonnable : 5 s, suspendu quand l'onglet est caché. */
+  setInterval(() => {
+    if (document.hidden || !currentId) return;
+    loadState(true);
+  }, 5000);
+}
+document.addEventListener("DOMContentLoaded", init);

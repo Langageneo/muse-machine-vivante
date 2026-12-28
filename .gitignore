@@ -1,0 +1,22 @@
+# Données runtime — jamais livrées, jamais versionnées
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Sauvegardes locales — l'historique vit dans le contrôle de version, pas dans les noms de fichiers
+*.bak
+*.pre*
+*.b64
+
+# Divers
+.DS_Store
+*.log

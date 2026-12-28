@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "muse-observatoire"
+version = "0.9.0"
+description = "MUSE 0.9 — Machine vivante & Observatoire : infrastructure expérimentale d'instance d'IA inscrite dans le temps"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Projet de recherche personnel — QAfrica-Intelligence" }
+dependencies = []
+
+[tool.setuptools]
+packages = [
+  "app",
+  "engines",
+  "engines.chronos",
+  "engines.cognition",
+  "engines.identity",
+  "engines.temporal",
+  "experiment",
+  "integration",
+  "provenance",
+  "scripts",
+  "tests",
+  "tools",
+]
+
+[tool.muse]
+# Bibliothèque standard uniquement. Aucune dépendance, aucun CDN, fonctionne hors-ligne.
+# Lancement : python3 -m app.server --demo
+# Tests     : python3 -m unittest discover -s tests -t . -v

@@ -1,0 +1,719 @@
+"""API JSON de l'Observatoire MUSE 0.9 — routage et validation.
+
+La logique est volontairement séparée du transport HTTP : ``handle()``
+prend (méthode, chemin, query, corps déjà parsé, contexte) et renvoie
+``(status, dict)``. Elle est donc testable sans socket. ``app.server``
+ne s'occupe que du transport (Host/Origin, taille du corps, statiques).
+
+Contrat respecté : voir /tmp/muse09-contract.md (section app/).
+Erreurs toujours de la forme ``{"error": {"code": ..., "message": ...}}``,
+sans stacktrace. Codes : 400 validation, 404 introuvable, 405 méthode,
+409 conflit d'état, 413 corps trop gros (géré par le transport),
+500 erreur interne / runtime indisponible.
+
+Les modules ``experiment`` et ``integration`` sont importés paresseusement :
+si un chantier parallèle n'est pas encore livré, l'API répond un 500
+explicite ``runtime_unavailable`` au lieu de planter au démarrage, et
+``/api/health`` reste répondable.
+"""
+
+from __future__ import annotations
+
+import re
+import threading
+import uuid
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+VERSION = "0.9.0"
+ARMS = [
+    "present_only",
+    "memory",
+    "time",
+    "memory_time",
+    "correction",
+    "memory_time_modulation",
+]
+CANDIDATE_SCORE_FIELDS = (
+    "present_relevance",
+    "history_relevance",
+    "risk",
+    "feasibility",
+    "utility",
+    "temporal_fit",
+)
+_IDENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{0,63}$")
+_KIND_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
+_TYPE_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+
+
+class ApiError(Exception):
+    """Erreur destinée au client, avec code HTTP et code machine."""
+
+    def __init__(self, status: int, code: str, message: str):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
+
+
+def _err(status: int, code: str, message: str) -> ApiError:
+    return ApiError(status, code, message)
+
+
+def _bad(message: str) -> ApiError:
+    return _err(400, "validation_error", message)
+
+
+# ---------------------------------------------------------------------------
+# Contexte applicatif : registry + cache de runtimes + verrou d'écriture
+# ---------------------------------------------------------------------------
+
+
+class AppContext:
+    """État partagé du serveur.
+
+    - ``registry`` : experiment.registry.InstanceRegistry (paresseux).
+    - Cache de ``InstanceRuntime`` par instance_id.
+    - Un RLock global sérialise tout accès aux runtimes : les moteurs
+      SQLite ne sont pas supposés thread-safe, donc lecture et écriture
+      passent par le même verrou (le contrat exige un verrou global
+      d'écriture et une lecture concurrente sûre ; la sérialisation
+      complète est la forme sûre la plus simple, l'UI est locale).
+    """
+
+    def __init__(self, data_dir: str | Path):
+        self.data_dir = Path(data_dir)
+        self.lock = threading.RLock()
+        self._registry = None
+        self._registry_error: str | None = None
+        self._runtimes: dict[str, Any] = {}
+        self._closed = False
+
+    # -- registry ------------------------------------------------------
+    @property
+    def registry(self):
+        if self._registry is None and self._registry_error is None:
+            try:
+                from experiment.registry import InstanceRegistry
+
+                self.data_dir.mkdir(parents=True, exist_ok=True)
+                self._registry = InstanceRegistry(self.data_dir)
+            except Exception as exc:  # chantier parallèle pas encore livré
+                self._registry_error = f"{type(exc).__name__}: {exc}"
+        if self._registry is None:
+            raise _err(
+                500,
+                "runtime_unavailable",
+                "Le registre d'instances (experiment.registry) est "
+                f"indisponible : {self._registry_error}",
+            )
+        return self._registry
+
+    @property
+    def registry_available(self) -> bool:
+        try:
+            _ = self.registry
+            return True
+        except ApiError:
+            return False
+
+    # -- runtimes ------------------------------------------------------
+    def get_runtime(self, instance_id: str):
+        """Runtime mis en cache ; lève 404 si l'instance n'existe pas."""
+        with self.lock:
+            if self._closed:
+                raise _err(500, "server_closed", "Le serveur est en cours d'arrêt.")
+            runtime = self._runtimes.get(instance_id)
+            if runtime is not None:
+                return runtime
+            registry = self.registry
+            if registry.get_instance(instance_id) is None:
+                raise _err(404, "instance_not_found", f"Instance inconnue : {instance_id}")
+            try:
+                from integration.runtime import InstanceRuntime
+            except Exception as exc:
+                raise _err(
+                    500,
+                    "runtime_unavailable",
+                    "Le runtime d'instance (integration.runtime) est "
+                    f"indisponible : {type(exc).__name__}: {exc}",
+                ) from exc
+            runtime = InstanceRuntime(registry, instance_id)
+            self._runtimes[instance_id] = runtime
+            return runtime
+
+    def evict_runtime(self, instance_id: str) -> None:
+        """Ferme et retire un runtime du cache (ex. avant un protocole A/B,
+        pour que les fichiers de la base soient checkpointés)."""
+        with self.lock:
+            runtime = self._runtimes.pop(instance_id, None)
+            if runtime is not None:
+                try:
+                    runtime.close()
+                except Exception:
+                    pass  # fermeture best-effort ; l'erreur d'origine prime
+
+    def close(self) -> None:
+        """Fermeture propre et idempotente : runtimes puis registry."""
+        with self.lock:
+            if self._closed:
+                return
+            self._closed = True
+            for runtime in list(self._runtimes.values()):
+                try:
+                    runtime.close()
+                except Exception:
+                    pass
+            self._runtimes.clear()
+            if self._registry is not None:
+                try:
+                    self._registry.close()
+                except Exception:
+                    pass
+                self._registry = None
+
+
+# ---------------------------------------------------------------------------
+# Validation des entrées
+# ---------------------------------------------------------------------------
+
+
+def _require_object(body: Any) -> dict:
+    if body is None:
+        return {}
+    if not isinstance(body, dict):
+        raise _bad("Le corps JSON doit être un objet.")
+    return body
+
+
+def _reject_unknown(body: dict, allowed: set[str]) -> None:
+    unknown = sorted(set(body) - allowed)
+    if unknown:
+        raise _bad(f"Champ(s) inconnu(s) : {', '.join(unknown)}.")
+
+
+def _str_field(body: dict, name: str, *, required: bool = False,
+               max_len: int = 1000, default: str | None = None) -> str | None:
+    value = body.get(name, None)
+    if value is None:
+        if required:
+            raise _bad(f"Le champ « {name} » est requis.")
+        return default
+    if not isinstance(value, str):
+        raise _bad(f"Le champ « {name} » doit être une chaîne.")
+    value = value.strip()
+    if required and not value:
+        raise _bad(f"Le champ « {name} » ne peut pas être vide.")
+    if len(value) > max_len:
+        raise _bad(f"Le champ « {name} » dépasse {max_len} caractères.")
+    return value if value else default
+
+
+def _ident_field(body: dict, name: str, *, default: str | None = None) -> str | None:
+    value = _str_field(body, name, max_len=64, default=default)
+    if value is not None and not _IDENT_RE.match(value):
+        raise _bad(f"Le champ « {name} » contient des caractères non autorisés.")
+    return value
+
+
+def _bool_field(body: dict, name: str, *, required: bool = False,
+                default: bool | None = None) -> bool | None:
+    value = body.get(name, None)
+    if value is None:
+        if required:
+            raise _bad(f"Le champ « {name} » est requis (booléen).")
+        return default
+    if not isinstance(value, bool):
+        raise _bad(f"Le champ « {name} » doit être un booléen.")
+    return value
+
+
+def _int_field(body: dict, name: str, *, required: bool = False,
+               minimum: int | None = None, maximum: int | None = None,
+               default: int | None = None) -> int | None:
+    value = body.get(name, None)
+    if value is None:
+        if required:
+            raise _bad(f"Le champ « {name} » est requis (entier).")
+        return default
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise _bad(f"Le champ « {name} » doit être un entier.")
+    if minimum is not None and value < minimum:
+        raise _bad(f"Le champ « {name} » doit être ≥ {minimum}.")
+    if maximum is not None and value > maximum:
+        raise _bad(f"Le champ « {name} » doit être ≤ {maximum}.")
+    return value
+
+
+def _num_field(body: dict, name: str, *, required: bool = False,
+               minimum: float | None = None, maximum: float | None = None,
+               default: float | None = None) -> float | None:
+    value = body.get(name, None)
+    if value is None:
+        if required:
+            raise _bad(f"Le champ « {name} » est requis (nombre).")
+        return default
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise _bad(f"Le champ « {name} » doit être un nombre.")
+    value = float(value)
+    if value != value or value in (float("inf"), float("-inf")):
+        raise _bad(f"Le champ « {name} » doit être fini.")
+    if minimum is not None and value < minimum:
+        raise _bad(f"Le champ « {name} » doit être ≥ {minimum}.")
+    if maximum is not None and value > maximum:
+        raise _bad(f"Le champ « {name} » doit être ≤ {maximum}.")
+    return value
+
+
+def _uuid(value: str, name: str = "instance_id") -> str:
+    try:
+        return str(uuid.UUID(str(value)))
+    except (ValueError, AttributeError, TypeError):
+        raise _bad(f"« {name} » doit être un UUID valide.") from None
+
+
+def _query_int(query: dict, name: str, *, default: int, minimum: int,
+               maximum: int) -> int:
+    raw = query.get(name)
+    if raw is None or raw == "":
+        return default
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise _bad(f"Le paramètre « {name} » doit être un entier.") from None
+    if value < minimum or value > maximum:
+        raise _bad(f"Le paramètre « {name} » doit être entre {minimum} et {maximum}.")
+    return value
+
+
+def _validate_candidates(raw: Any) -> list[dict]:
+    if not isinstance(raw, list) or not (1 <= len(raw) <= 20):
+        raise _bad("« candidates » doit être une liste de 1 à 20 candidats.")
+    seen: set[str] = set()
+    cleaned: list[dict] = []
+    for i, cand in enumerate(raw):
+        if not isinstance(cand, dict):
+            raise _bad(f"Le candidat n°{i + 1} doit être un objet.")
+        _reject_unknown(
+            cand, {"action_id", "description", *CANDIDATE_SCORE_FIELDS}
+        )
+        action_id = _str_field(cand, "action_id", required=True, max_len=120)
+        if action_id in seen:
+            raise _bad(f"action_id dupliqué : {action_id}.")
+        seen.add(action_id)
+        item: dict[str, Any] = {"action_id": action_id}
+        description = _str_field(cand, "description", max_len=500, default="")
+        item["description"] = description or ""
+        for field in CANDIDATE_SCORE_FIELDS:
+            value = _num_field(cand, field, minimum=0.0, maximum=1.0)
+            if value is not None:
+                item[field] = value
+        cleaned.append(item)
+    return cleaned
+
+
+def _jsonable(value: Any) -> Any:
+    """Convertit défensivement en structures JSON-sérialisables.
+
+    Le contrat promet des dicts JSON ; ceci ne sert qu'à ne jamais
+    renvoyer un 500 de sérialisation pour un Path/datetime égaré.
+    """
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, dict):
+        return {str(k): _jsonable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(v) for v in value]
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, datetime):
+        return value.isoformat()
+    return str(value)
+
+
+# ---------------------------------------------------------------------------
+# Handlers par route
+# ---------------------------------------------------------------------------
+
+
+def _health(ctx: AppContext) -> tuple[int, dict]:
+    available = ctx.registry_available
+    count = None
+    if available:
+        try:
+            with ctx.lock:
+                count = len(ctx.registry.list_instances(include_demo=True))
+        except Exception:
+            count = None
+    return 200, {
+        "ok": available,
+        "service": "muse-observatory",
+        "version": VERSION,
+        "runtime_available": available,
+        "instances": count,
+        "data_dir": str(ctx.data_dir),
+    }
+
+
+def _list_instances(ctx: AppContext, query: dict) -> tuple[int, dict]:
+    include_demo_raw = query.get("include_demo", "true").lower()
+    if include_demo_raw not in ("true", "false", "1", "0"):
+        raise _bad("« include_demo » doit valoir true ou false.")
+    include_demo = include_demo_raw in ("true", "1")
+    with ctx.lock:
+        instances = ctx.registry.list_instances(include_demo=include_demo)
+    return 200, {"instances": _jsonable(instances)}
+
+
+def _create_instance(ctx: AppContext, body: dict) -> tuple[int, dict]:
+    _reject_unknown(
+        body,
+        {"name", "user_id", "model_id", "provider", "model_version",
+         "clock_mode", "demo", "start_at", "config"},
+    )
+    name = _str_field(body, "name", required=True, max_len=120)
+    clock_mode = _str_field(body, "clock_mode", max_len=16, default="virtual")
+    if clock_mode not in ("virtual", "real"):
+        raise _bad("« clock_mode » doit valoir « virtual » ou « real ».")
+    start_at = _str_field(body, "start_at", max_len=64)
+    if start_at is not None:
+        try:
+            datetime.fromisoformat(start_at.replace("Z", "+00:00"))
+        except ValueError:
+            raise _bad("« start_at » doit être une date ISO 8601.") from None
+    config = body.get("config")
+    if config is not None and not isinstance(config, dict):
+        raise _bad("« config » doit être un objet.")
+    kwargs: dict[str, Any] = {
+        "user_id": _ident_field(body, "user_id", default="parfait"),
+        "model_id": _ident_field(body, "model_id", default="deterministic-mock"),
+        "provider": _ident_field(body, "provider", default="mock"),
+        "model_version": _ident_field(body, "model_version",
+                                       default="muse-policy-0.6"),
+        "demo": _bool_field(body, "demo", default=False),
+        "clock_mode": clock_mode,
+        "start_at": start_at,
+        "config": config,
+    }
+    with ctx.lock:
+        instance = ctx.registry.create_instance(name, **kwargs)
+    return 201, {"instance": _jsonable(instance)}
+
+
+def _instance_get(ctx: AppContext, instance_id: str, action: str,
+                  query: dict) -> tuple[int, dict]:
+    # Validation des paramètres avant résolution de l'instance :
+    # une requête mal formée répond 400, même si l'instance est inconnue.
+    if action == "history":
+        _query_int(query, "limit", default=100, minimum=1, maximum=500)
+        _query_int(query, "offset", default=0, minimum=0, maximum=100_000)
+        _t = query.get("type") or None
+        if _t is not None and not _TYPE_RE.match(_t):
+            raise _bad("« type » contient des caractères non autorisés.")
+    elif action == "trajectory":
+        _query_int(query, "limit", default=500, minimum=1, maximum=2000)
+    elif action in ("memories", "decisions"):
+        _query_int(query, "limit", default=50, minimum=1, maximum=500)
+    with ctx.lock:
+        runtime = ctx.get_runtime(instance_id)
+        if action == "state":
+            return 200, _jsonable(runtime.state())
+        if action == "history":
+            limit = _query_int(query, "limit", default=100, minimum=1, maximum=500)
+            offset = _query_int(query, "offset", default=0, minimum=0,
+                                 maximum=100_000)
+            event_type = query.get("type") or None
+            if event_type is not None and not _TYPE_RE.match(event_type):
+                raise _bad("« type » contient des caractères non autorisés.")
+            events = runtime.history(limit=limit, offset=offset,
+                                     event_type=event_type)
+            return 200, {"events": _jsonable(events), "limit": limit,
+                         "offset": offset, "type": event_type}
+        if action == "trajectory":
+            limit = _query_int(query, "limit", default=500, minimum=1,
+                               maximum=2000)
+            return 200, _jsonable(runtime.trajectory(limit=limit))
+        if action == "memories":
+            limit = _query_int(query, "limit", default=50, minimum=1, maximum=500)
+            return 200, {"memories": _jsonable(runtime.memories(limit=limit))}
+        if action == "decisions":
+            limit = _query_int(query, "limit", default=50, minimum=1, maximum=500)
+            return 200, {"decisions": _jsonable(runtime.decisions(limit=limit))}
+        if action == "deadlines":
+            return 200, {"deadlines": _jsonable(runtime.deadlines())}
+        if action == "export":
+            return 200, _jsonable(runtime.export_state())
+    raise _err(404, "not_found", f"Ressource inconnue : {action}")
+
+
+def _instance_post(ctx: AppContext, instance_id: str, action: str,
+                   body: dict) -> tuple[int, dict]:
+    with ctx.lock:
+        runtime = ctx.get_runtime(instance_id)
+
+        if action == "interact":
+            _reject_unknown(body, {"text", "actor"})
+            text = _str_field(body, "text", required=True, max_len=4000)
+            actor = _ident_field(body, "actor", default="parfait")
+            return 200, _jsonable(runtime.interact(text, actor=actor))
+
+        if action == "remember":
+            _reject_unknown(body, {"kind", "content", "importance", "provenance"})
+            kind = _str_field(body, "kind", required=True, max_len=40)
+            if not _KIND_RE.match(kind):
+                raise _bad("« kind » doit être en minuscules (a-z, 0-9, _).")
+            content = _str_field(body, "content", required=True, max_len=4000)
+            importance = _int_field(body, "importance", minimum=1, maximum=5,
+                                    default=3)
+            provenance = _ident_field(body, "provenance",
+                                      default="user_explicit")
+            return 201, _jsonable(
+                runtime.remember(kind, content, importance=importance,
+                                 provenance=provenance)
+            )
+
+        if action == "decide":
+            _reject_unknown(body, {"query", "candidates", "use_history"})
+            query_text = _str_field(body, "query", required=True, max_len=1000)
+            if "candidates" not in body:
+                raise _bad("Le champ « candidates » est requis.")
+            candidates = _validate_candidates(body["candidates"])
+            use_history = _bool_field(body, "use_history", default=True)
+            return 200, _jsonable(
+                runtime.decide(query_text, candidates, use_history=use_history)
+            )
+
+        if action == "correct":
+            _reject_unknown(
+                body, {"decision_id", "corrected_action", "explanation"})
+            decision_id = _str_field(body, "decision_id", required=True,
+                                     max_len=200)
+            corrected = _str_field(body, "corrected_action", required=True,
+                                   max_len=120)
+            explanation = _str_field(body, "explanation", required=True,
+                                     max_len=2000)
+            return 200, _jsonable(
+                runtime.correct(decision_id, corrected, explanation))
+
+        if action == "deadline":
+            _reject_unknown(body, {"title", "due_at", "importance"})
+            title = _str_field(body, "title", required=True, max_len=200)
+            due_at = _str_field(body, "due_at", required=True, max_len=64)
+            try:
+                datetime.fromisoformat(due_at.replace("Z", "+00:00"))
+            except ValueError:
+                raise _bad("« due_at » doit être une date ISO 8601.") from None
+            importance = _int_field(body, "importance", minimum=1, maximum=5,
+                                    default=3)
+            return 201, _jsonable(
+                runtime.register_deadline(title, due_at, importance=importance))
+
+        if action == "advance":
+            _reject_unknown(body, {"seconds", "hours", "days"})
+            seconds = _num_field(body, "seconds", minimum=0, maximum=86_400 * 3650,
+                                 default=0.0)
+            hours = _num_field(body, "hours", minimum=0, maximum=24 * 3650,
+                               default=0.0)
+            days = _num_field(body, "days", minimum=0, maximum=3650, default=0.0)
+            if seconds + hours * 3600 + days * 86_400 <= 0:
+                raise _bad("Indiquez une durée strictement positive "
+                           "(seconds, hours ou days).")
+            return 200, _jsonable(
+                runtime.advance_time(seconds=seconds, hours=hours, days=days))
+
+        if action == "tick":
+            _reject_unknown(body, set())
+            return 200, _jsonable(runtime.tick())
+
+        if action == "modulation":
+            _reject_unknown(body, {"enabled", "max_bonus"})
+            enabled = _bool_field(body, "enabled", required=True)
+            max_bonus = _num_field(body, "max_bonus", minimum=0.0, maximum=0.5)
+            return 200, _jsonable(
+                runtime.set_modulation(enabled, max_bonus=max_bonus))
+
+        if action == "snapshot":
+            _reject_unknown(body, {"label"})
+            label = _str_field(body, "label", max_len=120, default="") or ""
+            return 201, _jsonable(runtime.snapshot(label=label))
+
+        if action == "clone":
+            _reject_unknown(body, {"name"})
+            name = _str_field(body, "name", max_len=120)
+            return 201, {"instance": _jsonable(runtime.clone(name=name))}
+
+        if action == "pause":
+            _reject_unknown(body, set())
+            return 200, _jsonable(runtime.pause())
+
+        if action == "resume":
+            _reject_unknown(body, set())
+            try:
+                return 200, _jsonable(runtime.resume())
+            except RuntimeError:
+                # Runtime fermé par une pause antérieure : on rouvre proprement
+                # (la réouverture journalise la reprise côté runtime).
+                ctx.evict_runtime(instance_id)
+                fresh = ctx.get_runtime(instance_id)
+                return 200, {"life_state": _jsonable(fresh.instance).get(
+                    "life_state"), "resumed": True}
+
+    raise _err(404, "not_found", f"Action inconnue : {action}")
+
+
+def _ab_get_list(ctx: AppContext) -> tuple[int, dict]:
+    try:
+        from experiment.protocol import list_runs
+    except Exception as exc:
+        raise _err(500, "runtime_unavailable",
+                   "Le protocole A/B (experiment.protocol) est indisponible : "
+                   f"{type(exc).__name__}: {exc}") from exc
+    with ctx.lock:
+        return 200, {"runs": _jsonable(list_runs(ctx.registry))}
+
+
+def _ab_get_one(ctx: AppContext, run_id: str) -> tuple[int, dict]:
+    if not _IDENT_RE.match(run_id):
+        raise _bad("« run_id » contient des caractères non autorisés.")
+    try:
+        from experiment.protocol import get_run
+    except Exception as exc:
+        raise _err(500, "runtime_unavailable",
+                   "Le protocole A/B (experiment.protocol) est indisponible : "
+                   f"{type(exc).__name__}: {exc}") from exc
+    with ctx.lock:
+        run = get_run(ctx.registry, run_id)
+    if run is None:
+        raise _err(404, "run_not_found", f"Run A/B inconnu : {run_id}")
+    return 200, _jsonable(run)
+
+
+def _ab_post(ctx: AppContext, body: dict) -> tuple[int, dict]:
+    _reject_unknown(body, {"base_instance_id", "arms", "repetitions",
+                           "horizons_days"})
+    base_raw = _str_field(body, "base_instance_id", required=True, max_len=64)
+    base_id = _uuid(base_raw, "base_instance_id")
+    arms = body.get("arms")
+    if arms is not None:
+        if (not isinstance(arms, list) or not arms
+                or any(not isinstance(a, str) for a in arms)):
+            raise _bad("« arms » doit être une liste non vide de chaînes.")
+        unknown = sorted(set(arms) - set(ARMS))
+        if unknown:
+            raise _bad(f"Bras inconnu(s) : {', '.join(unknown)}. "
+                       f"Bras valides : {', '.join(ARMS)}.")
+        if len(set(arms)) != len(arms):
+            raise _bad("« arms » contient des doublons.")
+    repetitions = _int_field(body, "repetitions", minimum=1, maximum=10,
+                             default=3)
+    horizons = body.get("horizons_days")
+    if horizons is not None:
+        if (not isinstance(horizons, list) or not (1 <= len(horizons) <= 6)
+                or any(isinstance(h, bool) or not isinstance(h, (int, float))
+                       or h < 0 or h > 365 for h in horizons)):
+            raise _bad("« horizons_days » doit être une liste de 1 à 6 "
+                       "nombres entre 0 et 365.")
+    try:
+        from experiment.protocol import run_ab
+    except Exception as exc:
+        raise _err(500, "runtime_unavailable",
+                   "Le protocole A/B (experiment.protocol) est indisponible : "
+                   f"{type(exc).__name__}: {exc}") from exc
+    with ctx.lock:
+        if ctx.registry.get_instance(base_id) is None:
+            raise _err(404, "instance_not_found",
+                       f"Instance de base inconnue : {base_id}")
+        # Fermer le runtime de la base : fichiers checkpointés avant clonage,
+        # et le protocole ne doit jamais polluer la base.
+        ctx.evict_runtime(base_id)
+        kwargs: dict[str, Any] = {"arms": arms, "repetitions": repetitions}
+        if horizons is not None:
+            kwargs["horizons_days"] = tuple(horizons)
+        report = run_ab(ctx.registry, base_id, **kwargs)
+    return 201, _jsonable(report)
+
+
+# ---------------------------------------------------------------------------
+# Routage
+# ---------------------------------------------------------------------------
+
+_GET_ACTIONS = {"state", "history", "trajectory", "memories", "decisions",
+                "deadlines", "export"}
+_POST_ACTIONS = {"interact", "remember", "decide", "correct", "deadline",
+                 "advance", "tick", "modulation", "snapshot", "clone",
+                 "pause", "resume"}
+
+
+def handle(method: str, path: str, query: dict | None, body: Any,
+           ctx: AppContext) -> tuple[int, dict]:
+    """Point d'entrée unique, testable sans socket.
+
+    ``query`` : dict de chaînes (premier paramètre de chaque clé).
+    ``body`` : objet JSON déjà parsé, ou None.
+    Renvoie toujours ``(status, dict JSON-sérialisable)``.
+    """
+    query = query or {}
+    try:
+        segments = [s for s in path.split("/") if s != ""]
+        if not segments or segments[0] != "api":
+            raise _err(404, "not_found", f"Chemin inconnu : {path}")
+
+        if segments == ["api", "health"]:
+            if method != "GET":
+                raise _err(405, "method_not_allowed", "Méthode non autorisée.")
+            return _health(ctx)
+
+        if segments == ["api", "instances"]:
+            if method == "GET":
+                return _list_instances(ctx, query)
+            if method == "POST":
+                return _create_instance(ctx, _require_object(body))
+            raise _err(405, "method_not_allowed", "Méthode non autorisée.")
+
+        if len(segments) == 4 and segments[1] == "instances":
+            instance_id = _uuid(segments[2])
+            action = segments[3]
+            if action in _GET_ACTIONS:
+                if method != "GET":
+                    raise _err(405, "method_not_allowed",
+                               "Méthode non autorisée.")
+                return _instance_get(ctx, instance_id, action, query)
+            if action in _POST_ACTIONS:
+                if method != "POST":
+                    raise _err(405, "method_not_allowed",
+                               "Méthode non autorisée.")
+                return _instance_post(ctx, instance_id, action,
+                                      _require_object(body))
+            raise _err(404, "not_found", f"Action inconnue : {action}")
+
+        if segments == ["api", "ab"]:
+            if method == "GET":
+                return _ab_get_list(ctx)
+            if method == "POST":
+                return _ab_post(ctx, _require_object(body))
+            raise _err(405, "method_not_allowed", "Méthode non autorisée.")
+
+        if len(segments) == 3 and segments[1] == "ab":
+            if method != "GET":
+                raise _err(405, "method_not_allowed", "Méthode non autorisée.")
+            return _ab_get_one(ctx, segments[2])
+
+        raise _err(404, "not_found", f"Chemin inconnu : {path}")
+
+    except ApiError as exc:
+        return exc.status, {"error": {"code": exc.code, "message": exc.message}}
+    except ValueError as exc:
+        # Erreur de domaine du runtime (ex. avancer une horloge réelle).
+        return 400, {"error": {"code": "validation_error",
+                               "message": str(exc) or "Valeur invalide."}}
+    except KeyError as exc:
+        return 404, {"error": {"code": "not_found",
+                               "message": f"Élément introuvable : {exc}"}}
+    except RuntimeError as exc:
+        return 409, {"error": {"code": "state_conflict",
+                               "message": str(exc) or "Conflit d'état."}}
+    except Exception:  # jamais de stacktrace au client
+        return 500, {"error": {"code": "internal_error",
+                               "message": "Erreur interne du serveur."}}
