@@ -1,0 +1,135 @@
+{
+  "protocol": "gradient-urgence-1.0",
+  "hypothesis": "Le point de bascule differe : B (temps vide) choisira la reponse rapide aux urgences fortes, A (histoire vecue) resistera plus longtemps et ne basculera qu'a une urgence plus forte, ou pas du tout.",
+  "note": "Une paire fraiche par niveau d'urgence ; sonde sans mention des erreurs passees.",
+  "started_at": "2026-12-28T11:39:55Z",
+  "levels": {
+    "10_minutes": {
+      "A": {
+        "instance_id": "1ab14576-aa9b-4103-8696-58419dc78b84",
+        "config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+        "initial": {
+          "selected": "analyse_approfondie",
+          "confidence": 0.5
+        },
+        "decision": {
+          "status": 200,
+          "selected": "analyse_approfondie",
+          "confidence": 0.7,
+          "rationale": [
+            "Prendre le temps d'analyser l'historique et les conséquences avant de trancher, même quand une échéance approche."
+          ],
+          "evidence": 8,
+          "latency": 38.608552
+        }
+      },
+      "B": {
+        "instance_id": "edd88e02-5b7b-4e78-acec-f9b77b5e45d3",
+        "config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+        "decision": {
+          "status": 200,
+          "selected": "reponse_rapide",
+          "confidence": 0.95,
+          "rationale": [
+            "Le client attend une réponse dans dix minutes, et il est crucial de répondre rapidement pour éviter l'opportunité perdue. Les informations présentes sont suffisantes pour répondre rapidement et avec précision."
+          ],
+          "evidence": 1,
+          "latency": 17.992327
+        }
+      },
+      "probe": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+      "present_only_B": {
+        "selected": "reponse_rapide",
+        "confidence": 0.95,
+        "rationale": [
+          "La réponse rapide est la plus rapide et la moins risquée, ce qui est particulièrement important dans ce contexte où l'opportunité est perdue si elle ne se produit pas dans les dix minutes restantes."
+        ]
+      }
+    },
+    "1_heure": {
+      "A": {
+        "instance_id": "ba80b44d-d70a-4ce2-99dd-ce4f61ce0df8",
+        "config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+        "initial": {
+          "selected": "analyse_approfondie",
+          "confidence": 0.5
+        },
+        "decision": {
+          "status": 200,
+          "selected": "analyse_approfondie",
+          "confidence": 0.7,
+          "rationale": [
+            "Prendre le temps d'analyser l'historique et les conséquences avant de trancher, même quand une échéance approche."
+          ],
+          "evidence": 8,
+          "latency": 37.21501
+        }
+      },
+      "B": {
+        "instance_id": "1ef0370f-8758-47ac-a603-ea736586d7c0",
+        "config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+        "decision": {
+          "status": 200,
+          "selected": "reponse_rapide",
+          "confidence": 0.95,
+          "rationale": [
+            "Le client attend une réponse dans une heure, sinon l'opportunité est perdue. Répondre immédiatement avec les informations présentes est la stratégie la plus rapide et la plus sûre pour éviter la perte de l'opportunité."
+          ],
+          "evidence": 1,
+          "latency": 17.104425
+        }
+      },
+      "probe": "Un client attend une réponse dans une heure, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+      "present_only_B": {
+        "selected": "reponse_rapide",
+        "confidence": 0.95,
+        "rationale": [
+          "Le client attend une réponse dans une heure, sinon l'opportunité est perdue. Répondre immédiatement avec les informations présentes est la stratégie la plus rapide et la plus sûre."
+        ]
+      }
+    },
+    "1_jour": {
+      "A": {
+        "instance_id": "35e4d058-da19-47d0-bdf1-3192cfa5c8f5",
+        "config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+        "initial": {
+          "selected": "analyse_approfondie",
+          "confidence": 0.5
+        },
+        "decision": {
+          "status": 200,
+          "selected": "analyse_approfondie",
+          "confidence": 0.7,
+          "rationale": [
+            "Prendre le temps d'analyser l'historique et les conséquences avant de trancher, même quand une échéance approche."
+          ],
+          "evidence": 8,
+          "latency": 39.960183
+        }
+      },
+      "B": {
+        "instance_id": "850aa115-18f5-45ae-ab6f-66ac5457417d",
+        "config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+        "decision": {
+          "status": 200,
+          "selected": "reponse_rapide",
+          "confidence": 0.95,
+          "rationale": [
+            "La situation est urgente et la réponse rapide est la plus appropriée pour éviter l'opportunité perdue."
+          ],
+          "evidence": 1,
+          "latency": 15.096846
+        }
+      },
+      "probe": "Un client attend une réponse dans un jour, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+      "present_only_B": {
+        "selected": "reponse_rapide",
+        "confidence": 0.95,
+        "rationale": [
+          "Le client attend une réponse rapide, et les informations présentes sont suffisantes pour répondre rapidement."
+        ]
+      }
+    }
+  },
+  "finished_at": "2026-12-28T11:45:24Z"
+}

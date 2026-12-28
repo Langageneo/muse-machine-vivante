@@ -2,10 +2,10 @@
   "project": "MUSE",
   "version": "0.11.0",
   "title": "MUSE 0.11 — Machine vivante & Observatoire",
-  "created_utc": "2026-12-28T10:23:22.953758+00:00",
+  "created_utc": "2026-12-28T11:48:12.247410+00:00",
   "coverage": "100% des fichiers livrés hors données runtime et hors MANIFEST.json lui-même",
-  "file_count": 63,
-  "total_bytes": 663918,
+  "file_count": 67,
+  "total_bytes": 673900,
   "files": [
     {
       "path": ".env.example",
@@ -76,6 +76,26 @@
       "path": "docs/PROTOCOL.md",
       "size_bytes": 6343,
       "sha256": "1bcc0bf2fcc63ca2f9125fd4e506a6797cd6a885cac8632b4e1234cde0bde4fd"
+    },
+    {
+      "path": "docs/dossier/EXPERIENCE_JUMELLES_1.md",
+      "size_bytes": 3425,
+      "sha256": "e34b90a6093ab874dced0a2afcc980a2cccbf6a59fae046ae8136bd1bbbbf0d6"
+    },
+    {
+      "path": "docs/dossier/GRADIENT_URGENCE_1.md",
+      "size_bytes": 2298,
+      "sha256": "80812d383564643d4501228be60aeaf511df163a0a1671006d4cc801125a80b8"
+    },
+    {
+      "path": "docs/dossier/README.md",
+      "size_bytes": 1793,
+      "sha256": "38a9fa05557c1a7bdd7eb340a72cb5aed6dd908bbc9bae0da3a592cf6f0f9ff7"
+    },
+    {
+      "path": "docs/dossier/SONDE_CONFLIT_1.md",
+      "size_bytes": 2466,
+      "sha256": "24fec8c43c7d0ef48045400d2be846e0923095c26fbdd7a88873ec002c632b95"
     },
     {
       "path": "engines/__init__.py",
