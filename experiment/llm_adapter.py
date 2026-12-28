@@ -5,16 +5,15 @@ MUSE ne contacte jamais un modèle « en douce ». Avec un provider
 (callable ``request -> dict`` ou objet ``generate(prompt, context=...)``),
 chaque appel est journalisé intégralement via le callback fourni :
 prompt, contexte, provenance du contexte, paramètres, seed, température,
-sortie brute et latence. ``FakeLLMProvider`` est un double local
-déterministe, étiqueté fake, pour tests et démo.
+sortie brute et latence. Aucun provider simulé n'est fourni par le
+produit : seuls de vrais modèles entrent dans la machine.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import time
 import uuid
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from typing import Any, Callable
 
 from .llm_gateway import redact_secrets
@@ -34,36 +33,11 @@ class LLMCallRecord:
     output: Any
     latency_seconds: float
     provider_label: str
-    fake: bool
 
     def to_dict(self) -> dict:
         data = asdict(self)
         data["context_provenance"] = list(self.context_provenance)
         return data
-
-
-class FakeLLMProvider:
-    """Provider local déterministe, étiqueté fake. Aucun réseau."""
-
-    label = "fake-local"
-    fake = True
-
-    def generate(self, prompt: str, *, context: dict) -> str:
-        digest = hashlib.sha256(
-            json.dumps({"prompt": prompt, "context": context},
-                       sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")
-        ).hexdigest()
-        return json.dumps(
-            {"mode": "fake", "label": self.label, "digest": digest},
-            ensure_ascii=False, sort_keys=True,
-        )
-
-    def __call__(self, request: dict) -> dict:
-        return {
-            "output": self.generate(request["prompt"], context=request.get("context", {})),
-            "provider_label": self.label,
-            "fake": True,
-        }
 
 
 class JournalizedLLMAdapter:
@@ -102,11 +76,9 @@ class JournalizedLLMAdapter:
             output = response.get("output", response)
             label = response.get("provider_label",
                                  getattr(self.provider, "label", type(self.provider).__name__))
-            fake = bool(response.get("fake", getattr(self.provider, "fake", False)))
         else:
             output = response
             label = getattr(self.provider, "label", type(self.provider).__name__)
-            fake = bool(getattr(self.provider, "fake", False))
         record = LLMCallRecord(
             call_id=str(uuid.uuid4()),
             instance_id=instance_id,
@@ -120,7 +92,6 @@ class JournalizedLLMAdapter:
             output=output,
             latency_seconds=round(latency, 6),
             provider_label=str(label),
-            fake=fake,
         )
         payload = redact_secrets(record.to_dict())
         if self.journal_append is not None:

@@ -1,4 +1,4 @@
-"""Registre des instances MUSE 0.10 (``registry.sqlite``).
+"""Registre des instances MUSE 0.11 (``registry.sqlite``).
 
 Une instance n'est pas un modèle : c'est un individu expérimental défini par
 un modèle figé, une configuration hashée, une horloge et un répertoire de
@@ -16,7 +16,7 @@ from pathlib import Path
 
 from .clock import VirtualClock
 from .journal import canonical_hash, canonical_json
-from .llm_gateway import LLMConfig, assert_no_secret_keys
+from .llm_gateway import PROVIDER_CATALOG, LLMConfig, assert_no_secret_keys
 from .modulation import DEFAULT_MAX_BONUS, POLICY_VERSION
 
 _UPDATABLE = ("life_state", "clock", "modulation", "name", "demo")
@@ -78,8 +78,9 @@ class InstanceRegistry:
             "instance_id": instance_id,
             "name": row["name"],
             "user_id": row["user_id"],
-            "model_id": row["model_id"],
-            "provider": row["provider"],
+            # Chaîne vide en base = aucun modèle réel introduit (0.11).
+            "model_id": row["model_id"] or None,
+            "provider": row["provider"] or None,
             "model_version": row["model_version"],
             "demo": bool(row["demo"]),
             "life_state": row["life_state"],
@@ -95,8 +96,9 @@ class InstanceRegistry:
 
     # -- API ---------------------------------------------------------------
     def create_instance(self, name: str, *, user_id: str = "parfait",
-                        model_id: str = "deterministic-mock", provider: str = "mock",
-                        model_version: str = "muse-policy-0.6", demo: bool = False,
+                        model_id: str | None = None,
+                        provider: str | None = None,
+                        model_version: str = "", demo: bool = False,
                         clock_mode: str = "virtual", start_at: str | None = None,
                         config: dict | None = None,
                         parent_instance_id: str | None = None) -> dict:
@@ -109,6 +111,25 @@ class InstanceRegistry:
             raise TypeError("config doit être un dict")
         # Aucun secret ne doit jamais entrer dans le registre persistant.
         assert_no_secret_keys(config)
+        if provider is not None or model_id is not None:
+            # Introduction directe d'une vraie IA par provider + modèle :
+            # les deux sont requis, le provider doit être réel.
+            if not provider or not model_id:
+                raise ValueError(
+                    "introduire une IA exige provider ET model_id "
+                    "d'un vrai modèle ; sans modèle, laissez les deux "
+                    "à None (état « aucun modèle introduit »)")
+            if provider not in PROVIDER_CATALOG:
+                raise ValueError(
+                    f"provider inconnu ou simulé refusé : {provider!r} "
+                    f"(vraies IA uniquement : "
+                    f"{', '.join(sorted(PROVIDER_CATALOG))})")
+            if not config.get("llm"):
+                llm = LLMConfig(provider=provider, model_id=model_id,
+                                model_version=model_version or "")
+                config["llm"] = {**llm.public_dict(),
+                                 "system_prompt": llm.system_prompt,
+                                 "config_hash": llm.config_hash}
         if "llm" in config and config["llm"] is not None:
             # Introduction d'une IA : configuration LLM figée et hashée.
             # Le prompt système est stocké (ce n'est pas un secret) pour
@@ -143,7 +164,8 @@ class InstanceRegistry:
                 self._db.execute(
                     "INSERT INTO instances VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (
-                        instance_id, name.strip(), user_id, model_id, provider,
+                        instance_id, name.strip(), user_id,
+                        model_id or "", provider or "",
                         model_version, int(bool(demo)), "created",
                         canonical_json(clock.state()), canonical_json(modulation),
                         canonical_json(config), canonical_hash(config),

@@ -19,6 +19,7 @@ import uuid
 from pathlib import Path
 
 from app.server import MAX_BODY_BYTES, make_server
+from tests.stub_provider import STUB_MODEL, StubProviderServer
 
 RUNTIME_AVAILABLE = (
     importlib.util.find_spec("experiment.registry") is not None
@@ -75,10 +76,11 @@ class ObservatoryServerTestCase(unittest.TestCase):
             data = None
         return response.status, data, raw, dict(response.getheaders())
 
-    def create_instance(self, name="Instance de test"):
-        status, data, _, _ = self.request(
-            "POST", "/api/instances",
-            {"name": name, "user_id": "parfait", "clock_mode": "virtual"})
+    def create_instance(self, name="Instance de test", llm=None):
+        body = {"name": name, "user_id": "parfait", "clock_mode": "virtual"}
+        if llm is not None:
+            body["llm"] = llm
+        status, data, _, _ = self.request("POST", "/api/instances", body)
         self.assertEqual(status, 201, data)
         instance = data["instance"]
         uuid.UUID(instance["instance_id"])  # UUID valide
@@ -167,9 +169,9 @@ class TestTransport(ObservatoryServerTestCase):
             "GET", "/api/instances/pas-un-uuid/state")
         self.assertEqual(status, 400)
         # limit hors bornes.
-        fake = str(uuid.uuid4())
+        unknown_id = str(uuid.uuid4())
         status, _, _, _ = self.request(
-            "GET", f"/api/instances/{fake}/history?limit=99999")
+            "GET", f"/api/instances/{unknown_id}/history?limit=99999")
         self.assertEqual(status, 400)
 
 
@@ -180,14 +182,19 @@ class TestInstanceFlow(ObservatoryServerTestCase):
     """Flux complet selon le contrat, une fois le runtime livré."""
 
     def test_unknown_instance_404(self):
-        fake = str(uuid.uuid4())
+        unknown_id = str(uuid.uuid4())
         status, data, _, _ = self.request(
-            "GET", f"/api/instances/{fake}/state")
+            "GET", f"/api/instances/{unknown_id}/state")
         self.assertEqual(status, 404)
         self.assertEqual(data["error"]["code"], "instance_not_found")
 
     def test_full_flow(self):
-        instance = self.create_instance()
+        self._stub = StubProviderServer()
+        self._stub.__enter__()
+        self.addCleanup(self._stub.__exit__)
+        instance = self.create_instance(llm={
+            "provider": "ollama", "model_id": STUB_MODEL,
+            "base_url": self._stub.base_url, "temperature": 0.0, "seed": 42})
         iid = instance["instance_id"]
         base = f"/api/instances/{iid}"
 
@@ -214,10 +221,19 @@ class TestInstanceFlow(ObservatoryServerTestCase):
              "importance": 4})
         self.assertEqual(status, 201, data)
 
-        status, decision, _, _ = self.request(
-            "POST", base + "/decide",
+        # Classement par règles : analyse explicite, pas une décision.
+        status, ranking, _, _ = self.request(
+            "POST", base + "/rule-ranking",
             {"query": "Que faire ce matin ?", "candidates": CANDIDATES,
              "use_history": True})
+        self.assertEqual(status, 200, ranking)
+        self.assertFalse(ranking["is_ai_decision"])
+        self.assertIn("pas une IA", ranking["label"])
+        # Décision : uniquement la vraie IA introduite (double local ici).
+        status, decision, _, _ = self.request(
+            "POST", base + "/llm/decide",
+            {"query": "Que faire ce matin ?", "candidates": CANDIDATES,
+             "arm": "present_only"})
         self.assertEqual(status, 200, decision)
         self.assertIn(decision["selected_action"],
                       {"travailler", "messages"})
@@ -280,8 +296,8 @@ class TestInstanceFlow(ObservatoryServerTestCase):
         status, data, _, _ = self.request("POST", base + "/resume", {})
         self.assertEqual(status, 200, data)
 
-    def test_decide_validation(self):
-        instance = self.create_instance("Validation décision")
+    def test_rule_ranking_validation(self):
+        instance = self.create_instance("Validation classement")
         base = f"/api/instances/{instance['instance_id']}"
         for body in (
             {"query": "?", "candidates": []},
@@ -291,31 +307,77 @@ class TestInstanceFlow(ObservatoryServerTestCase):
             {"candidates": CANDIDATES},
         ):
             status, data, _, _ = self.request(
-                "POST", base + "/decide", body)
+                "POST", base + "/rule-ranking", body)
             self.assertEqual(status, 400, body)
 
     @unittest.skipUnless(
         PROTOCOL_AVAILABLE,
         "experiment.protocol absent (chantier parallèle)")
     def test_ab_small(self):
-        instance = self.create_instance("Base A/B")
-        status, report, _, _ = self.request(
+        with StubProviderServer() as stub:
+            instance = self.create_instance("Base A/B", llm={
+                "provider": "ollama", "model_id": STUB_MODEL,
+                "base_url": stub.base_url, "temperature": 0.0, "seed": 42})
+            self._ab_small_body(instance)
+
+    def _ab_small_body(self, instance):
+            status, report, _, _ = self.request(
+                "POST", "/api/ab",
+                {"base_instance_id": instance["instance_id"],
+                 "arms": ["present_only", "memory"], "repetitions": 1})
+            self.assertEqual(status, 201, report)
+            self.assertIn("run_id", report)
+            self.assertIn("metrics", report)
+            self.assertIn("limits", report)
+
+            status, data, _, _ = self.request("GET", "/api/ab")
+            self.assertEqual(status, 200)
+            self.assertTrue(any(r.get("run_id") == report["run_id"]
+                                for r in data["runs"]))
+            status, data, _, _ = self.request(
+                "GET", f"/api/ab/{report['run_id']}")
+            self.assertEqual(status, 200)
+            self.assertEqual(data["run_id"], report["run_id"])
+
+
+    def test_no_model_refusals_and_no_simulated_provider(self):
+        instance = self.create_instance("En attente d'une vraie IA")
+        self.assertIsNone(instance["model_id"])
+        self.assertIsNone(instance["provider"])
+        base = f"/api/instances/{instance['instance_id']}"
+        status, state, _, _ = self.request("GET", base + "/state")
+        self.assertEqual(status, 200, state)
+        self.assertFalse(state["llm"]["configured"])
+        self.assertEqual(state["llm"]["state"], "aucun_modele_introduit")
+        for suffix, body in (
+                ("/llm/ask", {"question": "Bonjour ?"}),
+                ("/llm/decide", {"query": "?", "candidates": CANDIDATES})):
+            status, data, _, _ = self.request("POST", base + suffix, body)
+            self.assertEqual(status, 409, (suffix, data))
+            self.assertIn("aucun modèle réel", data["error"]["message"])
+        status, data, _, _ = self.request(
             "POST", "/api/ab",
             {"base_instance_id": instance["instance_id"],
-             "arms": ["present_only", "memory"], "repetitions": 1})
-        self.assertEqual(status, 201, report)
-        self.assertIn("run_id", report)
-        self.assertIn("metrics", report)
-        self.assertIn("limits", report)
-
-        status, data, _, _ = self.request("GET", "/api/ab")
-        self.assertEqual(status, 200)
-        self.assertTrue(any(r.get("run_id") == report["run_id"]
-                            for r in data["runs"]))
+             "arms": ["present_only"], "repetitions": 1})
+        self.assertEqual(status, 409, data)
+        self.assertIn("aucun modèle réel", data["error"]["message"])
+        # Aucun provider simulé dans le catalogue ni à la création.
+        status, data, _, _ = self.request("GET", "/api/llm/providers")
+        self.assertEqual(status, 200, data)
+        providers = {p["provider"] for p in data["providers"]}
+        self.assertEqual(providers, {"ollama", "openai_compatible",
+                                     "anthropic", "gemini"})
         status, data, _, _ = self.request(
-            "GET", f"/api/ab/{report['run_id']}")
-        self.assertEqual(status, 200)
-        self.assertEqual(data["run_id"], report["run_id"])
+            "POST", "/api/instances",
+            {"name": "Refusée", "clock_mode": "virtual",
+             "llm": {"provider": "mock", "model_id": "deterministic-mock"}})
+        self.assertEqual(status, 400, data)
+        status, data, _, _ = self.request(
+            "POST", "/api/ab",
+            {"base_instance_id": instance["instance_id"],
+             "arms": ["present_only"], "repetitions": 1,
+             "decision_mode": "mock"})
+        self.assertEqual(status, 400, data)
 
     def test_ab_validation(self):
         status, _, _, _ = self.request(

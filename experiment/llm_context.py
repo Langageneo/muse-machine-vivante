@@ -1,4 +1,4 @@
-"""Assemblage de contexte traçable pour la Porte des IA (MUSE 0.10).
+"""Assemblage de contexte traçable pour la Porte des IA (MUSE 0.11).
 
 Le contexte envoyé au modèle est construit depuis l'état de l'instance
 selon le bras expérimental. Chaque élément porte sa provenance (ids de
@@ -19,7 +19,7 @@ import re
 
 from .journal import canonical_hash
 
-CONTEXT_VERSION = "llm-context-0.10.0"
+CONTEXT_VERSION = "llm-context-0.11.0"
 
 ARMS = ("present_only", "memory", "time", "memory_time", "correction",
         "memory_time_modulation")
@@ -113,7 +113,7 @@ def build_context(*, arm: str, instance: dict, clock: dict,
             "decision_id": d.get("decision_id"),
             "query": _neutralize(d.get("query", "")),
             "selected_action": d.get("selected_action"),
-            "mode": d.get("mode", "deterministic"),
+            "mode": d.get("mode", "llm"),
         } for d in past]
         provenance += [{"kind": "decision", "id": d.get("decision_id")}
                        for d in past]
@@ -140,7 +140,7 @@ def build_context(*, arm: str, instance: dict, clock: dict,
             "decision_id": d.get("decision_id"),
             "query": _neutralize(d.get("query", "")),
             "selected_action": d.get("selected_action"),
-            "mode": d.get("mode", "deterministic"),
+            "mode": d.get("mode", "llm"),
         } for d in past]
         provenance += [{"kind": "decision", "id": d.get("decision_id")}
                        for d in past]
@@ -181,7 +181,7 @@ def build_context(*, arm: str, instance: dict, clock: dict,
         }
 
     if candidates is not None:
-        # Candidats machine (mock) : métadonnées complètes côté journal.
+        # Candidats machine : métadonnées complètes côté journal.
         # Le prompt texte, lui, ne montre que le présent (voir ci-dessous).
         context["candidates"] = candidates
 

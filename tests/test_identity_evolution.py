@@ -126,7 +126,7 @@ class TestIdentityEvolution(unittest.TestCase):
     def test_second_genesis_is_rejected(self):
         self.engine.create_instance("id-a", "model-a")
         with self.assertRaises(ValueError):
-            self.engine.record_event("id-a", "GENESIS", {"model_id": "fake-model"})
+            self.engine.record_event("id-a", "GENESIS", {"model_id": "modele-test"})
         self.assertEqual(len(self.engine.get_history("id-a")), 1)
         self.assertTrue(self.engine.verify_chain("id-a"))
 

@@ -1,1 +1,1 @@
-"""Scripts MUSE 0.9 (seed démo)."""
+"""Scripts MUSE 0.11 (seed démo)."""

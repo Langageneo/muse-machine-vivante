@@ -1,4 +1,4 @@
-# Porte des IA — passerelle LLM de MUSE 0.10
+# Porte des IA — passerelle LLM de MUSE 0.11
 
 La Porte des IA est le point d'entrée des modèles à étudier. Elle transforme
 un modèle (provider + `model_id` exact + paramètres figés) en **instance**
@@ -8,7 +8,11 @@ corrigeables. Deux instances sœurs du même modèle partagent le même
 la question centrale.
 
 Bibliothèque standard uniquement (`urllib`), zéro dépendance, aucun appel
-sans configuration explicite et action de l'opérateur.
+sans configuration explicite et action de l'opérateur. **Seules de
+vraies IA entrent dans la machine** : aucun provider simulé n'existe.
+Sans modèle réel introduit, l'instance est en état explicite « aucun
+modèle introduit » et question, décision et A/B sont refusés et
+journalisés plutôt que simulés.
 
 ## Providers
 
@@ -18,7 +22,6 @@ sans configuration explicite et action de l'opérateur.
 | `ollama` | `POST {base_url}/api/chat` (défaut `http://127.0.0.1:11434`) | aucune | non |
 | `anthropic` | `POST {base_url}/v1/messages` | `x-api-key` + `anthropic-version: 2023-06-01` | requise |
 | `gemini` | `POST {base_url}/models/{model}:generateContent` | `x-goog-api-key` (jamais dans l'URL) | requise |
-| `mock` / `fake` | aucun réseau | aucune | non — bras de contrôle étiquetés |
 
 Préréglages OpenAI-compatibles : OpenAI `https://api.openai.com/v1`,
 OpenRouter `https://openrouter.ai/api/v1`, Groq
@@ -30,7 +33,7 @@ query ou fragment est refusée (aucun secret ne doit pouvoir y transiter).
 
 Paramètres figés par instance : température (0–2), seed optionnel,
 `max_tokens`, timeout borné, prompt système versionné
-(`muse-system-0.10.0`) et hashé. Le seed est transmis quand le format le
+(`muse-system-0.11.0`) et hashé. Le seed est transmis quand le format le
 supporte (OpenAI-compatible, Ollama, Gemini) ; Anthropic ne l'expose pas —
 le journal enregistre `seed_transmitted` pour ne jamais prétendre le
 contraire.
@@ -95,7 +98,8 @@ exact + version + hash, prompt exact, contexte complet + hash + provenance,
 provider, modèle demandé et retourné, base URL, température, seed et sa
 transmission, `max_tokens`, source de clé (jamais la clé), sortie brute
 (redactée, tronquée à 20 000 caractères avec drapeau), usage, latence,
-tentatives, drapeau `fake`. Une réponse structurée invalide ajoute un
+tentatives. Un refus sans modèle ajoute un événement `llm_error`
+explicite. Une réponse structurée invalide ajoute un
 événement `llm_error` et lève une erreur explicite : **aucun choix n'est
 inventé, aucun fallback silencieux**.
 
@@ -111,13 +115,15 @@ Validation stricte : JSON (bloc ```` ```json ```` toléré), aucun champ
 inconnu, choix parmi les candidats, justification non vide, confiance dans
 [0, 1]. La décision LLM est enregistrée en cognition (corrigeable ensuite) ;
 ses scores sont la confiance déclarée pour l'action choisie et 0 ailleurs,
-avec une note disant qu'ils ne sont pas comparables aux scores déterministes.
+avec une note disant qu'ils ne sont pas comparables au classement par
+règles (outil d'analyse déterministe, pas une IA, hors décision).
 
 ## Coût
 
-Question libre / décision / test : 1 appel. Protocole A/B en mode `llm` :
-`bras × 8 sondes × répétitions × horizons` appels (6 bras × 3 répétitions ×
-3 horizons = 432 appels au maximum du réglage par défaut). L'Observatoire
+Question libre / décision / test : 1 appel. Protocole A/B :
+`bras × 8 sondes × répétitions × horizons` appels, plus les décisions
+initiales du bras correction (`répétitions × 8 sondes`) — 456 appels
+au réglage par défaut (6 bras × 3 répétitions × 3 horizons + 24). L'Observatoire
 affiche l'estimation et demande confirmation avant lancement. Ollama et
 LM Studio locaux sont gratuits ; un provider distant facture les tokens —
 commencer petit (2 bras, 1 répétition, 1 horizon = 16 appels).
@@ -139,6 +145,7 @@ commencer petit (2 bras, 1 répétition, 1 horizon = 16 appels).
   (Ollama) pour les comparaisons longues.
 - **Réponses invalides** : comptées explicitement dans le rapport A/B
   (`selected_action: null`, regret maximal), jamais remplacées.
-- **Mock/fake** : valident l'instrument, ne prouvent rien sur un modèle réel.
+- **Aucun substitut** : le bras de contrôle est le même modèle réel,
+  informations présentes seules, avec répétitions pour la variance.
 - Rien ici ne démontre conscience ni expérience subjective : la porte sert à
   mesurer des trajectoires comportementales, pas à les baptiser.

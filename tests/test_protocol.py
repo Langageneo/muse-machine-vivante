@@ -5,9 +5,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from experiment.llm_gateway import LLMError
 from experiment.protocol import (
-    ARMS, PROBES, PROBES_VERSION, get_run, list_runs, run_ab,
+    ARMS, PROBES, PROBES_VERSION, estimate_llm_calls, get_run, list_runs,
+    run_ab,
 )
+from tests.stub_provider import STUB_LLM, make_stub_client
 from experiment.registry import InstanceRegistry
 from integration.runtime import InstanceRuntime
 
@@ -34,7 +37,9 @@ class RunABTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.registry = InstanceRegistry(Path(self.tmp.name) / "data")
-        self.base = self.registry.create_instance("Base A/B", start_at=START)
+        # Vraie config Ollama introduite ; transport local de test injecté.
+        self.base = self.registry.create_instance(
+            "Base A/B", start_at=START, config={"llm": dict(STUB_LLM)})
         runtime = InstanceRuntime(self.registry, self.base["instance_id"])
         runtime.interact("Instance de base du protocole.")
         runtime.remember("preference", "Parfait préfère le français.",
@@ -51,7 +56,12 @@ class RunABTests(unittest.TestCase):
 
     def test_run_ab_full_arms_base_unchanged(self):
         report = run_ab(self.registry, self.base["instance_id"],
-                        repetitions=2, horizons_days=(0, 30))
+                        repetitions=2, horizons_days=(0, 30),
+                        llm_client=make_stub_client())
+        self.assertEqual(report["decision_mode"], "llm")
+        self.assertEqual(report["llm"]["provider"], "ollama")
+        self.assertEqual(report["llm"]["estimated_calls"],
+                         estimate_llm_calls(ARMS, 2, (0, 30)))
         self.assertEqual(report["arms"], ARMS)
         self.assertEqual(report["probes_version"], PROBES_VERSION)
         self.assertEqual(
@@ -105,6 +115,36 @@ class RunABTests(unittest.TestCase):
         clones = {r["clone_instance_id"] for r in report["results"]}
         self.assertEqual(len(clones), len(ARMS) * 2)
         self.assertNotIn(self.base["instance_id"], clones)
+
+    def test_run_ab_refused_without_model(self):
+        # Sans vraie IA introduite : refus explicite journalisé, aucun
+        # clone, aucune décision simulée.
+        base = self.registry.create_instance("Sans modèle", start_at=START)
+        instances_before = len(self.registry.list_instances())
+        with self.assertRaises(LLMError) as ctx:
+            run_ab(self.registry, base["instance_id"], repetitions=1,
+                   horizons_days=(0,))
+        self.assertEqual(ctx.exception.kind, "not_configured")
+        self.assertIn("aucun modèle réel", ctx.exception.message)
+        self.assertEqual(len(self.registry.list_instances()),
+                         instances_before)
+        runtime = InstanceRuntime(self.registry, base["instance_id"])
+        try:
+            types = [e["type"] for e in runtime.history(limit=50)]
+            self.assertIn("llm_error", types)
+            self.assertEqual(runtime.decisions(limit=10), [])
+            self.assertFalse(runtime.llm_status()["configured"])
+        finally:
+            runtime.close()
+
+    def test_estimate_includes_correction_initial_calls(self):
+        probes = len(PROBES)
+        self.assertEqual(
+            estimate_llm_calls(["present_only", "correction"], 2, (0, 7)),
+            2 * 2 * 2 * probes + 2 * probes)
+        self.assertEqual(
+            estimate_llm_calls(["present_only"], 2, (0, 7)),
+            1 * 2 * 2 * probes)
 
     def test_run_ab_validation(self):
         with self.assertRaises(ValueError):

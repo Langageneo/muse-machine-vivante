@@ -1,4 +1,4 @@
-# MUSE 0.10 — Machine vivante, Observatoire & Porte des IA
+# MUSE 0.11 — Machine vivante, Observatoire & Porte des IA
 
 **QAfrica-Intelligence · projet de recherche de Parfait Guiri**
 
@@ -32,11 +32,13 @@ python3 -m app.server --demo
 Puis ouvrir **http://127.0.0.1:8765/** — l'Observatoire.
 
 `--demo` crée (une seule fois, de façon reproductible) une instance
-clairement étiquetée **DÉMO** en temps virtuel : plusieurs jours simulés,
-interactions, mémoires, échéance, décision, correction qui renverse un
-classement, absence de 3 jours et reprise, snapshot. La démo sert à voir la
-machine vivre dès le premier lancement ; ce n'est ni une trajectoire réelle
-ni une preuve scientifique.
+clairement étiquetée **DÉMO — en attente d'une vraie IA** en temps
+virtuel : interactions, mémoires, échéance, absence de 3 jours et
+reprise, snapshot — **aucune décision d'IA**, car aucun modèle n'est
+introduit et la machine ne simule rien. La démo sert à voir la machine
+vivre dès le premier lancement ; les décisions commenceront quand vous
+introduirez un vrai modèle via la Porte des IA. Ce n'est ni une
+trajectoire réelle ni une preuve scientifique.
 
 Sans `--demo`, le serveur démarre sur vos instances réelles :
 
@@ -63,8 +65,10 @@ graphiques SVG maison alimentés par les données réelles de l'API :
   empreintes chaînées, causalité (cause/parent).
 - **État & identité** — genèse, révisions d'identité, configuration figée
   et hashée, modèle de soi, snapshot et clone.
-- **Mémoire & décisions** — mémoires, décisions avec barres de scores par
-  candidat, rationale et preuves, corrections et leur effet.
+- **Mémoire & décisions** — mémoires, décisions de la vraie IA avec
+  confiance déclarée, rationale et preuves, corrections et leur effet ;
+  plus le **classement par règles (pas une IA)**, outil d'analyse
+  déterministe hors du chemin de décision.
 - **Porte des IA** — cartes des providers (configuré ou non, clé
   présente oui/non sans jamais l'afficher), formulaire d'introduction
   d'une IA, test de connexion journalisé, question libre, décision LLM
@@ -76,7 +80,8 @@ graphiques SVG maison alimentés par les données réelles de l'API :
   provenance avec leur état réel, et bascule de la modulation temporelle.
 
 Contrôles fonctionnels depuis l'interface : créer/choisir une instance,
-interagir, mémoriser, décider, corriger, enregistrer une échéance, avancer
+interagir, mémoriser, classer par règles (analyse), décider via la vraie
+IA introduite, corriger, enregistrer une échéance, avancer
 l'horloge virtuelle, tick, snapshot/cloner, activer/désactiver la
 modulation (avec confirmation), lancer l'A/B, exporter l'état en JSON,
 pause/reprise.
@@ -94,8 +99,8 @@ pause/reprise.
   horodatages UTC normalisés, cause/parent et empreinte chaînée SHA-256.
   Identity et provenance sont alimentées depuis le runtime, pas seulement
   en bibliothèque.
-- **Moteurs alimentés** : cognition v0.6 (mémoire, scoring auditable,
-  correction par `action_id` exact), TDI-002 (sessions à bail, heartbeat,
+- **Moteurs alimentés** : cognition v0.6 (mémoire, classement par règles
+  auditable — pas une IA —, correction par `action_id` exact), TDI-002 (sessions à bail, heartbeat,
   échéances, pression), TDI-001, CHRONOS (journal, ticks, trajectoires),
   Identity Evolution, provenance. Écritures inter-moteurs protégées par un
   journal d'intention (outbox) : un crash entre écritures est détecté et
@@ -106,7 +111,7 @@ pause/reprise.
   déterministe et rejouable.
 - **Snapshot / clone / restauration** : copie cohérente des bases (API
   backup SQLite après checkpoint), manifeste hashé vérifié, clones isolés
-  pour les bras expérimentaux. Un clone restauré prend les mêmes décisions
+  pour les bras expérimentaux. Un clone restauré retrouve le même état
   sur corpus figé (testé).
 - **Protocole A/B pré-enregistré** : corpus de 8 sondes figé et versionné,
   6 bras (présent seul / mémoire / temps / mémoire+temps / correction /
@@ -116,21 +121,22 @@ pause/reprise.
 - **Modulation temporelle versionnée** (`temporal-modulation-0.9.0`),
   désactivée par défaut, activable par instance comme bras expérimental,
   plafond borné, kill-switch testé, provenance par décision modulée.
-- **Porte des IA** (`docs/LLM_GATEWAY.md`) : providers réels en bibliothèque
-  standard uniquement — OpenAI-compatible (OpenAI, OpenRouter, Groq,
-  Together, LM Studio, Ollama `/v1`), Ollama natif local sans clé,
-  Anthropic Messages, Google Gemini — plus mock/fake déterministes comme
-  bras de contrôle étiquetés. **Aucun appel externe sans configuration
+- **Porte des IA** (`docs/LLM_GATEWAY.md`) : **seules de vraies IA
+  entrent dans la machine** — OpenAI-compatible (OpenAI, OpenRouter,
+  Groq, Together, LM Studio, Ollama `/v1`), Ollama natif local sans clé,
+  Anthropic Messages, Google Gemini. Aucun provider simulé n'existe :
+  sans modèle réel introduit, l'instance est en état explicite « aucun
+  modèle introduit » et toute question, décision ou A/B est refusé et
+  journalisé plutôt que simulé. **Aucun appel externe sans configuration
   explicite et action de l'opérateur.**
 
 ## La Porte des IA — introduire une IA à étudier
 
 Onglet **« Porte des IA »** de l'Observatoire, ou API JSON (`docs/API.md`).
 
-1. **Choisir le provider** : `ollama` (local, gratuit, sans clé),
+1. **Choisir le provider réel** : `ollama` (local, gratuit, sans clé),
    `openai_compatible` (OpenAI / OpenRouter / Groq / Together / LM Studio /
-   Ollama `/v1`, base URL configurable), `anthropic`, `gemini`, ou
-   `mock`/`fake` (contrôle déterministe, aucun réseau).
+   Ollama `/v1`, base URL configurable), `anthropic` ou `gemini`.
 2. **Fournir la clé** si le provider en exige une, par variable
    d'environnement (voir `.env.example` : `MUSE_LLM_API_KEY` ou
    `MUSE_OPENAI_API_KEY`, `MUSE_ANTHROPIC_API_KEY`, `MUSE_GEMINI_API_KEY`,
@@ -145,7 +151,7 @@ Onglet **« Porte des IA »** de l'Observatoire, ou API JSON (`docs/API.md`).
 4. **Tester la connexion** (appel minimal journalisé, latence et tokens
    affichés), puis poser des questions libres, demander des décisions LLM
    structurées (JSON validé, jamais de choix inventé), ou lancer le
-   protocole A/B en mode `llm`.
+   protocole A/B (toujours décidé par le modèle réel de l'instance).
 
 Le contexte envoyé au modèle est assemblé depuis l'état de l'instance selon
 le bras expérimental (présent seul / mémoire / temps / mémoire+temps /
@@ -180,10 +186,13 @@ Anthropic / Gemini : `MUSE_ANTHROPIC_API_KEY` / `MUSE_GEMINI_API_KEY`,
 provider correspondant, modèle exact. LM Studio local : préréglage
 OpenAI-compatible `http://127.0.0.1:1234/v1`, sans clé.
 
-**Coût** : un A/B en mode LLM coûte
-`bras × 8 sondes × répétitions × horizons` appels (estimation affichée
-avant lancement, confirmation demandée). En local Ollama/LM Studio, c'est
-gratuit ; chez un provider distant, chaque appel consomme des tokens.
+**Coût** : un A/B coûte `bras × 8 sondes × répétitions × horizons`
+appels, plus les décisions initiales du bras correction
+(`répétitions × 8 sondes`) — estimation affichée avant lancement,
+confirmation demandée. En local Ollama/LM Studio, c'est gratuit ; chez
+un provider distant, chaque appel consomme des tokens. Le bras de
+contrôle est le **même modèle réel, informations présentes seules**,
+avec répétitions pour mesurer sa variance.
 
 ## Tests
 
@@ -193,9 +202,11 @@ python3 -m unittest discover -s tests -t . -v
 
 Une seule commande lance toute la suite depuis la racine : les tests
 d'origine adaptés plus les tests de la machine, du protocole et de la Porte
-des IA (faux serveurs HTTP locaux par format de provider, erreurs typées,
-redaction des clés, contexte par bras, décision structurée, A/B LLM sans
-pollution, API bout-en-bout). Aucun test n'appelle un provider externe.
+des IA (serveurs HTTP locaux de test par format de provider, erreurs
+typées, redaction des clés, contexte par bras, décision structurée, A/B
+sans pollution, refus sans modèle, API bout-en-bout). Les doubles de
+test vivent uniquement dans `tests/` et ne sont jamais importables par
+le produit. Aucun test n'appelle un provider externe.
 
 ## Données, export, restauration
 
@@ -230,17 +241,22 @@ intégrité face à qui peut écrire les fichiers.
 
 ## Limites scientifiques honnêtes
 
-- Deux modes de décision coexistent : le scoring linéaire déterministe
-  (contrôle, `history_relevance` fourni et non appris, variance intra-bras
-  nulle par construction) et la décision LLM réelle via la Porte des IA.
-  En mode LLM, la variance intra-bras devient mesurable — c'est le but des
+- Les décisions d'instance viennent **uniquement d'une vraie IA**
+  introduite via la Porte des IA. Le scoring historique de cognition
+  v0.6 subsiste comme **classement par règles (pas une IA)** : outil
+  d'analyse déterministe et auditable, hors du chemin de décision,
+  jamais persisté comme décision (`history_relevance` y est fourni, non
+  appris). La correction porte sur les décisions du modèle réel et
+  influence le contexte de ses décisions futures.
+- La variance intra-bras du modèle réel est mesurable — c'est le but des
   répétitions — mais le seed n'est pas garanti par tous les providers
   (Anthropic ne l'expose pas) et un modèle distant peut changer côté
   provider sans changer de nom : pré-enregistrer modèle exact, température,
   seed, prompt et date, et lire `model_returned` dans le journal.
-- Les divergences mesurées en démo/mock montrent que le harnais fonctionne ;
-  elles ne prouvent rien sur un LLM réel, et rien sur la conscience. Seul
-  un A/B LLM répété, comparé au bras présent seul, parle du modèle étudié.
+- La démo ne contient aucune décision : elle montre une trajectoire
+  d'événements en attente d'une vraie IA. Seul un A/B répété sur un
+  modèle réel, comparé au bras présent seul (même modèle), parle du
+  modèle étudié — et rien ne parle de conscience.
 - La récupération mémoire est lexicale, pas sémantique.
 - Effacement vs append-only : la purge complète multi-bases n'est pas
   implémentée (le journal est append-only par conception) ; c'est un

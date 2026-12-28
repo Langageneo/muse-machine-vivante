@@ -1,4 +1,4 @@
-# API JSON — Observatoire MUSE 0.10
+# API JSON — Observatoire MUSE 0.11
 
 Base locale : `http://127.0.0.1:8765` (loopback uniquement, contrôle
 Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
@@ -16,7 +16,7 @@ Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
 | `GET /api/instances/<id>/history?limit&offset&type` | journal unifié paginé, filtrable par type |
 | `GET /api/instances/<id>/trajectory?limit` | ticks, sessions, profil de trajectoire |
 | `GET /api/instances/<id>/memories?limit` | mémoires |
-| `GET /api/instances/<id>/decisions?limit` | décisions (scores, rationale, preuves, modulation) |
+| `GET /api/instances/<id>/decisions?limit` | décisions de la vraie IA (confiance, rationale, preuves) |
 | `GET /api/instances/<id>/deadlines` | échéances |
 | `GET /api/instances/<id>/export` | export JSON complet de l'instance |
 | `GET /api/ab` | runs A/B précédents (résumés) |
@@ -31,7 +31,7 @@ Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
 | `POST /api/instances` | `{name, user_id?, model_id?, provider?, model_version?, clock_mode?, demo?, llm?}` | crée une instance (201) ; `llm` introduit une IA (voir ci-dessous) |
 | `POST /api/instances/<id>/interact` | `{text, actor?}` | interaction journalisée, moteurs alimentés |
 | `POST /api/instances/<id>/remember` | `{kind, content, importance?}` | mémoire persistée (201) |
-| `POST /api/instances/<id>/decide` | `{query, candidates:[{action_id, description, present_relevance, history_relevance?, risk?, feasibility?, temporal_fit?}], use_history?}` | décision auditée |
+| `POST /api/instances/<id>/rule-ranking` | `{query, candidates:[{action_id, description, present_relevance, history_relevance?, risk?, feasibility?, temporal_fit?}], use_history?}` | **classement par règles (pas une IA)** : analyse déterministe, `is_ai_decision: false`, jamais une décision d'instance |
 | `POST /api/instances/<id>/correct` | `{decision_id, corrected_action, explanation}` | correction par action exacte |
 | `POST /api/instances/<id>/deadline` | `{title, due_at, importance?}` | échéance TDI-002 (201) |
 | `POST /api/instances/<id>/advance` | `{seconds?, hours?, days?}` | avance l'horloge virtuelle (absence/reprise journalisées dès 1 jour) |
@@ -41,7 +41,7 @@ Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
 | `POST /api/instances/<id>/clone` | `{name?}` | clone isolé, nouvel UUID (201) |
 | `POST /api/instances/<id>/pause` | `{}` | pause propre |
 | `POST /api/instances/<id>/resume` | `{}` | reprise |
-| `POST /api/ab` | `{base_instance_id, arms?, repetitions?, horizons_days?, decision_mode?}` | run du protocole A/B (201) ; `decision_mode` : `mock` (défaut) ou `llm` |
+| `POST /api/ab` | `{base_instance_id, arms?, repetitions?, horizons_days?}` | run du protocole A/B (201), toujours décidé par la vraie IA de l'instance de base ; sans modèle introduit : refus 409 journalisé. `decision_mode` autre que `llm` rejeté en 400 |
 | `POST /api/llm/session` | `{provider, api_key}` | clé en mémoire de session uniquement, jamais persistée ni renvoyée |
 | `POST /api/llm/session/clear` | `{provider?}` | efface la ou les clés de session |
 | `POST /api/llm/test` | `{provider, model_id, base_url?, temperature?, seed?, max_tokens?, api_key?, instance_id?}` | appel minimal de test ; journalisé si `instance_id` fourni, sinon `journalized: false` |
@@ -61,8 +61,13 @@ Tout le reste (sauvegardes, données, traversal) renvoie 404.
 
 Objet `llm` à la création d'instance : `{provider, model_id, model_version?,
 base_url?, temperature?, seed?, max_tokens?, timeout_seconds?,
-system_prompt?, system_prompt_version?}`. Providers : `mock`, `fake`,
-`openai_compatible`, `ollama`, `anthropic`, `gemini`. La configuration est
+system_prompt?, system_prompt_version?}`. Providers réels uniquement : `openai_compatible`, `ollama`,
+`anthropic`, `gemini` — tout provider simulé est rejeté en 400. Sans
+objet `llm` (ni paire `provider`+`model_id`), l'instance est créée en
+état explicite « aucun modèle introduit » (`model_id`/`provider` à
+`null`, `state.llm.configured: false`) : `llm/ask`, `llm/decide` et
+`/api/ab` répondent alors 409 avec un refus journalisé, jamais une
+réponse simulée. La configuration est
 figée et hashée (`config_hash`) ; tout champ de secret (`api_key`, `token`,
 …) est rejeté en 400. Les clés viennent de l'environnement
 (`MUSE_LLM_API_KEY`, `MUSE_OPENAI_API_KEY`, `MUSE_ANTHROPIC_API_KEY`,

@@ -4,7 +4,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from engines.temporal.tdi_001 import TemporalLedger
 
-class FakeClock:
+class StubClock:
     def __init__(self):
         self.wall = datetime(2026, 12, 18, 6, 0, tzinfo=timezone.utc)
         self.mono = 100.0
@@ -18,7 +18,7 @@ class TDI001Tests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.db = Path(self.tmp.name) / "tdi.sqlite"
-        self.clock = FakeClock()
+        self.clock = StubClock()
     def tearDown(self): self.tmp.cleanup()
 
     def test_event_persistence(self):

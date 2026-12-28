@@ -1,4 +1,4 @@
-"""Frontières 0.9 des moteurs : fermeture, horloges, correction exacte,
+"""Frontières 0.11 des moteurs : fermeture, horloges, correction exacte,
 ajustements, lectures UI, canonicalisation. (Chantier A, nouveau fichier.)"""
 import json
 import sqlite3
@@ -9,7 +9,8 @@ from pathlib import Path
 
 from engines.chronos import (Event, Journal, SQLiteJournal, TemporalRuntime,
                             TrajectoryEngine)
-from engines.cognition.muse_v06 import (Candidate, CognitionEngine, SelfModel,
+from engines.cognition.muse_v06 import (Candidate, CognitionEngine, Decision,
+                                        SelfModel,
                                         Store, digest)
 from engines.identity.identity_evolution import IdentityEvolutionEngine
 from engines.temporal.tdi_001 import TemporalLedger
@@ -172,8 +173,12 @@ class ClockInjectionTests(unittest.TestCase):
                                   occurred_at="2026-12-19T10:00:00+02:00")
         self.assertEqual(memory.recorded_at, FIXED)
         self.assertEqual(memory.occurred_at, "2026-12-19T08:00:00+00:00")
-        decision = engine.decide("u", "q", [Candidate("a", "A", .8)])
-        self.assertEqual(decision.created_at, FIXED)
+        ranking = engine.rank_by_rules("u", "q", [Candidate("a", "A", .8)])
+        self.assertEqual(ranking.created_at, FIXED)
+        self.assertFalse(ranking.is_ai_decision)
+        decision = Decision("d-clock", "u", "q", "a", {"a": .8}, [],
+                            ["test"], FIXED, "llm:test:modele-test")
+        store.record_decision(decision)
         correction = engine.apply_correction("u", decision.decision_id,
                                              "b", "mieux")
         self.assertEqual(correction.recorded_at, FIXED)
@@ -225,12 +230,13 @@ class CorrectionExactnessTests(unittest.TestCase):
         # F11 : corriger vers "budget" ne doit pas bonifier l'action "b".
         store = Store(":memory:", clock=lambda: FIXED)
         engine = CognitionEngine(store)
-        first = engine.decide("u", "q", [Candidate("budget", "B", .5),
-                                         Candidate("b", "b", .5)])
+        first = Decision("d-budget", "u", "q", "b", {"b": .5}, [],
+                         ["test"], FIXED, "llm:test:modele-test")
+        store.record_decision(first)
         engine.apply_correction("u", first.decision_id, "budget", "préféré")
-        decision = engine.decide("u", "q", [Candidate("b", "b", .5),
+        decision = engine.rank_by_rules("u", "q", [Candidate("b", "b", .5),
                                             Candidate("budget", "B", .5)])
-        self.assertEqual(decision.selected_action, "budget")
+        self.assertEqual(decision.top_action, "budget")
         self.assertAlmostEqual(decision.scores["budget"]
                                - decision.scores["b"], 0.25, places=6)
         store.close()
@@ -240,7 +246,7 @@ class CorrectionExactnessTests(unittest.TestCase):
         engine = CognitionEngine(store)
         store.add_memory("u", "correction", "Prefer action cautious please",
                          importance=5)
-        decision = engine.decide(
+        decision = engine.rank_by_rules(
             "u", "q", [Candidate("cautious", "c", .5),
                        Candidate("other", "o", .5)])
         self.assertEqual(decision.scores["cautious"],
@@ -269,29 +275,29 @@ class CorrectionExactnessTests(unittest.TestCase):
             store.close()
 
 
-class DecideBoundariesTests(unittest.TestCase):
+class RuleRankingBoundariesTests(unittest.TestCase):
     def test_score_adjustments_and_policy_version_traced(self):
         store = Store(":memory:", clock=lambda: FIXED)
         engine = CognitionEngine(store)
-        decision = engine.decide(
+        decision = engine.rank_by_rules(
             "u", "q", [Candidate("a", "A", .9), Candidate("b", "B", .5)],
             score_adjustments={"b": 0.5},
             policy_version="temporal-modulation-0.9.0")
-        self.assertEqual(decision.selected_action, "b")
+        self.assertEqual(decision.top_action, "b")
         self.assertEqual(decision.policy_version, "temporal-modulation-0.9.0")
         self.assertTrue(any("score_adjustment=+0.5000" in r
                             for r in decision.rationale))
         with self.assertRaises(ValueError):
-            engine.decide("u", "q", [Candidate("a", "A", .9)],
+            engine.rank_by_rules("u", "q", [Candidate("a", "A", .9)],
                           score_adjustments={"a": float("nan")})
         store.close()
 
     def test_tie_keeps_input_order_not_lexicographic(self):
         store = Store(":memory:", clock=lambda: FIXED)
         engine = CognitionEngine(store)
-        decision = engine.decide("u", "q", [Candidate("zebra", "Z", .5),
+        decision = engine.rank_by_rules("u", "q", [Candidate("zebra", "Z", .5),
                                             Candidate("alpha", "A", .5)])
-        self.assertEqual(decision.selected_action, "zebra")
+        self.assertEqual(decision.top_action, "zebra")
         store.close()
 
 
@@ -301,7 +307,9 @@ class ReadingsTests(unittest.TestCase):
         engine = CognitionEngine(store)
         store.add_memory("u", "note", "un")
         store.add_memory("u", "note", "deux")
-        decision = engine.decide("u", "q", [Candidate("a", "A", .8)])
+        decision = Decision("d-read", "u", "q", "a", {"a": .8}, [],
+                            ["test"], FIXED, "llm:test:modele-test")
+        store.record_decision(decision)
         engine.apply_correction("u", decision.decision_id, "b", "mieux")
         self.assertEqual(len(store.list_memories("u", limit=2)), 2)
         self.assertEqual(len(store.list_memories("u", limit=2, offset=2)), 1)

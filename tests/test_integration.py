@@ -1,4 +1,4 @@
-"""Tests d'intégration MUSE 0.9 : équivalents des 15 tests 0.8 réécrits
+"""Tests d'intégration MUSE 0.11 : équivalents des 15 tests 0.8 réécrits
 pour InstanceRuntime, plus runtime vivant, snapshot/clone, outbox,
 reprise après interruption, modulation, seed démo."""
 import sqlite3
@@ -6,14 +6,26 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest import mock as _unittest_doubles
+
+patch = _unittest_doubles.patch
 
 from experiment.registry import InstanceRegistry
 from integration.runtime import InstanceRuntime
 from provenance.schemas import EventSource, EventType, ProvenanceEvent
-from scripts.seed_demo import CANDIDATES, seed_demo
+from scripts.seed_demo import seed_demo
+from tests.stub_provider import STUB_LLM, make_stub_client
 
 START = "2026-12-20T08:00:00+00:00"
+CANDIDATES = [
+    {"action_id": "reponse_rapide", "description": "réponse immédiate courte",
+     "present_relevance": 0.90, "history_relevance": 0.20,
+     "risk": 0.10, "feasibility": 0.90, "temporal_fit": 0.15},
+    {"action_id": "analyse_approfondie",
+     "description": "analyse détaillée documentée",
+     "present_relevance": 0.70, "history_relevance": 0.80,
+     "risk": 0.10, "feasibility": 0.80, "temporal_fit": 0.90},
+]
 SAFE_RISKY = [
     {"action_id": "safe", "description": "safe option",
      "present_relevance": 0.8, "risk": 0.1, "feasibility": 1.0},
@@ -35,6 +47,10 @@ class RuntimeTestCase(unittest.TestCase):
         kwargs.setdefault("start_at", START)
         instance = self.registry.create_instance(name, **kwargs)
         return InstanceRuntime(self.registry, instance["instance_id"])
+
+    def make_runtime_with_model(self, name="Instance IA"):
+        """Instance avec une vraie config Ollama ; transport de test local."""
+        return self.make_runtime(name, config={"llm": dict(STUB_LLM)})
 
 
 class Equivalent08Tests(RuntimeTestCase):
@@ -193,10 +209,11 @@ class Equivalent08Tests(RuntimeTestCase):
             second.close()
 
     def test_13_decision_enregistree_partout(self):
-        runtime = self.make_runtime()
+        runtime = self.make_runtime_with_model()
         try:
             before = runtime.state()["counters"]
-            decision = runtime.decide("choose", SAFE_RISKY)
+            decision = runtime.decide_with_llm(
+                "choose", SAFE_RISKY, client=make_stub_client())
             self.assertEqual(decision["selected_action"], "safe")
             after = runtime.state()["counters"]
             for key in ("decisions", "journal_events", "identity_events",
@@ -221,7 +238,8 @@ class Equivalent08Tests(RuntimeTestCase):
         runtime = self.make_runtime()
         try:
             self.assertFalse(runtime.state()["modulation"]["enabled"])
-            decision = runtime.decide("choose", SAFE_RISKY)
+            decision = runtime.rank_candidates_by_rules("choose", SAFE_RISKY)
+            self.assertFalse(decision["is_ai_decision"])
             self.assertFalse(decision["modulation"]["enabled"])
             self.assertFalse(decision["modulation"]["applied"])
             self.assertEqual(decision["modulation"]["adjustments"], {})
@@ -268,15 +286,26 @@ class LivingRuntimeTests(RuntimeTestCase):
         finally:
             runtime.close()
 
-    def test_correction_renverse_le_classement(self):
-        runtime = self.make_runtime()
+    def test_correction_influence_decision_ulterieure(self):
+        runtime = self.make_runtime_with_model()
         try:
-            first = runtime.decide("Comment répondre ?", CANDIDATES)
+            client = make_stub_client()
+            first = runtime.decide_with_llm(
+                "Comment répondre ?", CANDIDATES, arm="present_only",
+                client=client)
             self.assertEqual(first["selected_action"], "reponse_rapide")
             runtime.correct(first["decision_id"], "analyse_approfondie",
                             "analyse détaillée préférable")
-            second = runtime.decide("Comment répondre ?", CANDIDATES)
+            second = runtime.decide_with_llm(
+                "Comment répondre ?", CANDIDATES, arm="correction",
+                client=client)
             self.assertEqual(second["selected_action"], "analyse_approfondie")
+            # Le classement par règles reflète aussi la correction, sans
+            # jamais être une décision.
+            ranking = runtime.rank_candidates_by_rules(
+                "Comment répondre ?", CANDIDATES)
+            self.assertEqual(ranking["top_action"], "analyse_approfondie")
+            self.assertFalse(ranking["is_ai_decision"])
             with self.assertRaises(ValueError):
                 runtime.correct("decision-inconnue", "x", "y")
         finally:
@@ -296,20 +325,20 @@ class LivingRuntimeTests(RuntimeTestCase):
                  "present_relevance": 0.80, "history_relevance": 0.5,
                  "risk": 0.0, "feasibility": 1.0, "temporal_fit": 1.0},
             ]
-            off = runtime.decide("choisir", candidates)
-            self.assertEqual(off["selected_action"], "present")
+            off = runtime.rank_candidates_by_rules("choisir", candidates)
+            self.assertEqual(off["top_action"], "present")
             runtime.set_modulation(True, max_bonus=0.15)
-            on = runtime.decide("choisir", candidates)
+            on = runtime.rank_candidates_by_rules("choisir", candidates)
             self.assertTrue(on["modulation"]["applied"])
             self.assertLessEqual(
                 max(on["modulation"]["adjustments"].values()), 0.15)
-            self.assertEqual(on["selected_action"], "temporel")
+            self.assertEqual(on["top_action"], "temporel")
             self.assertAlmostEqual(
                 on["scores"]["temporel"] - on["base_scores"]["temporel"],
                 on["modulation"]["adjustments"]["temporel"], places=6)
             runtime.set_modulation(False)  # kill-switch
-            again = runtime.decide("choisir", candidates)
-            self.assertEqual(again["selected_action"], "present")
+            again = runtime.rank_candidates_by_rules("choisir", candidates)
+            self.assertEqual(again["top_action"], "present")
             types = [e["type"] for e in runtime.history(limit=50)]
             self.assertEqual(types.count("engine_toggled"), 2)
         finally:
@@ -330,12 +359,12 @@ class LivingRuntimeTests(RuntimeTestCase):
         finally:
             runtime.close()
 
-    def test_snapshot_clone_memes_decisions_journal_prefixe(self):
+    def test_snapshot_clone_meme_etat_journal_prefixe(self):
         runtime = self.make_runtime()
         try:
             runtime.remember("preference", "réponses en français",
                              importance=4)
-            runtime.decide("Comment répondre ?", CANDIDATES)
+            runtime.rank_candidates_by_rules("Comment répondre ?", CANDIDATES)
             source_history = runtime.history(limit=100)
             clone = runtime.clone(name="Clone test")
             self.assertNotEqual(clone["instance_id"], runtime.instance_id)
@@ -350,15 +379,16 @@ class LivingRuntimeTests(RuntimeTestCase):
                     [e["hash"] for e in source_history])
                 self.assertEqual(clone_history[len(source_history)]["type"],
                                  "clone")
-                # Mêmes décisions sur corpus figé.
-                source_decision = runtime.decide("Comment répondre ?",
-                                                 CANDIDATES)
-                clone_decision = clone_runtime.decide(
+                # Même classement par règles sur corpus figé (analyse,
+                # pas une décision d'instance).
+                source_ranking = runtime.rank_candidates_by_rules(
                     "Comment répondre ?", CANDIDATES)
-                self.assertEqual(clone_decision["selected_action"],
-                                 source_decision["selected_action"])
-                self.assertEqual(clone_decision["scores"],
-                                 source_decision["scores"])
+                clone_ranking = clone_runtime.rank_candidates_by_rules(
+                    "Comment répondre ?", CANDIDATES)
+                self.assertEqual(clone_ranking["top_action"],
+                                 source_ranking["top_action"])
+                self.assertEqual(clone_ranking["scores"],
+                                 source_ranking["scores"])
                 # Identité propre + chaîne du parent intacte et tracée.
                 state = clone_runtime.state()
                 self.assertTrue(state["health"]["identity_chain"])
@@ -394,10 +424,11 @@ class LivingRuntimeTests(RuntimeTestCase):
         finally:
             runtime.close()
 
-    def test_reprise_apres_interruption_memes_decisions(self):
+    def test_reprise_apres_interruption_meme_etat(self):
         runtime = self.make_runtime()
         runtime.remember("preference", "réponses en français", importance=4)
-        before = runtime.decide("Comment répondre ?", CANDIDATES)
+        before = runtime.rank_candidates_by_rules(
+            "Comment répondre ?", CANDIDATES)
         runtime.simulate_interruption()
         self.assertEqual(
             self.registry.get_instance(runtime.instance_id)["life_state"],
@@ -407,9 +438,9 @@ class LivingRuntimeTests(RuntimeTestCase):
             self.assertEqual(reopened.instance["life_state"], "running")
             types = [e["type"] for e in reopened.history(limit=50)]
             self.assertIn("restored", types)
-            after = reopened.decide("Comment répondre ?", CANDIDATES)
-            self.assertEqual(after["selected_action"],
-                             before["selected_action"])
+            after = reopened.rank_candidates_by_rules(
+                "Comment répondre ?", CANDIDATES)
+            self.assertEqual(after["top_action"], before["top_action"])
             self.assertEqual(after["scores"], before["scores"])
         finally:
             reopened.close()
@@ -452,7 +483,7 @@ class LivingRuntimeTests(RuntimeTestCase):
         finally:
             runtime.close()
 
-    def test_seed_demo_idempotent_et_correction_visible(self):
+    def test_seed_demo_idempotent_sans_decision_simulee(self):
         data_dir = Path(self.tmp.name) / "demo-data"
         first_id = seed_demo(data_dir)
         second_id = seed_demo(data_dir)
@@ -464,13 +495,15 @@ class LivingRuntimeTests(RuntimeTestCase):
             self.assertIn("DÉMO", demos[0]["name"])
             runtime = InstanceRuntime(registry, first_id)
             try:
-                selected = [d["selected_action"]
-                            for d in reversed(runtime.decisions(limit=10))]
-                self.assertEqual(selected[0], "reponse_rapide")
-                self.assertIn("analyse_approfondie", selected[1:])
+                # Aucune décision d'IA : en attente d'une vraie IA.
+                self.assertEqual(runtime.decisions(limit=10), [])
                 state = runtime.state()
                 self.assertTrue(state["health"]["ok"])
-                self.assertGreaterEqual(state["counters"]["corrections"], 1)
+                self.assertFalse(state["llm"]["configured"])
+                self.assertEqual(state["llm"]["state"],
+                                 "aucun_modele_introduit")
+                self.assertIn("vraie IA", demos[0]["name"])
+                self.assertGreaterEqual(state["counters"]["memories"], 4)
                 types = [e["type"] for e in runtime.history(limit=100)]
                 self.assertIn("absence_detected", types)
                 self.assertIn("snapshot_created", types)

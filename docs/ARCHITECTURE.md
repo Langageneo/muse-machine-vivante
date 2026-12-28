@@ -1,13 +1,13 @@
-# Architecture MUSE 0.10 — état réel
+# Architecture MUSE 0.11 — état réel
 
-Version 0.10.0 — « La Porte des IA ». Bibliothèque standard Python ≥ 3.11 uniquement, zéro
+Version 0.11.0 — « Vraies IA uniquement ». Bibliothèque standard Python ≥ 3.11 uniquement, zéro
 dépendance, zéro CDN, fonctionne hors-ligne. Conventions : SQLite, UUID,
 SHA-256, UTC aware normalisé, dataclasses immuables, `threading.RLock`,
 identité d'instance distincte de l'identité du modèle.
 
 ## Principe
 
-La 0.10 ne réécrit pas les noyaux 0.8 (CHRONOS, TDI-002, cognition v0.6) :
+La 0.11 ne réécrit pas les noyaux 0.8 (CHRONOS, TDI-002, cognition v0.6) :
 elle les corrige aux frontières et ajoute une **couche expérimentale
 versionnée** (`experiment/`) reliant les quatre dimensions :
 
@@ -25,7 +25,7 @@ versionnée** (`experiment/`) reliant les quatre dimensions :
 app/            serveur loopback + API JSON + Observatoire statique
 engines/
   chronos/      journal d'événements, runtime temporel (ticks), trajectoires
-  cognition/    mémoire, scoring auditable, corrections, modèle de soi (v0.6)
+  cognition/    mémoire, classement par règles (pas une IA), corrections, modèle de soi (v0.6)
   identity/     identité d'instance, chaîne SHA-256 par instance
   temporal/     TDI-001 (journal temporel), TDI-002 (sessions à bail, échéances)
 experiment/     couche expérimentale : horloge virtuelle, journal unifié,
@@ -109,8 +109,10 @@ fusionne les segments de lignée, reliés par `parent_journal_head`.
 Policy `temporal-modulation-0.9.0`, **désactivée par défaut**, activable
 par instance comme bras expérimental : bonus borné par `max_bonus`
 (défaut 0,15), fonction monotone de la pression TDI-002 et de l'attention
-CHRONOS, pondérée par le `temporal_fit` du candidat. Chaque décision
-modulée porte sa provenance (pression, attention, ajustements, plafond).
+CHRONOS, pondérée par le `temporal_fit` du candidat. Elle s'applique au
+classement par règles d'analyse et est présentée au modèle réel comme
+état temporel dans le contexte du bras modulation ; chaque classement
+modulé porte sa provenance (pression, attention, ajustements, plafond).
 Kill-switch : `set_modulation(False)` journalisé, effet immédiat, testé.
 
 ## Fermeture et transactions
@@ -134,23 +136,28 @@ Kill-switch : `set_modulation(False)` journalisé, effet immédiat, testé.
 
 ## Ce qui n'est pas là (honnêtement)
 
-- LLM réel uniquement via la Porte des IA, sur configuration explicite et
-  action de l'opérateur ; mock/fake restent les bras de contrôle. Aucun
-  streaming, pas d'outils/fonctions du modèle, pas de vision : texte seul.
-  Voir `docs/LLM_GATEWAY.md`.
+- **Seules de vraies IA** via la Porte des IA, sur configuration
+  explicite et action de l'opérateur ; aucun provider simulé n'existe.
+  Sans modèle introduit : état explicite « aucun modèle introduit »,
+  refus journalisés. Aucun streaming, pas d'outils/fonctions du modèle,
+  pas de vision : texte seul. Voir `docs/LLM_GATEWAY.md`.
+- Le scoring historique est un **classement par règles (pas une IA)**,
+  hors du chemin de décision : les décisions d'instance viennent
+  uniquement du modèle réel, et la correction porte sur elles.
 - Pas de purge complète multi-bases (journal append-only par conception).
 - Pas d'authentification : instrument local loopback uniquement.
 - Chaînes SHA-256 non signées/non ancrées : cohérence interne, pas preuve
   d'intégrité face à un accès fichier.
 - Récupération mémoire lexicale, pas sémantique.
 
-## Porte des IA (0.10)
+## Porte des IA (0.11)
 
 `experiment/llm_gateway.py` (providers, secrets, redaction, erreurs typées),
 `experiment/llm_context.py` (assemblage de contexte par bras, provenance,
 anti-injection), `experiment/llm_adapter.py` (compatibilité journalisée).
 Le runtime expose `ask_llm`, `decide_with_llm`, `test_llm_connection`,
 `llm_calls` ; chaque appel entre au journal unifié et alimente identity,
-provenance, CHRONOS et TDI, clé exclue. Le protocole A/B accepte
-`decision_mode="llm"` sur les mêmes clones isolés. Détail :
+provenance, CHRONOS et TDI, clé exclue. Le protocole A/B est toujours
+décidé par le modèle réel de la base, sur clones isolés, bras de
+contrôle = même modèle présent seul. Détail :
 `docs/LLM_GATEWAY.md`.

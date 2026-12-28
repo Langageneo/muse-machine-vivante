@@ -1,7 +1,8 @@
-"""InstanceRuntime — le runtime vivant de MUSE 0.10.
+"""InstanceRuntime — le runtime vivant de MUSE 0.11.
 
 Il alimente réellement tous les moteurs à chaque fait significatif :
-cognition (mémoire/décision/correction), TDI-002 (interaction, échéances,
+cognition (mémoire/correction, classement par règles hors décision),
+TDI-002 (interaction, échéances,
 heartbeat, sessions), TDI-001 (événements), Chronos (journal + step/ticks +
 trajectoire), identity (``record_event``), provenance (``append``) et le
 journal unifié chaîné. Une horloge unique (virtuelle ou réelle) est injectée
@@ -108,6 +109,7 @@ _PROVENANCE_MAP = {
     "tick": (EventType.EVIDENCE, EventSource.OBSERVED),
     "llm_call": (EventType.EXPERIMENT, EventSource.OBSERVED),
     "llm_error": (EventType.EXPERIMENT, EventSource.OBSERVED),
+    "rule_ranking": (EventType.EVIDENCE, EventSource.OBSERVED),
 }
 
 
@@ -183,10 +185,12 @@ class InstanceRuntime:
                 store_kwargs["clock"] = self.clock.now
             self.store = Store(str(self.dir / "cognition.sqlite"), **store_kwargs)
             self.cognition = CognitionEngine(self.store, SelfModel(
-                ["temporal event logging", "user-scoped memory", "auditable scoring"],
+                ["temporal event logging", "user-scoped memory",
+                 "auditable rule ranking (not an AI)"],
                 ["no subjective-experience evidence",
                  "no autonomous model training",
-                 "keyword retrieval is not semantic understanding"],
+                 "keyword retrieval is not semantic understanding",
+                 "rule ranking is not a model decision"],
             ))
             lease = (_VIRTUAL_LEASE_SECONDS if self.clock.mode == "virtual"
                      else _REAL_LEASE_SECONDS)
@@ -265,7 +269,9 @@ class InstanceRuntime:
         except KeyError:
             self.identity.create_instance(
                 instance_id=self.instance_id,
-                model_id=instance["model_id"],
+                # Sentinelle explicite, pas un modèle : l'identité existe
+                # avant l'introduction d'une vraie IA.
+                model_id=instance["model_id"] or "aucun-modele-introduit",
                 configuration=self._identity_configuration(instance, extra),
             )
             return True
@@ -557,8 +563,16 @@ class InstanceRuntime:
             attention_level = int(self._last_chronos_step.get("attention_level", 0))
         return pressure, max(0.0, min(1.0, attention_level / 3.0))
 
-    def decide(self, query: str, candidates: list[dict], *,
-               use_history: bool = True) -> dict:
+    def rank_candidates_by_rules(self, query: str, candidates: list[dict], *,
+                                 use_history: bool = True) -> dict:
+        """Classement par règles — outil d'analyse, PAS une IA.
+
+        Hors du chemin de décision de l'instance : le résultat est
+        journalisé comme ``rule_ranking`` (jamais comme ``decision``),
+        n'est pas enregistré dans la table des décisions et ne peut pas
+        être corrigé comme une décision. Les décisions d'instance
+        passent uniquement par une vraie IA (``decide_with_llm``).
+        """
         if not isinstance(query, str) or not query.strip():
             raise ValueError("query requise")
         normalized = self._validate_candidates(candidates)
@@ -577,7 +591,7 @@ class InstanceRuntime:
             provenance = modulation_provenance(
                 enabled=enabled, pressure=pressure, attention=attention,
                 adjustments=adjustments, max_bonus=max_bonus)
-            intent = self._begin("decide", {
+            intent = self._begin("rule_ranking", {
                 "query": query, "candidates": normalized,
                 "use_history": use_history, "modulation": provenance})
             try:
@@ -589,103 +603,139 @@ class InstanceRuntime:
                         risk=c["risk"], feasibility=c["feasibility"])
                     for c in normalized
                 ]
-                decide_kwargs: dict = {"use_history": use_history}
-                engine_applies = _accepts(self.cognition.decide, "score_adjustments")
-                if engine_applies:
-                    decide_kwargs["score_adjustments"] = adjustments
-                policy_version = (MODULATION_POLICY_VERSION if enabled
-                                  else instance["model_version"])
-                if _accepts(self.cognition.decide, "policy_version"):
-                    decide_kwargs["policy_version"] = policy_version
-                decision = self.cognition.decide(
-                    self.user_id, query, engine_candidates, **decide_kwargs)
-                decision_dict = _jsonable(decision)
-                if engine_applies and adjustments:
-                    base_scores = {
-                        action: round(score - adjustments.get(action, 0.0), 6)
-                        for action, score in decision_dict["scores"].items()}
-                else:
-                    base_scores = dict(decision_dict["scores"])
-                if enabled and adjustments and not engine_applies:
-                    # Repli honnête tant que le moteur cognition n'accepte pas
-                    # score_adjustments : ajustement appliqué ici, tracé avec
-                    # les scores de base dans le journal et la provenance.
-                    adjusted = {
-                        action: round(score + adjustments.get(action, 0.0), 6)
-                        for action, score in base_scores.items()
-                    }
-                    decision_dict["scores"] = adjusted
-                    decision_dict["selected_action"] = max(
-                        adjusted, key=lambda a: (adjusted[a], a))
-                    provenance["applied_by"] = "runtime_fallback"
-                    provenance["engine_support"] = False
-                elif enabled:
-                    provenance["applied_by"] = "cognition_engine"
+                ranking = self.cognition.rank_by_rules(
+                    self.user_id, query, engine_candidates,
+                    use_history=use_history,
+                    score_adjustments=adjustments,
+                    policy_version=(MODULATION_POLICY_VERSION if enabled
+                                    else "rule-ranking-0.11"))
+                ranking_dict = _jsonable(ranking)
+                base_scores = {
+                    action: round(score - adjustments.get(action, 0.0), 6)
+                    for action, score in ranking_dict["scores"].items()}
+                if enabled:
+                    provenance["applied_by"] = "rule_ranking"
                     provenance["engine_support"] = True
-                decision_dict.update({
+                ranking_dict.update({
                     "query": query,
                     "candidates": normalized,
                     "use_history": use_history,
                     "base_scores": base_scores,
-                    "policy_version": decision_dict.get("policy_version")
-                    if _accepts(self.cognition.decide, "policy_version")
-                    else policy_version,
                     "modulation": provenance,
+                    "label": "Classement par règles (pas une IA)",
                 })
-                decision_dict["evidence_ids"] = list(decision_dict.get("evidence_ids", []))
-                decision_dict["rationale"] = list(decision_dict.get("rationale", []))
+                ranking_dict["evidence_ids"] = list(
+                    ranking_dict.get("evidence_ids", []))
+                ranking_dict["rationale"] = list(
+                    ranking_dict.get("rationale", []))
                 self._maybe_crash()
                 self._feed_fact(
-                    "decision", {"decision": decision_dict},
-                    cause="decide",
-                    chronos_key=f"decision:{decision_dict['decision_id']}",
-                    tdi002_event="cognitive_decision_recorded",
-                    artifact_refs=(decision_dict["decision_id"],))
+                    "rule_ranking", {"ranking": ranking_dict},
+                    cause="rule_ranking",
+                    tdi002_event="rule_ranking_recorded")
                 self._finish(intent)
-                return decision_dict
+                return ranking_dict
             except Exception as exc:
                 self._fail(intent, exc)
                 raise
 
     # ------------------------------------------------------------------
-    # Porte des IA (0.10) : modèle réel, contexte traçable, journal intégral
+    # Porte des IA (0.11) : vraies IA uniquement, journal intégral
     # ------------------------------------------------------------------
-    def llm_config(self) -> LLMConfig:
-        """Configuration LLM figée de l'instance (jamais de clé)."""
+    def llm_config(self) -> LLMConfig | None:
+        """Configuration de la vraie IA introduite, ou None.
+
+        None = état explicite « aucun modèle introduit » : la machine
+        refuse alors toute question/décision/A/B plutôt que simuler.
+        Les anciennes instances dont le provider n'est pas un provider
+        réel du catalogue sont traitées de même, jamais converties en
+        substitut.
+        """
         instance = self.instance
         raw = (instance.get("config") or {}).get("llm")
         if raw:
             data = {k: v for k, v in raw.items()
                     if k not in ("gateway_version", "system_prompt_hash",
                                  "config_hash")}
-            return LLMConfig.from_dict(data)
-        # Instances 0.9 : provider/modèle du registre, paramètres par défaut.
-        provider = instance.get("provider") or "mock"
-        if provider not in ("mock", "fake", "openai_compatible", "ollama",
-                            "anthropic", "gemini"):
-            provider = "mock"
-        return LLMConfig(provider=provider,
-                         model_id=instance.get("model_id") or "deterministic-mock",
-                         model_version=instance.get("model_version") or "")
+            try:
+                return LLMConfig.from_dict(data)
+            except ValueError:
+                return None
+        provider = instance.get("provider")
+        model_id = instance.get("model_id")
+        if provider and model_id:
+            try:
+                return LLMConfig(
+                    provider=provider, model_id=model_id,
+                    model_version=instance.get("model_version") or "")
+            except ValueError:
+                return None
+        return None
 
     def llm_status(self) -> dict:
         config = self.llm_config()
-        return {
-            **config.public_dict(),
-            "config_hash": config.config_hash,
-            "requires_key": config.requires_key,
-            "is_mock": config.is_mock,
+        base = {
             "calls": self._journal_count("llm_call"),
             "errors": self._journal_count("llm_error"),
         }
+        if config is None:
+            return {
+                **base,
+                "configured": False,
+                "state": "aucun_modele_introduit",
+                "message": ("Aucun modèle réel introduit : introduisez "
+                            "une vraie IA via la Porte des IA. La machine "
+                            "ne simule aucune décision."),
+                "provider": None,
+                "model_id": None,
+                "model_version": "",
+                "base_url": None,
+                "temperature": None,
+                "seed": None,
+                "config_hash": None,
+                "requires_key": False,
+            }
+        return {
+            **base,
+            **config.public_dict(),
+            "configured": True,
+            "state": "modele_introduit",
+            "message": None,
+            "config_hash": config.config_hash,
+            "requires_key": config.requires_key,
+        }
+
+    def _record_no_model_refusal(self, purpose: str) -> LLMError:
+        """Refus explicite et journalisé, sans aucun substitut simulé."""
+        error = LLMError(
+            "not_configured",
+            "aucun modèle réel introduit dans cette instance : "
+            "introduisez une vraie IA via la Porte des IA "
+            "(Ollama local, OpenAI-compatible, Anthropic ou Gemini). "
+            "La machine ne simule aucune réponse ni décision.")
+        self._feed_fact(
+            "llm_error",
+            {"call_id": new_call_id(), "purpose": purpose,
+             "status": "error", "error": error.to_dict(),
+             "provider": None, "model_id": None},
+            cause=f"llm_{purpose}_refused_no_model",
+            tdi002_event="llm_call_error")
+        return error
 
     def _llm_client(self, *, config: LLMConfig | None = None,
                     session_secrets: dict | None = None,
                     transport=None, environ: dict | None = None,
-                    client: LLMProviderClient | None = None):
+                    client: LLMProviderClient | None = None,
+                    purpose: str = "call",
+                    allow_config_override: bool = False):
         if client is not None:
             return client, "injected"
-        return make_client(config or self.llm_config(), session_secrets,
+        effective = config if allow_config_override else None
+        if effective is None:
+            effective = self.llm_config()
+        if effective is None:
+            raise self._record_no_model_refusal(purpose)
+        return make_client(effective, session_secrets,
                            transport=transport, environ=environ)
 
     def _corrections(self, limit: int = 50) -> list[dict]:
@@ -792,7 +842,7 @@ class InstanceRuntime:
             "usage": result.usage,
             "latency_seconds": result.latency_seconds,
             "attempts": result.attempts,
-            "fake": result.fake,
+            
             "raw_response": (raw_text[:20000] if raw_text else None),
             "raw_response_truncated": bool(raw_text and len(raw_text) > 20000),
         }, (secret,))
@@ -811,7 +861,8 @@ class InstanceRuntime:
             self._ensure_open(allow_paused=True)
             base_client, key_source = self._llm_client(
                 config=config, session_secrets=session_secrets,
-                transport=transport, environ=environ, client=client)
+                transport=transport, environ=environ, client=client,
+                purpose="test", allow_config_override=True)
             cfg = base_client.config
             # Appel minimal : plafond de sortie réduit, même modèle/params.
             from dataclasses import replace as _replace
@@ -831,7 +882,7 @@ class InstanceRuntime:
                 "model_returned": result.model_returned,
                 "output": result.text, "usage": result.usage,
                 "latency_seconds": result.latency_seconds,
-                "fake": result.fake, "key_source": key_source,
+                "key_source": key_source,
             }
 
     def ask_llm(self, question: str, *, arm: str = "memory_time",
@@ -845,8 +896,9 @@ class InstanceRuntime:
         with self._lock:
             self._ensure_open()
             llm_client, key_source = self._llm_client(
-                config=config, session_secrets=session_secrets,
-                transport=transport, environ=environ, client=client)
+                session_secrets=session_secrets,
+                transport=transport, environ=environ, client=client,
+                purpose="ask")
             context = self.build_llm_context(question, arm=arm)
             prompt = build_ask_prompt(question=question, context=context)
             record, result = self._call_llm(
@@ -859,7 +911,7 @@ class InstanceRuntime:
                 "model_returned": result.model_returned,
                 "usage": result.usage,
                 "latency_seconds": result.latency_seconds,
-                "fake": result.fake, "arm": arm,
+                "arm": arm,
                 "context_hash": context["context_hash"],
                 "context_provenance": context["provenance"],
             }
@@ -870,7 +922,7 @@ class InstanceRuntime:
                         transport=None, environ: dict | None = None,
                         client: LLMProviderClient | None = None,
                         config: LLMConfig | None = None) -> dict:
-        """Décision structurée par le modèle, à côté du decide déterministe.
+        """Décision structurée par la vraie IA introduite dans l'instance.
 
         Réponse invalide : événement ``llm_error`` journalisé et erreur
         explicite — aucun choix inventé, aucun fallback silencieux.
@@ -881,8 +933,9 @@ class InstanceRuntime:
         with self._lock:
             self._ensure_open()
             llm_client, key_source = self._llm_client(
-                config=config, session_secrets=session_secrets,
-                transport=transport, environ=environ, client=client)
+                session_secrets=session_secrets,
+                transport=transport, environ=environ, client=client,
+                purpose="decide")
             context = self.build_llm_context(
                 query, arm=arm, candidates=normalized)
             prompt = build_decision_prompt(
@@ -921,7 +974,7 @@ class InstanceRuntime:
                 "scores": scores,
                 "scores_note": ("confiance déclarée par le modèle pour "
                                 "l'action choisie ; 0 pour les autres — "
-                                "non comparable aux scores déterministes"),
+                                "non comparable au classement par règles"),
                 "evidence_ids": evidence_ids,
                 "rationale": [parsed["justification"]],
                 "created_at": self.clock.now_iso(),
@@ -935,7 +988,7 @@ class InstanceRuntime:
                 "model_returned": result.model_returned,
                 "usage": result.usage,
                 "latency_seconds": result.latency_seconds,
-                "fake": result.fake,
+                
                 "context_hash": context["context_hash"],
                 "context_provenance": context["provenance"],
             }
@@ -989,8 +1042,7 @@ class InstanceRuntime:
                     "output": payload.get("output"),
                     "usage": payload.get("usage"),
                     "latency_seconds": payload.get("latency_seconds"),
-                    "fake": payload.get("fake"),
-                    "error": payload.get("error"),
+                                        "error": payload.get("error"),
                     "prompt": payload.get("prompt"),
                     "context": payload.get("context"),
                     "context_hash": payload.get("context_hash"),
@@ -1439,7 +1491,8 @@ class InstanceRuntime:
                         "memories": counters["memories"],
                         "decisions": counters["decisions"],
                         "corrections": counters["corrections"],
-                        "policy_version": instance["model_version"],
+                        "policy_version": "rule-ranking-0.11",
+                        "rule_ranking_label": "Classement par règles (pas une IA)",
                         "provider": instance["provider"],
                         "core_identity_valid": (
                             self.store.verify_identity()
@@ -1575,7 +1628,8 @@ class InstanceRuntime:
             except KeyError:
                 identity.create_instance(
                     instance_id=clone["instance_id"],
-                    model_id=source_instance["model_id"],
+                    model_id=(source_instance["model_id"]
+                              or "aucun-modele-introduit"),
                     configuration={
                         "instance_id": clone["instance_id"],
                         "cloned_from": manifest["instance_id"],

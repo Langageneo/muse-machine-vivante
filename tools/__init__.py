@@ -1,1 +1,1 @@
-"""Outils projet MUSE 0.10 (manifest, vérifications)."""
+"""Outils projet MUSE 0.11 (manifest, vérifications)."""

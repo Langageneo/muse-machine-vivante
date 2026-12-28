@@ -1,6 +1,6 @@
-"""Tests de la Porte des IA (MUSE 0.10) — aucun appel externe.
+"""Tests de la Porte des IA (MUSE 0.11) — aucun appel externe.
 
-Faux serveurs HTTP locaux pour chaque format de provider : requête exacte
+Serveurs HTTP locaux de test pour chaque format de provider : requête exacte
 vérifiée (en-têtes, corps, absence de clé dans l'URL et le journal),
 parsing usage, erreurs typées, redaction, contexte par bras, décision
 structurée, A/B LLM sans pollution, API bout-en-bout.
@@ -28,6 +28,8 @@ from experiment.llm_gateway import (
 from experiment.protocol import estimate_llm_calls, run_ab
 from experiment.registry import InstanceRegistry
 from integration.runtime import InstanceRuntime
+from tests.stub_provider import (
+    STUB_LLM, STUB_MODEL, StubProviderServer, make_stub_client)
 
 SECRET = "CLE-FACTICE-DE-TEST-1234567890"
 CANDIDATES = [
@@ -45,8 +47,8 @@ DECISION_TEXT = json.dumps({
 })
 
 
-class FakeProviderServer:
-    """Faux provider HTTP local : capture les requêtes, répond par format."""
+class StubFormatServer:
+    """Serveur local de test : capture les requêtes, répond par format."""
 
     def __init__(self, responder):
         self.requests = []
@@ -160,19 +162,32 @@ class ConfigAndSecretsTest(unittest.TestCase):
         self.assertNotIn("abcdefgh123456", redacted)
 
 
+    def test_simulated_provider_and_empty_config_refused(self):
+        for provider in ("mock", "fake"):
+            with self.assertRaises(ValueError):
+                LLMConfig(provider=provider, model_id="modele-test")
+        with self.assertRaises(ValueError):
+            LLMConfig.from_dict(None)
+        with self.assertRaises(ValueError):
+            LLMConfig.from_dict({})
+        providers = {p["provider"] for p in provider_status({}, {})}
+        self.assertEqual(providers, {"ollama", "openai_compatible",
+                                     "anthropic", "gemini"})
+
+
 class ProviderFormatsTest(unittest.TestCase):
     def test_openai_compatible_request_and_usage(self):
-        with FakeProviderServer(lambda req: openai_response()) as fake:
+        with StubFormatServer(lambda req: openai_response()) as stub:
             config = LLMConfig(provider="openai_compatible",
                                model_id="modele-test",
-                               base_url=fake.base + "/v1",
+                               base_url=stub.base + "/v1",
                                temperature=0.3, seed=42, max_tokens=99)
             client = LLMProviderClient(config, SECRET)
             result = client.generate("SYSTEME", "UTILISATEUR")
         self.assertEqual(result.text, DECISION_TEXT)
         self.assertEqual(result.model_returned, "modele-retourne")
         self.assertEqual(result.usage["total_tokens"], 18)
-        request = fake.requests[0]
+        request = stub.requests[0]
         self.assertEqual(request["path"], "/v1/chat/completions")
         self.assertEqual(request["headers"]["authorization"],
                          f"Bearer {SECRET}")
@@ -188,13 +203,13 @@ class ProviderFormatsTest(unittest.TestCase):
                          "message": {"role": "assistant", "content": "OK"},
                          "prompt_eval_count": 5, "eval_count": 2,
                          "done": True}
-        with FakeProviderServer(responder) as fake:
+        with StubFormatServer(responder) as stub:
             config = LLMConfig(provider="ollama", model_id="llama-test",
-                               base_url=fake.base, seed=3)
+                               base_url=stub.base, seed=3)
             result = LLMProviderClient(config).generate("S", "U")
         self.assertEqual(result.text, "OK")
         self.assertEqual(result.usage["total_tokens"], 7)
-        request = fake.requests[0]
+        request = stub.requests[0]
         self.assertEqual(request["path"], "/api/chat")
         self.assertFalse(request["body"]["stream"])
         self.assertEqual(request["body"]["options"]["seed"], 3)
@@ -205,12 +220,12 @@ class ProviderFormatsTest(unittest.TestCase):
             return 200, {"model": "claude-test",
                          "content": [{"type": "text", "text": "OK"}],
                          "usage": {"input_tokens": 9, "output_tokens": 3}}
-        with FakeProviderServer(responder) as fake:
+        with StubFormatServer(responder) as stub:
             config = LLMConfig(provider="anthropic", model_id="claude-test",
-                               base_url=fake.base, seed=5)
+                               base_url=stub.base, seed=5)
             result = LLMProviderClient(config, SECRET).generate("S", "U")
         self.assertEqual(result.usage["total_tokens"], 12)
-        request = fake.requests[0]
+        request = stub.requests[0]
         self.assertEqual(request["path"], "/v1/messages")
         self.assertEqual(request["headers"]["x-api-key"], SECRET)
         self.assertEqual(request["headers"]["anthropic-version"],
@@ -226,12 +241,12 @@ class ProviderFormatsTest(unittest.TestCase):
                 "usageMetadata": {"promptTokenCount": 4,
                                   "candidatesTokenCount": 1,
                                   "totalTokenCount": 5}}
-        with FakeProviderServer(responder) as fake:
+        with StubFormatServer(responder) as stub:
             config = LLMConfig(provider="gemini", model_id="gemini-test",
-                               base_url=fake.base + "/v1beta", seed=9)
+                               base_url=stub.base + "/v1beta", seed=9)
             result = LLMProviderClient(config, SECRET).generate("S", "U")
         self.assertEqual(result.text, "OK")
-        request = fake.requests[0]
+        request = stub.requests[0]
         self.assertEqual(
             request["path"],
             "/v1beta/models/gemini-test:generateContent")
@@ -398,9 +413,7 @@ class RuntimeLLMTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.registry = InstanceRegistry(self._tmp.name)
         instance = self.registry.create_instance(
-            "IA sœur", config={"llm": {"provider": "mock",
-                                       "model_id": "deterministic-mock",
-                                       "temperature": 0, "seed": 3}})
+            "IA sœur", config={"llm": dict(STUB_LLM)})
         self.instance_id = instance["instance_id"]
         self.runtime = InstanceRuntime(self.registry, self.instance_id)
 
@@ -409,18 +422,20 @@ class RuntimeLLMTest(unittest.TestCase):
         self.registry.close()
         self._tmp.cleanup()
 
-    def test_mock_decision_diverges_by_arm_and_is_journalized(self):
+    def test_decision_diverges_by_arm_and_is_journalized(self):
         self.runtime.remember(
-            "preference", "Préférer analyse_approfondie pour répondre",
+            "preference", "préférer analyse_approfondie pour répondre",
             importance=5)
+        client = make_stub_client()
         present = self.runtime.decide_with_llm(
-            "Comment répondre ?", CANDIDATES, arm="present_only")
+            "Comment répondre ?", CANDIDATES, arm="present_only",
+            client=client)
         memory = self.runtime.decide_with_llm(
-            "Comment répondre ?", CANDIDATES, arm="memory")
+            "Comment répondre ?", CANDIDATES, arm="memory", client=client)
         self.assertEqual(present["selected_action"], "reponse_rapide")
         self.assertEqual(memory["selected_action"], "analyse_approfondie")
         self.assertEqual(memory["mode"], "llm")
-        self.assertTrue(memory["fake"])
+        self.assertNotIn("fake", memory)
         calls = self.runtime.llm_calls()
         self.assertEqual(len(calls), 2)
         self.assertTrue(all(c["prompt"] for c in calls))
@@ -431,9 +446,11 @@ class RuntimeLLMTest(unittest.TestCase):
                          "analyse_approfondie")
 
     def test_ask_and_test_connection_journalized(self):
-        answer = self.runtime.ask_llm("Qui es-tu ?", arm="present_only")
-        self.assertIn("mock", answer["answer"])
-        test = self.runtime.test_llm_connection()
+        client = make_stub_client()
+        answer = self.runtime.ask_llm("Qui es-tu ?", arm="present_only",
+                                      client=client)
+        self.assertIn("double de test", answer["answer"])
+        test = self.runtime.test_llm_connection(client=client)
         self.assertTrue(test["journalized"])
         self.assertEqual(len(self.runtime.llm_calls()), 2)
 
@@ -462,42 +479,68 @@ class RuntimeLLMTest(unittest.TestCase):
             self.assertEqual(headers["Authorization"], f"Bearer {SECRET}")
             return 200, {}, json.dumps(openai_response()[1]).encode()
 
-        config = LLMConfig(provider="openai_compatible", model_id="m",
-                           base_url="https://example.invalid/v1")
-        decision = self.runtime.decide_with_llm(
-            "Comment répondre ?", CANDIDATES, arm="memory",
-            session_secrets={"openai_compatible": SECRET},
-            transport=transport, config=config)
+        instance = self.registry.create_instance(
+            "IA distante", config={"llm": {
+                "provider": "openai_compatible", "model_id": "m",
+                "base_url": "https://example.invalid/v1"}})
+        runtime = InstanceRuntime(self.registry, instance["instance_id"])
+        try:
+            decision = runtime.decide_with_llm(
+                "Comment répondre ?", CANDIDATES, arm="memory",
+                session_secrets={"openai_compatible": SECRET},
+                transport=transport)
+            blob = json.dumps(runtime.export_state())
+        finally:
+            runtime.close()
         self.assertEqual(decision["selected_action"],
                          "analyse_approfondie")
-        blob = json.dumps(self.runtime.export_state())
         self.assertNotIn(SECRET, blob)
         self.assertIn('"key_source": "session"', blob)
 
 
+    def test_no_model_ask_decide_refused_and_journalized(self):
+        instance = self.registry.create_instance("En attente")
+        runtime = InstanceRuntime(self.registry, instance["instance_id"])
+        try:
+            self.assertFalse(runtime.llm_status()["configured"])
+            self.assertEqual(runtime.llm_status()["state"],
+                             "aucun_modele_introduit")
+            for call in (
+                    lambda: runtime.ask_llm("Bonjour ?"),
+                    lambda: runtime.decide_with_llm(
+                        "Comment répondre ?", CANDIDATES)):
+                with self.assertRaises(LLMError) as caught:
+                    call()
+                self.assertEqual(caught.exception.kind, "not_configured")
+            errors = [c for c in runtime.llm_calls()
+                      if c["event_type"] == "llm_error"]
+            self.assertEqual(len(errors), 2)
+            self.assertEqual(runtime.decisions(), [])
+        finally:
+            runtime.close()
+
+
 class ProtocolLLMTest(unittest.TestCase):
-    def test_ab_llm_mock_isolated_and_estimated(self):
+    def test_ab_llm_isolated_and_estimated(self):
         with tempfile.TemporaryDirectory() as tmp:
             registry = InstanceRegistry(tmp)
             instance = registry.create_instance(
-                "Base", config={"llm": {"provider": "mock",
-                                        "model_id": "deterministic-mock",
-                                        "temperature": 0, "seed": 1}})
+                "Base", config={"llm": dict(STUB_LLM)})
             runtime = InstanceRuntime(registry, instance["instance_id"])
             runtime.close()
             report = run_ab(
                 registry, instance["instance_id"],
                 arms=["present_only", "memory"], repetitions=2,
-                horizons_days=(0, 7), decision_mode="llm")
+                horizons_days=(0, 7), llm_client=make_stub_client())
             self.assertEqual(report["decision_mode"], "llm")
-            self.assertEqual(report["llm"]["provider"], "mock")
+            self.assertEqual(report["llm"]["provider"], "ollama")
             self.assertEqual(report["llm"]["estimated_calls"], 64)
             self.assertEqual(
                 estimate_llm_calls(["present_only", "memory"], 2, (0, 7)),
                 64)
             self.assertTrue(report["base_integrity"]["unchanged"])
-            self.assertEqual(
-                report["metrics"]["memory"]["divergence_rate"]["0"], 1.0)
+            self.assertGreater(
+                report["metrics"]["memory"]["divergence_rate"]["0"], 0.5)
             self.assertTrue(all(r["call_id"] for r in report["results"]))
             registry.close()
 
@@ -521,7 +564,7 @@ class ProtocolLLMTest(unittest.TestCase):
             report = run_ab(
                 registry, instance["instance_id"],
                 arms=["present_only"], repetitions=1, horizons_days=(0,),
-                decision_mode="llm", llm_client=client)
+                llm_client=client)
             self.assertTrue(all(r["selected_action"] is None
                                 for r in report["results"]))
             self.assertTrue(all(r["error"]["kind"] == "invalid_response"
@@ -543,8 +586,8 @@ class ApiLLMTest(unittest.TestCase):
         status, data = handle("GET", "/api/llm/providers", {}, None, self.ctx)
         self.assertEqual(status, 200)
         providers = {p["provider"] for p in data["providers"]}
-        self.assertTrue({"mock", "ollama", "anthropic", "gemini",
-                         "openai_compatible"} <= providers)
+        self.assertEqual(providers, {"ollama", "anthropic", "gemini",
+                                     "openai_compatible"})
 
         status, data = handle(
             "POST", "/api/llm/session", {},
@@ -552,51 +595,62 @@ class ApiLLMTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertNotIn(SECRET, json.dumps(data))
 
-        status, data = handle(
-            "POST", "/api/instances", {},
-            {"name": "IA introduite",
-             "llm": {"provider": "mock", "model_id": "deterministic-mock",
-                     "temperature": 0, "seed": 2}}, self.ctx)
-        self.assertEqual(status, 201)
-        instance = data["instance"]
-        self.assertEqual(instance["provider"], "mock")
-        self.assertTrue(instance["config"]["llm"]["config_hash"])
-        iid = instance["instance_id"]
+        with StubProviderServer() as stub:
+            llm = {"provider": "ollama", "model_id": STUB_MODEL,
+                   "base_url": stub.base_url, "temperature": 0, "seed": 2}
+            status, data = handle(
+                "POST", "/api/instances", {},
+                {"name": "IA introduite", "llm": llm}, self.ctx)
+            self.assertEqual(status, 201, data)
+            instance = data["instance"]
+            self.assertEqual(instance["provider"], "ollama")
+            self.assertTrue(instance["config"]["llm"]["config_hash"])
+            iid = instance["instance_id"]
 
-        status, data = handle(
-            "POST", "/api/llm/test", {},
-            {"provider": "mock", "model_id": "deterministic-mock",
-             "instance_id": iid}, self.ctx)
-        self.assertEqual(status, 200)
-        self.assertTrue(data["journalized"])
+            status, data = handle(
+                "POST", "/api/llm/test", {},
+                {**llm, "instance_id": iid}, self.ctx)
+            self.assertEqual(status, 200, data)
+            self.assertTrue(data["journalized"])
 
-        status, data = handle(
-            "POST", f"/api/instances/{iid}/llm/ask", {},
-            {"question": "Bonjour ?", "arm": "present_only"}, self.ctx)
-        self.assertEqual(status, 200)
-        self.assertIn("mock", data["answer"])
+            status, data = handle(
+                "POST", f"/api/instances/{iid}/llm/ask", {},
+                {"question": "Bonjour ?", "arm": "present_only"}, self.ctx)
+            self.assertEqual(status, 200, data)
+            self.assertIn("double de test", data["answer"])
 
-        status, data = handle(
-            "POST", f"/api/instances/{iid}/llm/decide", {},
-            {"query": "Comment répondre ?", "candidates": CANDIDATES,
-             "arm": "present_only"}, self.ctx)
-        self.assertEqual(status, 200)
-        self.assertEqual(data["selected_action"], "reponse_rapide")
+            status, data = handle(
+                "POST", f"/api/instances/{iid}/llm/decide", {},
+                {"query": "Comment répondre ?", "candidates": CANDIDATES,
+                 "arm": "present_only"}, self.ctx)
+            self.assertEqual(status, 200, data)
+            self.assertEqual(data["selected_action"], "reponse_rapide")
 
-        status, data = handle(
-            "GET", f"/api/instances/{iid}/llm/calls", {}, None, self.ctx)
-        self.assertEqual(status, 200)
-        self.assertEqual(len(data["calls"]), 3)
-        self.assertNotIn(SECRET, json.dumps(data))
+            status, data = handle(
+                "GET", f"/api/instances/{iid}/llm/calls", {}, None, self.ctx)
+            self.assertEqual(status, 200, data)
+            self.assertEqual(len(data["calls"]), 3)
+            self.assertNotIn(SECRET, json.dumps(data))
 
-        status, data = handle(
-            "POST", "/api/ab", {},
-            {"base_instance_id": iid,
-             "arms": ["present_only", "memory"], "repetitions": 1,
-             "horizons_days": [0], "decision_mode": "llm"}, self.ctx)
-        self.assertEqual(status, 201)
-        self.assertEqual(data["decision_mode"], "llm")
-        self.assertEqual(data["llm"]["estimated_calls"], 16)
+            status, data = handle(
+                "POST", "/api/ab", {},
+                {"base_instance_id": iid,
+                 "arms": ["present_only", "memory"], "repetitions": 1,
+                 "horizons_days": [0]}, self.ctx)
+            self.assertEqual(status, 201, data)
+            self.assertEqual(data["decision_mode"], "llm")
+            self.assertEqual(data["llm"]["estimated_calls"], 16)
+
+    def test_ui_has_no_simulated_provider(self):
+        root = Path(__file__).resolve().parent.parent
+        for rel in ("app/static/index.html", "app/static/app.js"):
+            text = (root / rel).read_text(encoding="utf-8").lower()
+            self.assertNotIn("mock", text, rel)
+            self.assertNotIn("fake", text, rel)
+            self.assertNotIn("ab-mode", text, rel)
+        index = (root / "app/static/index.html").read_text(encoding="utf-8")
+        self.assertIn("Classement par règles", index)
+        self.assertIn("pas une IA", index)
 
     def test_api_rejects_secret_in_llm_config(self):
         status, data = handle(

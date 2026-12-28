@@ -1,4 +1,4 @@
-"""Horloge unique injectable de MUSE 0.10.
+"""Horloge unique injectable de MUSE 0.11.
 
 Une instance vit soit en temps réel (UTC système), soit en temps virtuel
 contrôlé : l'instant courant est figé et n'avance que par ``advance()``

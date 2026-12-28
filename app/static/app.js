@@ -1,5 +1,5 @@
 "use strict";
-/* MUSE 0.10 — Observatoire. Vanilla JS, zéro CDN, zéro build.
+/* MUSE 0.11 — Observatoire. Vanilla JS, zéro CDN, zéro build.
    Règle d'or : données réelles de l'API uniquement. Un champ absent ou
    null s'affiche « — » ; une section en erreur ne casse jamais la page. */
 
@@ -288,7 +288,9 @@ function renderOverview(state) {
     ["Nom", esc(dash(inst.name)) + (inst.demo ? " " + badge("DÉMO", "warn") : "")],
     ["Identifiant", '<span class="mono">' + esc(dash(inst.instance_id)) + "</span>"],
     ["Utilisateur", esc(dash(inst.user_id))],
-    ["Modèle / provider", esc(dash(inst.model_id)) + " · " + esc(dash(inst.provider))],
+    ["Modèle / provider", inst.model_id
+      ? esc(inst.model_id) + " · " + esc(dash(inst.provider))
+      : "<strong>Aucun modèle réel introduit</strong> — en attente d'une vraie IA (Porte des IA)"],
     ["Version du modèle", esc(dash(inst.model_version))],
     ["État de vie", esc(dash(inst.life_state))],
     ["Horloge", esc(dash(clock.mode)) + " — " + esc(fmtDate(clock.now_iso))],
@@ -674,7 +676,7 @@ async function loadAbRuns() {
   }
 }
 
-/* ---------------- Porte des IA (0.10) ---------------- */
+/* ---------------- Porte des IA (0.11) ---------------- */
 let llmProviders = [];
 
 function llmFormConfig() {
@@ -739,17 +741,29 @@ async function loadLlmProviders() {
 function renderLlmCurrent() {
   const llm = (currentState && currentState.llm) || null;
   const inst = (currentState && currentState.instance) || {};
-  $("llm-current").innerHTML = llm
-    ? kvHtml([
+  if (!llm) {
+    $("llm-current").innerHTML =
+      emptyState("Choisissez une instance pour voir son modèle.");
+  } else if (!llm.configured) {
+    $("llm-current").innerHTML =
+      '<div class="empty-state"><strong>Aucun modèle réel introduit.</strong>' +
+      "<p>Cette instance est en attente d'une vraie IA : introduisez-en une " +
+      "ci-contre (Ollama local, OpenAI-compatible, Anthropic ou Gemini). " +
+      "La machine ne simule aucune réponse ni décision.</p></div>" +
+      kvHtml([
         ["Instance", esc(dash(inst.name))],
-        ["Provider / modèle", esc(dash(llm.provider)) + " / " +
-          '<span class="mono">' + esc(dash(llm.model_id)) + "</span>" +
-          (llm.is_mock ? " " + badge("mock — contrôle", "warn") : "")],
-        ["Température / seed", esc(fmtNum(llm.temperature)) + " / " + esc(dash(llm.seed))],
-        ["Config hash", '<span class="mono">' + esc(shortHash(llm.config_hash)) + "</span>"],
         ["Appels / erreurs", esc(fmtNum(llm.calls)) + " / " + esc(fmtNum(llm.errors))],
-      ])
-    : emptyState("Choisissez une instance pour voir son modèle.");
+      ]);
+  } else {
+    $("llm-current").innerHTML = kvHtml([
+      ["Instance", esc(dash(inst.name))],
+      ["Provider / modèle", esc(dash(llm.provider)) + " / " +
+        '<span class="mono">' + esc(dash(llm.model_id)) + "</span>"],
+      ["Température / seed", esc(fmtNum(llm.temperature)) + " / " + esc(dash(llm.seed))],
+      ["Config hash", '<span class="mono">' + esc(shortHash(llm.config_hash)) + "</span>"],
+      ["Appels / erreurs", esc(fmtNum(llm.calls)) + " / " + esc(fmtNum(llm.errors))],
+    ]);
+  }
 }
 async function loadLlmCalls() {
   renderLlmCurrent();
@@ -766,7 +780,6 @@ async function loadLlmCalls() {
           const head = '<div class="decision-head"><span>' +
             badge(call.purpose || "appel") + " " +
             (call.status === "ok" ? badge("ok", "ok") : badge("erreur", "bad")) +
-            (call.fake ? " " + badge("fake/mock", "warn") : "") +
             '</span><span class="hint">' + esc(fmtDate(call.occurred_at)) + "</span></div>";
           const meta = '<p class="hint">' + esc(dash(call.provider)) + " / " +
             '<span class="mono">' + esc(dash(call.model_returned || call.model_id)) + "</span>" +
@@ -787,18 +800,25 @@ async function loadLlmCalls() {
     $("llm-calls").innerHTML = emptyState("Appels LLM indisponibles : " + e.message);
   }
 }
-function updateAbCost() {
-  const mode = $("ab-mode") ? $("ab-mode").value : "mock";
-  const arms = document.querySelectorAll("#ab-arms input:checked").length;
-  const repetitions = Number($("ab-repetitions").value) || 3;
+function estimateAbCalls(arms, repetitions) {
   const horizons = 3, probes = 8;
-  const calls = arms * repetitions * horizons * probes;
-  $("ab-cost").textContent = mode === "llm"
-    ? "Mode LLM : " + calls + " appels estimés (" + arms + " bras × " +
-      repetitions + " répétitions × " + horizons + " horizons × " + probes +
-      " sondes). Chaque appel peut coûter des tokens chez le provider ; " +
-      "avec Ollama local, c'est gratuit mais plus lent."
-    : "Mode mock déterministe : aucun appel externe, aucun coût.";
+  let calls = arms.length * repetitions * horizons * probes;
+  if (arms.includes("correction")) calls += repetitions * probes;
+  return calls;
+}
+function updateAbCost() {
+  const arms = [...document.querySelectorAll("#ab-arms input:checked")]
+    .map((input) => input.value);
+  const repetitions = Number($("ab-repetitions").value) || 3;
+  const calls = estimateAbCalls(arms, repetitions);
+  $("ab-cost").textContent =
+    "Vraie IA de l'instance : " + calls + " appels estimés (" + arms.length +
+    " bras × " + repetitions + " répétitions × 3 horizons × 8 sondes" +
+    (arms.includes("correction")
+      ? ", plus les décisions initiales du bras correction" : "") +
+    "). Chaque appel peut coûter des tokens chez le provider ; " +
+    "avec Ollama local, c'est gratuit mais plus lent. " +
+    "Sans modèle introduit, le lancement est refusé.";
 }
 function bindLlmActions() {
   $("llm-provider").addEventListener("change", () => {
@@ -824,8 +844,7 @@ function bindLlmActions() {
         "Connexion OK : " + dash(result.model_returned || result.model_id) +
         " · latence " + fmtNum(result.latency_seconds, 3) + " s" +
         " · tokens " + fmtNum(result.usage && result.usage.total_tokens) +
-        (result.journalized ? " · appel journalisé" : " · non journalisé (aucune instance)") +
-        (result.fake ? " · fake/mock, aucun réseau" : "");
+        (result.journalized ? " · appel journalisé" : " · non journalisé (aucune instance)");
       await loadLlmProviders();
       if (currentId) await loadLlmCalls();
     }).then((result) => {
@@ -872,7 +891,7 @@ function bindLlmActions() {
         " · bras " + esc(dash(result.arm)) +
         " · latence " + esc(fmtNum(result.latency_seconds, 3)) + " s" +
         " · tokens " + esc(fmtNum(result.usage && result.usage.total_tokens)) +
-        (result.fake ? " · fake/mock" : "") + "</p></div>";
+        "</p></div>";
       await Promise.all([loadState(false), loadLlmCalls()]);
     }, "Réponse du modèle journalisée avec son contexte.");
   });
@@ -898,7 +917,6 @@ function bindLlmActions() {
       await Promise.all([loadState(false), loadLlmCalls()]);
     }, "Décision LLM structurée et journalisée.");
   });
-  $("ab-mode").addEventListener("change", updateAbCost);
   $("ab-repetitions").addEventListener("input", updateAbCost);
   document.querySelectorAll("#ab-arms input").forEach((input) =>
     input.addEventListener("change", updateAbCost));
@@ -1152,14 +1170,19 @@ function bindActions() {
       return;
     }
     await runAction(e.target.querySelector("button"), async () => {
-      const decision = await api(instancePath("/decide"), { method: "POST", body: {
+      const ranking = await api(instancePath("/rule-ranking"), { method: "POST", body: {
         query: $("decide-query").value.trim(),
         candidates,
         use_history: $("decide-history").checked,
       }});
-      await Promise.all([loadState(false), loadMemory()]);
-      setStatus("Décision : " + dash(decision.selected_action) +
-        " (confiance " + fmtNum(decision.confidence, 3) + ").", false);
+      $("rule-ranking-result").innerHTML =
+        "<p><strong>" + esc(ranking.label || "Classement par règles (pas une IA)") +
+        "</strong> — en tête : <span class=\"mono\">" + esc(dash(ranking.top_action)) +
+        "</span>. Ce n'est pas une décision d'instance.</p><p class=\"hint\">" +
+        esc(ranking.rationale || "") + "</p>";
+      await loadState(false);
+      setStatus("Classement par règles (pas une IA) : " +
+        dash(ranking.top_action) + " en tête.", false);
     });
   });
   $("correct-decision").addEventListener("change", () => {
@@ -1206,12 +1229,10 @@ function bindActions() {
       .map((input) => input.value);
     if (!arms.length) { setStatus("Choisissez au moins un bras.", true); return; }
     const repetitions = Number($("ab-repetitions").value) || 3;
-    const decisionMode = $("ab-mode").value;
-    const estimatedCalls = arms.length * repetitions * 3 * 8;
-    const costNote = decisionMode === "llm"
-      ? " Mode LLM : environ " + estimatedCalls + " appels au modèle, " +
-        "avec coût en tokens chez le provider (gratuit en local Ollama)."
-      : " Mode mock : aucun appel externe.";
+    const estimatedCalls = estimateAbCalls(arms, repetitions);
+    const costNote = " Environ " + estimatedCalls +
+      " appels à la vraie IA de l'instance, avec coût en tokens chez " +
+      "le provider (gratuit en local Ollama).";
     if (!window.confirm("Lancer le protocole A/B (" + arms.length + " bras × " +
         repetitions + " répétitions) sur des clones isolés ?" + costNote +
         " L'instance de base ne sera pas modifiée.")) return;
@@ -1221,11 +1242,9 @@ function bindActions() {
     await runAction($("ab-run-btn"), async () => {
       const report = await api("/api/ab", { method: "POST", body: {
         base_instance_id: currentId, arms, repetitions,
-        decision_mode: decisionMode,
       }});
       renderAbReport(report);
       status.textContent = "Run terminé : " + dash(report.run_id) +
-        " · mode " + dash(report.decision_mode) +
         (report.llm ? " · " + report.llm.provider + "/" + report.llm.model_id : "") +
         " · sondes " + dash(report.probes_version) + ".";
       await Promise.all([loadAbRuns(), loadInstances(true), loadHealth()]);

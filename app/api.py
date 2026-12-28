@@ -1,4 +1,4 @@
-"""API JSON de l'Observatoire MUSE 0.10 — routage et validation.
+"""API JSON de l'Observatoire MUSE 0.11 — routage et validation.
 
 La logique est volontairement séparée du transport HTTP : ``handle()``
 prend (méthode, chemin, query, corps déjà parsé, contexte) et renvoie
@@ -28,7 +28,7 @@ from typing import Any
 
 from experiment.llm_gateway import LLMError
 
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 ARMS = [
     "present_only",
     "memory",
@@ -219,7 +219,7 @@ def _str_field(body: dict, name: str, *, required: bool = False,
 
 def _ident_field(body: dict, name: str, *, default: str | None = None) -> str | None:
     value = _str_field(body, name, max_len=64, default=default)
-    if value is not None and not _IDENT_RE.match(value):
+    if value and not _IDENT_RE.match(value):
         raise _bad(f"Le champ « {name} » contient des caractères non autorisés.")
     return value
 
@@ -340,11 +340,10 @@ def _jsonable(value: Any) -> Any:
 
 
 # ---------------------------------------------------------------------------
-# Porte des IA (0.10)
+# Porte des IA (0.11) — vraies IA uniquement
 # ---------------------------------------------------------------------------
 
-_LLM_PROVIDERS = {"mock", "fake", "openai_compatible", "ollama",
-                  "anthropic", "gemini"}
+_LLM_PROVIDERS = {"openai_compatible", "ollama", "anthropic", "gemini"}
 _MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-/:@]{0,199}$")
 
 
@@ -370,9 +369,12 @@ def _llm_config_from_body(body: dict, *, require_model: bool = True):
         raise _bad(f"Provider inconnu : {provider}. "
                    f"Valides : {', '.join(sorted(_LLM_PROVIDERS))}.")
     model_id = _model_field(body, required=require_model)
+    if not model_id:
+        raise _bad("« model_id » requis : introduisez une vraie IA, "
+                   "aucun modèle de substitution n'existe.")
     data = {
         "provider": provider,
-        "model_id": model_id or "deterministic-mock",
+        "model_id": model_id,
         "model_version": _str_field(body, "model_version", max_len=120,
                                     default="") or "",
         "base_url": _str_field(body, "base_url", max_len=500),
@@ -389,7 +391,7 @@ def _llm_config_from_body(body: dict, *, require_model: bool = True):
         data["system_prompt"] = system_prompt
         data["system_prompt_version"] = _str_field(
             body, "system_prompt_version", max_len=80,
-            default="custom-0.10.0")
+            default="custom-0.11.0")
     try:
         return LLMConfig.from_dict(data)
     except ValueError as exc:
@@ -472,7 +474,7 @@ def _llm_test(ctx: AppContext, body: dict) -> tuple[int, dict]:
             "model_returned": result.model_returned,
             "output": result.text, "usage": result.usage,
             "latency_seconds": result.latency_seconds,
-            "fake": result.fake, "key_source": key_source,
+            "key_source": key_source,
         }
 
 
@@ -541,10 +543,10 @@ def _create_instance(ctx: AppContext, body: dict) -> tuple[int, dict]:
                          "config_hash": llm_config.config_hash}
     kwargs: dict[str, Any] = {
         "user_id": _ident_field(body, "user_id", default="parfait"),
-        "model_id": _model_field(body, default="deterministic-mock"),
-        "provider": _ident_field(body, "provider", default="mock"),
-        "model_version": _ident_field(body, "model_version",
-                                       default="muse-policy-0.6"),
+        # Sans llm/provider+model : état « aucun modèle introduit ».
+        "model_id": _model_field(body),
+        "provider": _ident_field(body, "provider"),
+        "model_version": _ident_field(body, "model_version", default=""),
         "demo": _bool_field(body, "demo", default=False),
         "clock_mode": clock_mode,
         "start_at": start_at,
@@ -627,7 +629,9 @@ def _instance_post(ctx: AppContext, instance_id: str, action: str,
                                  provenance=provenance)
             )
 
-        if action == "decide":
+        if action == "rule-ranking":
+            # Outil d'analyse explicite : classement par règles, pas une
+            # IA, jamais une décision d'instance.
             _reject_unknown(body, {"query", "candidates", "use_history"})
             query_text = _str_field(body, "query", required=True, max_len=1000)
             if "candidates" not in body:
@@ -635,7 +639,8 @@ def _instance_post(ctx: AppContext, instance_id: str, action: str,
             candidates = _validate_candidates(body["candidates"])
             use_history = _bool_field(body, "use_history", default=True)
             return 200, _jsonable(
-                runtime.decide(query_text, candidates, use_history=use_history)
+                runtime.rank_candidates_by_rules(
+                    query_text, candidates, use_history=use_history)
             )
 
         if action == "correct":
@@ -799,9 +804,10 @@ def _ab_post(ctx: AppContext, body: dict) -> tuple[int, dict]:
     repetitions = _int_field(body, "repetitions", minimum=1, maximum=10,
                              default=3)
     decision_mode = _str_field(body, "decision_mode", max_len=16,
-                               default="mock")
-    if decision_mode not in ("mock", "llm"):
-        raise _bad("« decision_mode » doit valoir « mock » ou « llm ».")
+                               default="llm")
+    if decision_mode != "llm":
+        raise _bad("Seule une vraie IA décide dans le protocole A/B : "
+                   "« decision_mode » doit valoir « llm » ou être omis.")
     horizons = body.get("horizons_days")
     if horizons is not None:
         if (not isinstance(horizons, list) or not (1 <= len(horizons) <= 6)
@@ -823,7 +829,6 @@ def _ab_post(ctx: AppContext, body: dict) -> tuple[int, dict]:
         # et le protocole ne doit jamais polluer la base.
         ctx.evict_runtime(base_id)
         kwargs: dict[str, Any] = {"arms": arms, "repetitions": repetitions,
-                                  "decision_mode": decision_mode,
                                   "session_secrets": ctx.session_secrets}
         if horizons is not None:
             kwargs["horizons_days"] = tuple(horizons)
@@ -837,7 +842,7 @@ def _ab_post(ctx: AppContext, body: dict) -> tuple[int, dict]:
 
 _GET_ACTIONS = {"state", "history", "trajectory", "memories", "decisions",
                 "deadlines", "export"}
-_POST_ACTIONS = {"interact", "remember", "decide", "correct", "deadline",
+_POST_ACTIONS = {"interact", "remember", "rule-ranking", "correct", "deadline",
                  "advance", "tick", "modulation", "snapshot", "clone",
                  "pause", "resume"}
 

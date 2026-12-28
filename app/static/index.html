@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MUSE — Observatoire</title>
-<meta name="description" content="Observatoire local de MUSE 0.10 : Porte des IA, trajectoire, histoire, mémoire, décisions et protocole A/B d'une instance expérimentale.">
+<meta name="description" content="Observatoire local de MUSE 0.11 : Porte des IA, trajectoire, histoire, mémoire, décisions et protocole A/B d'une instance expérimentale.">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <div>
         <p class="brand-name">MUSE <span class="brand-sub">— Observatoire</span></p>
-        <p class="brand-org">QAfrica-Intelligence · version 0.10 — La Porte des IA</p>
+        <p class="brand-org">QAfrica-Intelligence · version 0.11 — La Porte des IA</p>
       </div>
     </div>
     <div class="topbar-status">
@@ -275,7 +275,11 @@
         <div id="memories-list"></div>
       </article>
       <article class="card">
-        <h2>Décider</h2>
+        <h2>Classement par règles <span class="badge">pas une IA</span></h2>
+        <p class="hint">Outil d'analyse déterministe, hors du chemin de
+           décision : il ne décide jamais à la place du modèle et son
+           résultat n'est pas une décision d'instance. Les décisions
+           viennent uniquement de la vraie IA introduite (Porte des IA).</p>
         <form id="decide-form">
           <label for="decide-query">Question / situation</label>
           <textarea id="decide-query" rows="2" maxlength="1000" required
@@ -288,12 +292,15 @@
             <input id="decide-history" type="checkbox" checked>
             Utiliser l'histoire et la mémoire (décocher = présent seul)
           </label>
-          <button type="submit" class="btn btn-primary">Décider</button>
+          <button type="submit" class="btn">Classer par règles (analyse)</button>
+          <div id="rule-ranking-result" class="mini-list"></div>
         </form>
       </article>
     </div>
     <article class="card">
-      <h2>Décisions</h2>
+      <h2>Décisions de la vraie IA</h2>
+      <p class="hint">Uniquement des décisions du modèle réel introduit.
+         Sans modèle, cet espace reste vide : la machine ne simule rien.</p>
       <div id="decisions-list"></div>
     </article>
     <article class="card">
@@ -416,7 +423,9 @@
       <h2>Protocole A/B — attribuer la divergence</h2>
       <p class="hint">Des clones isolés de l'instance de base reçoivent des traitements
          différents (mémoire, temps, correction, modulation), puis les mêmes sondes figées
-         à chaque horizon. La divergence est mesurée contre le bras « présent seul ».
+         à chaque horizon, décidées par la vraie IA de l'instance. La divergence est
+         mesurée contre le bras de contrôle « présent seul » : le même modèle réel,
+         informations présentes seules. Sans modèle introduit, le lancement est refusé.
          La base n'est jamais polluée par le protocole.</p>
       <form id="ab-form">
         <fieldset>
@@ -424,13 +433,6 @@
           <div id="ab-arms" class="arms-grid"></div>
         </fieldset>
         <div class="inline-form">
-          <div class="field">
-            <label for="ab-mode">Mode de décision</label>
-            <select id="ab-mode">
-              <option value="mock" selected>Mock déterministe (contrôle, gratuit)</option>
-              <option value="llm">Modèle LLM de l'instance (Porte des IA)</option>
-            </select>
-          </div>
           <div class="field">
             <label for="ab-repetitions">Répétitions par bras</label>
             <input id="ab-repetitions" type="number" min="1" max="10" step="1" value="3">
@@ -479,7 +481,7 @@
   </section>
 
   <footer class="footer">
-    <p>MUSE 0.10 · Observatoire local — les clés ne quittent jamais cette machine ; seuls les appels LLM que vous lancez partent vers le provider choisi.
+    <p>MUSE 0.11 · Observatoire local — les clés ne quittent jamais cette machine ; seuls les appels LLM que vous lancez partent vers le provider choisi.
        Instrument expérimental : trajectoire ≠ conscience.</p>
   </footer>
 </main>

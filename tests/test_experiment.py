@@ -7,7 +7,7 @@ from pathlib import Path
 
 from experiment.clock import VirtualClock
 from experiment.journal import GENESIS_HASH, EventJournal
-from experiment.llm_adapter import FakeLLMProvider, JournalizedLLMAdapter
+from experiment.llm_adapter import JournalizedLLMAdapter
 from experiment.modulation import (
     POLICY_VERSION, compute_adjustments, explain, modulation_provenance,
 )
@@ -142,6 +142,25 @@ class RegistryTests(unittest.TestCase):
             demo["instance_id"])
 
 
+    def test_create_without_model_explicit_state(self):
+        instance = self.registry.create_instance("En attente", start_at=START)
+        self.assertIsNone(instance["model_id"])
+        self.assertIsNone(instance["provider"])
+        fetched = self.registry.get_instance(instance["instance_id"])
+        self.assertIsNone(fetched["model_id"])
+        self.assertIsNone(fetched["provider"])
+
+    def test_simulated_provider_refused(self):
+        for provider in ("mock", "fake", "deterministic-mock"):
+            with self.assertRaises(ValueError):
+                self.registry.create_instance(
+                    "Refusée", start_at=START, provider=provider,
+                    model_id="modele-test")
+        with self.assertRaises(ValueError):
+            self.registry.create_instance(
+                "Incomplète", start_at=START, provider="ollama")
+
+
 class ModulationTests(unittest.TestCase):
     CANDIDATES = [
         {"action_id": "a", "temporal_fit": 1.0},
@@ -193,19 +212,24 @@ class LLMAdapterTests(unittest.TestCase):
             adapter.call(instance_id="i", prompt="p", context={},
                          context_provenance=[], model_id="m")
 
-    def test_fake_provider_journalized(self):
+    def test_stub_provider_journalized(self):
+        # Double local de test uniquement (tests/) : le produit ne
+        # fournit aucun provider simulé.
+        def stub_provider(request):
+            return {"output": "réponse du double de test",
+                    "provider_label": "stub-local-test"}
         journalized = []
         adapter = JournalizedLLMAdapter(
-            provider=FakeLLMProvider(),
+            provider=stub_provider,
             journal_append=lambda event_type, payload: journalized.append(
                 (event_type, payload)))
         record = adapter.call(
             instance_id="inst-1", prompt="Bonjour ?",
             context={"memories": ["m1"]},
-            context_provenance=["memory:m1"], model_id="fake",
+            context_provenance=["memory:m1"], model_id="modele-test-local",
             temperature=0.0, seed=42, params={"max_tokens": 10})
-        self.assertTrue(record["fake"])
-        self.assertEqual(record["provider_label"], "fake-local")
+        self.assertNotIn("fake", record)
+        self.assertEqual(record["provider_label"], "stub-local-test")
         self.assertEqual(record["seed"], 42)
         self.assertEqual(len(journalized), 1)
         event_type, payload = journalized[0]
@@ -214,12 +238,6 @@ class LLMAdapterTests(unittest.TestCase):
         self.assertEqual(payload["context_provenance"], ["memory:m1"])
         self.assertIn("output", payload)
         self.assertIn("latency_seconds", payload)
-        # Déterministe : même entrée, même sortie.
-        again = adapter.call(
-            instance_id="inst-1", prompt="Bonjour ?",
-            context={"memories": ["m1"]}, context_provenance=["memory:m1"],
-            model_id="fake", seed=42)
-        self.assertEqual(again["output"], record["output"])
 
 
 if __name__ == "__main__":

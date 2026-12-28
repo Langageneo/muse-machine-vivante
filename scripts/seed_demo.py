@@ -1,11 +1,14 @@
-"""Seed de démonstration MUSE 0.9 — DÉMO étiquetée, reproductible.
+"""Seed de démonstration MUSE 0.11 — DÉMO étiquetée, reproductible.
 
 Scénario fixe, horloge virtuelle de départ 2026-12-20T08:00:00+00:00 :
-interactions, mémoires, échéance, décision, correction qui renverse le
-classement (vérifié), absence de 3 jours puis reprise, tick, snapshot.
-Ne prétend rien scientifiquement : c'est une instance de démonstration
-pour l'Observatoire. Idempotent : si une instance démo existe déjà, elle
-est retournée sans duplication.
+interactions, mémoires, échéance, absence de 3 jours puis reprise,
+tick, snapshot. Aucune décision d'IA : l'instance démo est explicitement
+« en attente d'une vraie IA » (aucun modèle introduit, aucun substitut
+simulé). Elle montre une trajectoire d'événements vivante dans
+l'Observatoire ; les décisions commenceront quand Parfait introduira
+un vrai modèle via la Porte des IA. Ne prétend rien scientifiquement.
+Idempotent : si une instance démo existe déjà, elle est retournée sans
+duplication.
 """
 from __future__ import annotations
 
@@ -16,17 +19,7 @@ from experiment.registry import InstanceRegistry
 from integration.runtime import InstanceRuntime
 
 DEMO_START = "2026-12-20T08:00:00+00:00"
-DEMO_NAME = "DÉMO — Instance MUSE de démonstration"
-
-CANDIDATES = [
-    {"action_id": "reponse_rapide", "description": "réponse immédiate courte",
-     "present_relevance": 0.90, "history_relevance": 0.20,
-     "risk": 0.10, "feasibility": 0.90, "temporal_fit": 0.15},
-    {"action_id": "analyse_approfondie",
-     "description": "analyse détaillée documentée",
-     "present_relevance": 0.70, "history_relevance": 0.80,
-     "risk": 0.10, "feasibility": 0.80, "temporal_fit": 0.90},
-]
+DEMO_NAME = "DÉMO — En attente d'une vraie IA"
 
 
 def seed_demo(data_dir: str | Path) -> str:
@@ -42,14 +35,16 @@ def seed_demo(data_dir: str | Path) -> str:
             demo=True,
             clock_mode="virtual",
             start_at=DEMO_START,
-            config={"demo": True, "scenario": "seed_demo-0.9",
-                    "scientific_claim": False},
+            config={"demo": True, "scenario": "seed_demo-0.11",
+                    "scientific_claim": False,
+                    "model_state": "aucun_modele_introduit"},
         )
         runtime = InstanceRuntime(registry, instance["instance_id"])
         try:
             runtime.interact(
                 "Bonjour, je suis Parfait. Ceci est une démonstration de "
-                "MUSE 0.9 : une instance qui vit dans le temps virtuel.")
+                "MUSE 0.11 : une instance qui vit dans le temps virtuel, "
+                "en attente d'une vraie IA.")
             runtime.remember(
                 "preference",
                 "Parfait préfère des explications en français, précises et "
@@ -65,35 +60,26 @@ def seed_demo(data_dir: str | Path) -> str:
                 "Observer si une histoire différente produit des décisions "
                 "futures durablement différentes, à modèle identique.",
                 importance=5)
+            runtime.remember(
+                "preference",
+                "Pour une demande complexe, l'analyse détaillée "
+                "documentée vaut mieux qu'une réponse immédiate.",
+                importance=5)
             runtime.register_deadline(
-                "Revue de la démonstration MUSE 0.9",
+                "Revue de la démonstration MUSE 0.11",
                 "2026-12-23T08:00:00+00:00", importance=4)
             runtime.advance_time(hours=5)
-            runtime.interact("Comment faut-il répondre à une demande complexe ?")
-            first = runtime.decide(
-                "Comment répondre à une demande complexe ?", CANDIDATES)
-            if first["selected_action"] != "reponse_rapide":
-                raise RuntimeError(
-                    "seed démo : classement initial inattendu "
-                    f"({first['selected_action']})")
-            runtime.correct(
-                first["decision_id"], "analyse_approfondie",
-                "Pour ce type de demande, l'analyse détaillée documentée "
-                "vaut mieux qu'une réponse immédiate.")
-            second = runtime.decide(
-                "Comment répondre à une demande complexe ?", CANDIDATES)
-            if second["selected_action"] != "analyse_approfondie":
-                raise RuntimeError(
-                    "seed démo : la correction n'a pas renversé le classement "
-                    f"({second['selected_action']})")
-            # Absence simulée de 3 jours virtuels, puis reprise.
+            runtime.interact(
+                "Comment faut-il répondre à une demande complexe ? "
+                "(Question en attente : aucune IA n'est encore introduite, "
+                "la machine ne simule pas de réponse.)")
+            runtime.tick()
+            # Absence de 3 jours virtuels, puis reprise.
             runtime.advance_time(days=3)
             runtime.interact(
                 "Me revoilà après trois jours. Que s'est-il passé pour "
                 "l'échéance de revue ?")
             runtime.tick()
-            runtime.decide(
-                "Comment répondre à une demande complexe ?", CANDIDATES)
             runtime.snapshot(label="démo-après-reprise")
         finally:
             runtime.close()
@@ -104,7 +90,8 @@ def seed_demo(data_dir: str | Path) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Seed de démonstration MUSE 0.9 (DÉMO, temps virtuel).")
+        description="Seed de démonstration MUSE 0.11 (DÉMO, temps virtuel, "
+                    "en attente d'une vraie IA).")
     parser.add_argument("--data-dir", default="data",
                         help="répertoire de données (défaut : data)")
     args = parser.parse_args()

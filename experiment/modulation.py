@@ -1,4 +1,4 @@
-"""Modulation temporelle versionnée de MUSE 0.10 — désactivée par défaut.
+"""Modulation temporelle versionnée de MUSE 0.11 — désactivée par défaut.
 
 Règle explicite et bornée (aucun apprentissage, aucune boîte noire) :
 

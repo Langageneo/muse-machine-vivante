@@ -1,9 +1,10 @@
-"""La Porte des IA — passerelle LLM universelle de MUSE 0.10.
+"""La Porte des IA — passerelle LLM universelle de MUSE 0.11.
 
 Bibliothèque standard uniquement. Providers réels : OpenAI-compatible
 (OpenAI, OpenRouter, Groq, Together, LM Studio, Ollama /v1), Ollama natif,
-Anthropic Messages, Google Gemini generateContent. Mock/fake déterministes
-conservés comme bras de contrôle, clairement étiquetés.
+Anthropic Messages, Google Gemini generateContent. Seules de vraies IA
+entrent dans la machine : aucun provider simulé n'existe dans le produit.
+Sans modèle réel configuré, l'appel est refusé explicitement.
 
 Sécurité des secrets : une clé ne vit que dans une variable
 d'environnement ou dans la mémoire de session du processus serveur.
@@ -26,8 +27,8 @@ from typing import Any, Callable
 
 from .journal import canonical_hash, canonical_json
 
-GATEWAY_VERSION = "llm-gateway-0.10.0"
-SYSTEM_PROMPT_VERSION = "muse-system-0.10.0"
+GATEWAY_VERSION = "llm-gateway-0.11.0"
+SYSTEM_PROMPT_VERSION = "muse-system-0.11.0"
 DEFAULT_SYSTEM_PROMPT = (
     "Tu es une instance expérimentale MUSE, inscrite dans le temps. "
     "Tu réponds à partir des informations présentes et, lorsqu'il est "
@@ -45,24 +46,6 @@ DEFAULT_SYSTEM_PROMPT = (
 # ---------------------------------------------------------------------------
 
 PROVIDER_CATALOG: dict[str, dict[str, Any]] = {
-    "mock": {
-        "label": "Mock déterministe (contrôle)",
-        "kind": "mock",
-        "requires_key": False,
-        "default_base_url": None,
-        "default_model": "deterministic-mock",
-        "env_keys": [],
-        "note": "Bras de contrôle local, aucun réseau, variance nulle par construction.",
-    },
-    "fake": {
-        "label": "Fake local (tests)",
-        "kind": "fake",
-        "requires_key": False,
-        "default_base_url": None,
-        "default_model": "fake-local",
-        "env_keys": [],
-        "note": "Double local étiqueté fake, pour tests et démonstration du journal.",
-    },
     "openai_compatible": {
         "label": "OpenAI-compatible",
         "kind": "openai_compatible",
@@ -225,8 +208,8 @@ class LLMConfig:
     sœurs du même modèle ont le même hash, des histoires différentes.
     """
 
-    provider: str = "mock"
-    model_id: str = "deterministic-mock"
+    provider: str
+    model_id: str
     model_version: str = ""
     base_url: str | None = None
     temperature: float = 0.0
@@ -273,10 +256,6 @@ class LLMConfig:
                 return False
         return True
 
-    @property
-    def is_mock(self) -> bool:
-        return self.provider in ("mock", "fake")
-
     def public_dict(self) -> dict:
         """Configuration journalisable (aucun secret, par construction)."""
         return {
@@ -302,7 +281,9 @@ class LLMConfig:
     @classmethod
     def from_dict(cls, data: dict | None) -> "LLMConfig":
         if not data:
-            return cls()
+            raise ValueError(
+                "aucun modèle réel introduit : provider et model_id "
+                "d'une vraie IA sont requis")
         if not isinstance(data, dict):
             raise ValueError("configuration LLM : objet attendu")
         assert_no_secret_keys(data, "llm")
@@ -382,13 +363,12 @@ class LLMResult:
     model_returned: str | None
     usage: dict
     latency_seconds: float
-    fake: bool
     attempts: int = 1
     raw_response: Any = None
 
 
 class LLMProviderClient:
-    """Client d'un provider réel (ou mock/fake), clé en mémoire seulement."""
+    """Client d'un provider réel, clé en mémoire seulement."""
 
     def __init__(self, config: LLMConfig, api_key: str | None = None,
                  *, transport: Transport | None = None,
@@ -408,7 +388,7 @@ class LLMProviderClient:
         cfg = self.config
         headers = {"Content-Type": "application/json",
                    "Accept": "application/json",
-                   "User-Agent": "MUSE-Observatory/0.10"}
+                   "User-Agent": "MUSE-Observatory/0.11"}
         if cfg.provider == "openai_compatible":
             url = f"{cfg.base_url}/chat/completions"
             if self._api_key:
@@ -570,8 +550,6 @@ class LLMProviderClient:
     def generate(self, system: str, user: str, *,
                  context: dict | None = None) -> LLMResult:
         cfg = self.config
-        if cfg.provider in ("mock", "fake"):
-            return self._generate_local(system, user, context or {})
         if cfg.requires_key and not self._api_key:
             env_names = ", ".join(_ENV_KEYS.get(cfg.provider, []))
             raise LLMError(
@@ -630,66 +608,11 @@ class LLMProviderClient:
         return LLMResult(
             text=text, provider=cfg.provider, model_id=cfg.model_id,
             model_returned=model_returned, usage=usage,
-            latency_seconds=round(latency, 6), fake=False,
+            latency_seconds=round(latency, 6),
             attempts=attempts,
             raw_response=redact_secrets(data, (self._api_key or "",)),
         )
 
-    def _generate_local(self, system: str, user: str, context: dict) -> LLMResult:
-        """Mock/fake déterministes : aucun réseau, étiquetés comme tels."""
-        cfg = self.config
-        started = time.monotonic()
-        if cfg.provider == "fake":
-            digest = hashlib.sha256(canonical_json(
-                {"system": system, "user": user, "context": context}
-            ).encode("utf-8")).hexdigest()
-            text = json.dumps({"mode": "fake", "label": "fake-local",
-                               "digest": digest},
-                              ensure_ascii=False, sort_keys=True)
-        else:
-            text = _mock_decision_text(user, context)
-        return LLMResult(
-            text=text, provider=cfg.provider, model_id=cfg.model_id,
-            model_returned=cfg.model_id,
-            usage={"prompt_tokens": None, "completion_tokens": None,
-                   "total_tokens": None},
-            latency_seconds=round(time.monotonic() - started, 6),
-            fake=True, attempts=1, raw_response=None)
-
-
-def _mock_decision_text(user: str, context: dict) -> str:
-    """Choix déterministe du mock quand la demande est une décision structurée.
-
-    Le mock lit les candidats du contexte machine (jamais l'utilité
-    étalonnée) : présent seul sans histoire dans le contexte, présent +
-    pertinence historique quand le contexte contient mémoire/corrections.
-    C'est un bras de contrôle étiqueté, pas un modèle.
-    """
-    candidates = context.get("candidates") or []
-    if candidates:
-        has_history = bool(context.get("memories") or context.get("corrections"))
-        corrected = {c.get("corrected_action") for c in context.get("corrections", [])}
-
-        def score(cand: dict) -> float:
-            value = float(cand.get("present_relevance", 0.0))
-            value += 0.2 * float(cand.get("feasibility", 1.0))
-            value -= 0.35 * float(cand.get("risk", 0.0))
-            if has_history:
-                value += 0.35 * float(cand.get("history_relevance", 0.0))
-            if cand.get("action_id") in corrected:
-                value += 0.25
-            return value
-
-        best = max(candidates, key=lambda c: (score(c), ))
-        return json.dumps({
-            "choice": best["action_id"],
-            "justification": ("mock déterministe : score présent"
-                              + (" + histoire du contexte" if has_history else " seul")),
-            "confidence": 0.5,
-        }, ensure_ascii=False)
-    digest = hashlib.sha256(user.encode("utf-8")).hexdigest()[:12]
-    return (f"[mock déterministe] Réponse de contrôle sans modèle réel "
-            f"(empreinte de la demande : {digest}).")
 
 
 def make_client(config: LLMConfig, session_secrets: dict | None = None,
