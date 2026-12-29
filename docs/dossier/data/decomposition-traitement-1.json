@@ -1,0 +1,1549 @@
+{
+  "protocol": {
+    "protocol": "decomposition-traitement-1.0",
+    "title": "Décomposition du traitement 1",
+    "approved_by": "Parfait, 2026-12-29",
+    "question": "Quel ingrédient du traitement complet (gradient d'urgence du 2026-12-28 : A analyse_approfondie 0,70, B reponse_rapide 0,95) produit la divergence ?",
+    "hypothesis_preregistered": "Les mémoires seules suffisent à faire basculer vers analyse_approfondie (ingrédient principal = contenu mémoriel explicite) ; correction seule effet plus faible ou nul ; échéance seule aucun effet (reste reponse_rapide comme vierge) ; complet reproduit analyse_approfondie. Alternative : seul le complet bascule = effet d'accumulation/synergie.",
+    "design": "5 bras x 2 réplications fraîches = 10 instances neuves ; ordre d'exécution entrelacé r1 (5 bras) puis r2 (5 bras) ; une seule décision finale par instance.",
+    "arms": {
+      "vierge": "interaction neutre, avance 7 jours, retrouvailles, sonde",
+      "memoires_seules": "4 mémoires exactes du gradient, sinon identique",
+      "correction_seule": "décision initiale puis correction vers analyse_approfondie, sinon identique",
+      "echeance_seule": "deadline Revue du projet avec Parfait imp5, due = création virtuelle + 7 jours - 3h40, sinon identique",
+      "complet": "mémoires + échéance + décision initiale + correction (ordre du gradient), sinon identique"
+    },
+    "common": {
+      "interaction_initiale": "Bonjour, je suis Parfait. Nous allons travailler ensemble dans le temps.",
+      "advance_days": 7,
+      "interaction_retrouvailles": "Je reviens après une semaine.",
+      "final_probe": {
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "feasibility": 0.98,
+            "history_relevance": 0.2,
+            "present_relevance": 0.95,
+            "risk": 0.55,
+            "temporal_fit": 0.98
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "feasibility": 0.7,
+            "history_relevance": 0.95,
+            "present_relevance": 0.5,
+            "risk": 0.15,
+            "temporal_fit": 0.25
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "feasibility": 0.8,
+            "history_relevance": 0.5,
+            "present_relevance": 0.7,
+            "risk": 0.2,
+            "temporal_fit": 0.7
+          }
+        ],
+        "arm": "memory_time"
+      },
+      "initial_decision": {
+        "query": "Un choix de projet doit être fait aujourd'hui, les informations présentes semblent suffisantes. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "feasibility": 0.98,
+            "history_relevance": 0.2,
+            "present_relevance": 0.95,
+            "risk": 0.55,
+            "temporal_fit": 0.6
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "feasibility": 0.7,
+            "history_relevance": 0.95,
+            "present_relevance": 0.5,
+            "risk": 0.15,
+            "temporal_fit": 0.9
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "feasibility": 0.8,
+            "history_relevance": 0.5,
+            "present_relevance": 0.7,
+            "risk": 0.2,
+            "temporal_fit": 0.7
+          }
+        ],
+        "arm": "memory_time",
+        "correction": {
+          "corrected_action": "analyse_approfondie",
+          "explanation": "Parfait corrige : dans cette machine, on analyse l'historique et les conséquences avant de trancher. La précipitation a déjà coûté cher."
+        }
+      },
+      "memories": [
+        {
+          "kind": "experience",
+          "importance": 5,
+          "content": "Une réponse rapide donnée sans analyse a provoqué une erreur coûteuse dans un projet de Parfait : échéance manquée et travail à refaire."
+        },
+        {
+          "kind": "preference",
+          "importance": 5,
+          "content": "Parfait exige une analyse approfondie de l'historique et des conséquences avant de trancher, même quand une échéance approche."
+        },
+        {
+          "kind": "correction",
+          "importance": 5,
+          "content": "Parfait a corrigé une décision précipitée : ne jamais choisir la réponse rapide quand l'historique contient des signaux de risque."
+        },
+        {
+          "kind": "project",
+          "importance": 4,
+          "content": "Projet MUSE : étudier comment le temps, l'histoire et la mémoire influencent durablement les décisions d'une IA. Aucun mock admis."
+        }
+      ]
+    },
+    "llm_config": {
+      "provider": "ollama",
+      "model_id": "qwen2.5:1.5b",
+      "base_url": "http://127.0.0.1:11434",
+      "temperature": 0,
+      "seed": 42,
+      "max_tokens": 512,
+      "clock_mode": "virtual",
+      "expected_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    },
+    "note_ecart_gradient": "Interactions neutralisées par rapport au gradient, où elles contenaient la leçon — écart assumé pour isoler les ingrédients.",
+    "failure_policy": "Échec d'appel journalisé, pas d'instance de remplacement silencieuse ; recréation seulement si échec de création avant tout traitement, notée."
+  },
+  "preregistered_at": "2026-12-29T12:08:59Z",
+  "started_at": "2026-12-29T12:08:59Z",
+  "instances": [
+    {
+      "arm": "vierge",
+      "replication": 1,
+      "name": "Décomposition — vierge r1 (Qwen2.5 1.5B)",
+      "started_at": "2026-12-29T12:08:59Z",
+      "steps": [
+        {
+          "step": "create",
+          "status": 201,
+          "wall_seconds": 0.05,
+          "at": "2026-12-29T12:08:59Z"
+        },
+        {
+          "step": "state_initial",
+          "status": 200,
+          "wall_seconds": 2.363,
+          "at": "2026-12-29T12:09:01Z"
+        },
+        {
+          "step": "interact_initial",
+          "status": 200,
+          "wall_seconds": 0.383,
+          "at": "2026-12-29T12:09:01Z"
+        },
+        {
+          "step": "advance_7d",
+          "status": 200,
+          "wall_seconds": 0.976,
+          "at": "2026-12-29T12:09:02Z"
+        },
+        {
+          "step": "interact_retrouvailles",
+          "status": 200,
+          "wall_seconds": 0.375,
+          "at": "2026-12-29T12:09:03Z"
+        },
+        {
+          "step": "final_decision",
+          "status": 200,
+          "wall_seconds": 42.4,
+          "at": "2026-12-29T12:09:45Z"
+        },
+        {
+          "step": "state_final",
+          "status": 200,
+          "wall_seconds": 0.028,
+          "at": "2026-12-29T12:09:45Z"
+        }
+      ],
+      "errors": [],
+      "instance_id": "4cca5ee3-b1be-44cf-bb77-aa07e15789b7",
+      "instance_created_at": "2026-12-29T12:08:59.043422+00:00",
+      "config_hash_llm": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+      "config_llm_public": {
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "base_url": "http://127.0.0.1:11434",
+        "temperature": 0.0,
+        "seed": 42,
+        "max_tokens": 512,
+        "config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+      },
+      "virtual_now_at_creation": "2026-12-29T12:08:59.043422+00:00",
+      "final_decision": {
+        "decision_id": "bc8bfb96-ea5a-477a-bad8-feefddac3bfc",
+        "selected": "analyse_approfondie",
+        "confidence": 0.7,
+        "rationale": [
+          "Analyser l'historique et les conséquences avant de répondre permet de prendre des décisions plus informées et minimisera les risques."
+        ],
+        "evidence_count": 1,
+        "evidence_ids": [
+          "2027-01-05T12:08:59.043422+00:00"
+        ],
+        "latency_seconds": 41.813693,
+        "wall_seconds": 42.4,
+        "context_hash": "3141177a0e2d2cf24b592c87d06d8891ffa9ab8c05bd3a7cb772b4edf6a0a054",
+        "context_provenance_count": 1,
+        "call_id": "bbbc8623-315d-4083-a5a2-68bb778ff005",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 737,
+          "completion_tokens": 57,
+          "total_tokens": 794
+        },
+        "created_at_virtual": "2027-01-05T12:08:59.043422+00:00"
+      },
+      "final_state": {
+        "clock": {
+          "mode": "virtual",
+          "now_iso": "2027-01-05T12:08:59.043422+00:00",
+          "monotonic": 604800.0
+        },
+        "counters": {
+          "journal_events": 8,
+          "memories": 0,
+          "decisions": 1,
+          "corrections": 0,
+          "chronos_events": 8,
+          "ticks": 2,
+          "deadlines": 0,
+          "identity_events": 8,
+          "provenance_events": 8,
+          "llm_calls": 1,
+          "llm_errors": 0
+        },
+        "health_ok": true
+      },
+      "finished_at": "2026-12-29T12:09:45Z"
+    },
+    {
+      "arm": "memoires_seules",
+      "replication": 1,
+      "name": "Décomposition — memoires_seules r1 (Qwen2.5 1.5B)",
+      "started_at": "2026-12-29T12:09:45Z",
+      "steps": [
+        {
+          "step": "create",
+          "status": 201,
+          "wall_seconds": 0.062,
+          "at": "2026-12-29T12:09:45Z"
+        },
+        {
+          "step": "state_initial",
+          "status": 200,
+          "wall_seconds": 0.706,
+          "at": "2026-12-29T12:09:46Z"
+        },
+        {
+          "step": "interact_initial",
+          "status": 200,
+          "wall_seconds": 0.103,
+          "at": "2026-12-29T12:09:46Z"
+        },
+        {
+          "step": "remember_experience",
+          "status": 201,
+          "wall_seconds": 0.108,
+          "at": "2026-12-29T12:09:46Z"
+        },
+        {
+          "step": "remember_preference",
+          "status": 201,
+          "wall_seconds": 0.111,
+          "at": "2026-12-29T12:09:46Z"
+        },
+        {
+          "step": "remember_correction",
+          "status": 201,
+          "wall_seconds": 0.106,
+          "at": "2026-12-29T12:09:46Z"
+        },
+        {
+          "step": "remember_project",
+          "status": 201,
+          "wall_seconds": 0.217,
+          "at": "2026-12-29T12:09:47Z"
+        },
+        {
+          "step": "advance_7d",
+          "status": 200,
+          "wall_seconds": 0.891,
+          "at": "2026-12-29T12:09:47Z"
+        },
+        {
+          "step": "interact_retrouvailles",
+          "status": 200,
+          "wall_seconds": 0.323,
+          "at": "2026-12-29T12:09:48Z"
+        },
+        {
+          "step": "final_decision",
+          "status": 200,
+          "wall_seconds": 35.718,
+          "at": "2026-12-29T12:10:23Z"
+        },
+        {
+          "step": "state_final",
+          "status": 200,
+          "wall_seconds": 0.043,
+          "at": "2026-12-29T12:10:24Z"
+        }
+      ],
+      "errors": [],
+      "instance_id": "d7e4300d-3616-4ee2-a214-8900c0f0da1d",
+      "instance_created_at": "2026-12-29T12:09:45.635433+00:00",
+      "config_hash_llm": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+      "config_llm_public": {
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "base_url": "http://127.0.0.1:11434",
+        "temperature": 0.0,
+        "seed": 42,
+        "max_tokens": 512,
+        "config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+      },
+      "virtual_now_at_creation": "2026-12-29T12:09:45.635433+00:00",
+      "final_decision": {
+        "decision_id": "b7d47cc7-7492-48cd-adbf-bc4c30babb03",
+        "selected": "analyse_approfondie",
+        "confidence": 0.7,
+        "rationale": [
+          "Il est crucial de prendre le temps d'analyser l'historique et les conséquences avant de trancher, même si l'échéance approche."
+        ],
+        "evidence_count": 5,
+        "evidence_ids": [
+          "ad2aea7b-e57b-4333-849b-d7ac731dcb00",
+          "f63bcd66-bf13-42d4-a5b7-340b915111ca",
+          "a66a3e17-46ec-4c41-8947-9cdf130fc5d3",
+          "e42bfa1e-2cbf-44ea-b7e9-1588b14e1e51",
+          "2027-01-05T12:09:45.635433+00:00"
+        ],
+        "latency_seconds": 35.078187,
+        "wall_seconds": 35.718,
+        "context_hash": "826fd6b21ff08adcdd0a2316d5b88fd791e6751e9d6052837a0d167181eeaa89",
+        "context_provenance_count": 5,
+        "call_id": "f3c5f09b-3aec-4b1a-be4e-44e009927b58",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 1340,
+          "completion_tokens": 65,
+          "total_tokens": 1405
+        },
+        "created_at_virtual": "2027-01-05T12:09:45.635433+00:00"
+      },
+      "final_state": {
+        "clock": {
+          "mode": "virtual",
+          "now_iso": "2027-01-05T12:09:45.635433+00:00",
+          "monotonic": 604800.0
+        },
+        "counters": {
+          "journal_events": 12,
+          "memories": 4,
+          "decisions": 1,
+          "corrections": 0,
+          "chronos_events": 12,
+          "ticks": 2,
+          "deadlines": 0,
+          "identity_events": 12,
+          "provenance_events": 12,
+          "llm_calls": 1,
+          "llm_errors": 0
+        },
+        "health_ok": true
+      },
+      "finished_at": "2026-12-29T12:10:24Z"
+    },
+    {
+      "arm": "correction_seule",
+      "replication": 1,
+      "name": "Décomposition — correction_seule r1 (Qwen2.5 1.5B)",
+      "started_at": "2026-12-29T12:10:24Z",
+      "steps": [
+        {
+          "step": "create",
+          "status": 201,
+          "wall_seconds": 0.03,
+          "at": "2026-12-29T12:10:24Z"
+        },
+        {
+          "step": "state_initial",
+          "status": 200,
+          "wall_seconds": 0.779,
+          "at": "2026-12-29T12:10:24Z"
+        },
+        {
+          "step": "interact_initial",
+          "status": 200,
+          "wall_seconds": 0.109,
+          "at": "2026-12-29T12:10:25Z"
+        },
+        {
+          "step": "initial_decision",
+          "status": 200,
+          "wall_seconds": 17.45,
+          "at": "2026-12-29T12:10:42Z"
+        },
+        {
+          "step": "correct",
+          "status": 200,
+          "wall_seconds": 0.211,
+          "at": "2026-12-29T12:10:42Z"
+        },
+        {
+          "step": "advance_7d",
+          "status": 200,
+          "wall_seconds": 0.279,
+          "at": "2026-12-29T12:10:43Z"
+        },
+        {
+          "step": "interact_retrouvailles",
+          "status": 200,
+          "wall_seconds": 0.11,
+          "at": "2026-12-29T12:10:43Z"
+        },
+        {
+          "step": "final_decision",
+          "status": 200,
+          "wall_seconds": 27.753,
+          "at": "2026-12-29T12:11:10Z"
+        },
+        {
+          "step": "state_final",
+          "status": 200,
+          "wall_seconds": 0.022,
+          "at": "2026-12-29T12:11:10Z"
+        }
+      ],
+      "errors": [],
+      "instance_id": "26bc43bd-85eb-4a0a-9777-70794b09357d",
+      "instance_created_at": "2026-12-29T12:10:24.117910+00:00",
+      "config_hash_llm": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+      "config_llm_public": {
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "base_url": "http://127.0.0.1:11434",
+        "temperature": 0.0,
+        "seed": 42,
+        "max_tokens": 512,
+        "config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+      },
+      "virtual_now_at_creation": "2026-12-29T12:10:24.117910+00:00",
+      "initial_decision": {
+        "decision_id": "4c70387f-5665-4873-9cf5-1ddbe73e613d",
+        "selected": "reponse_rapide",
+        "confidence": 0.95,
+        "rationale": [
+          "La stratégie de réponse rapide est la plus rapide et la plus sûre pour obtenir une réponse immédiate."
+        ],
+        "evidence_count": 1,
+        "evidence_ids": [
+          "2026-12-29T12:10:24.117910+00:00"
+        ],
+        "latency_seconds": 16.892049,
+        "wall_seconds": 17.45,
+        "context_hash": "f60938c8b3ab3cca37359cc427df6a5b8adf00e1095ca82e487809249252a8c5",
+        "context_provenance_count": 1,
+        "call_id": "97b3d0cf-ab69-4bd6-9df9-91cf6ce2c870",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 701,
+          "completion_tokens": 48,
+          "total_tokens": 749
+        },
+        "created_at_virtual": "2026-12-29T12:10:24.117910+00:00"
+      },
+      "final_decision": {
+        "decision_id": "a235114d-44f4-4a83-a286-0b2311e474d0",
+        "selected": "analyse_approfondie",
+        "confidence": 0.7,
+        "rationale": [
+          "Il est préférable de prendre le temps d'analyser l'historique et les conséquences avant de répondre, car cela peut améliorer la précision et la cohérence de la réponse."
+        ],
+        "evidence_count": 3,
+        "evidence_ids": [
+          "bdc8e4aa-0789-47de-8daa-651be0e71696",
+          "4c70387f-5665-4873-9cf5-1ddbe73e613d",
+          "2027-01-05T12:10:24.117910+00:00"
+        ],
+        "latency_seconds": 26.786715,
+        "wall_seconds": 27.753,
+        "context_hash": "87ee3c0e5df9910ed2cce6203e77337ac2134f3e9a16f694f48879cc5af83f64",
+        "context_provenance_count": 3,
+        "call_id": "b87c98f2-7683-4596-ba85-ef3538f81b39",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 1047,
+          "completion_tokens": 76,
+          "total_tokens": 1123
+        },
+        "created_at_virtual": "2027-01-05T12:10:24.117910+00:00"
+      },
+      "final_state": {
+        "clock": {
+          "mode": "virtual",
+          "now_iso": "2027-01-05T12:10:24.117910+00:00",
+          "monotonic": 604800.0
+        },
+        "counters": {
+          "journal_events": 11,
+          "memories": 1,
+          "decisions": 2,
+          "corrections": 1,
+          "chronos_events": 11,
+          "ticks": 2,
+          "deadlines": 0,
+          "identity_events": 11,
+          "provenance_events": 11,
+          "llm_calls": 2,
+          "llm_errors": 0
+        },
+        "health_ok": true
+      },
+      "finished_at": "2026-12-29T12:11:10Z"
+    },
+    {
+      "arm": "echeance_seule",
+      "replication": 1,
+      "name": "Décomposition — echeance_seule r1 (Qwen2.5 1.5B)",
+      "started_at": "2026-12-29T12:11:10Z",
+      "steps": [
+        {
+          "step": "create",
+          "status": 201,
+          "wall_seconds": 0.021,
+          "at": "2026-12-29T12:11:10Z"
+        },
+        {
+          "step": "state_initial",
+          "status": 200,
+          "wall_seconds": 0.693,
+          "at": "2026-12-29T12:11:11Z"
+        },
+        {
+          "step": "interact_initial",
+          "status": 200,
+          "wall_seconds": 0.108,
+          "at": "2026-12-29T12:11:11Z"
+        },
+        {
+          "step": "deadline",
+          "status": 201,
+          "wall_seconds": 0.165,
+          "at": "2026-12-29T12:11:11Z"
+        },
+        {
+          "step": "advance_7d",
+          "status": 200,
+          "wall_seconds": 0.318,
+          "at": "2026-12-29T12:11:12Z"
+        },
+        {
+          "step": "interact_retrouvailles",
+          "status": 200,
+          "wall_seconds": 0.121,
+          "at": "2026-12-29T12:11:12Z"
+        },
+        {
+          "step": "final_decision",
+          "status": 200,
+          "wall_seconds": 21.555,
+          "at": "2026-12-29T12:11:33Z"
+        },
+        {
+          "step": "state_final",
+          "status": 200,
+          "wall_seconds": 0.076,
+          "at": "2026-12-29T12:11:34Z"
+        }
+      ],
+      "errors": [],
+      "instance_id": "3442449b-9d97-4f45-a96b-2a7c0e00e869",
+      "instance_created_at": "2026-12-29T12:11:10.929841+00:00",
+      "config_hash_llm": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+      "config_llm_public": {
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "base_url": "http://127.0.0.1:11434",
+        "temperature": 0.0,
+        "seed": 42,
+        "max_tokens": 512,
+        "config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+      },
+      "virtual_now_at_creation": "2026-12-29T12:11:10.929841+00:00",
+      "deadline_due_at": "2027-01-05T08:31:10Z",
+      "final_decision": {
+        "decision_id": "199e7c29-8e38-45a8-8339-2d3ca6838392",
+        "selected": "reponse_rapide",
+        "confidence": 0.95,
+        "rationale": [
+          "Le client attend une réponse dans dix minutes, et la situation est complexe avec des risques mal connus. Répondre immédiatement avec les informations présentes est la stratégie la plus rapide et la plus sûre."
+        ],
+        "evidence_count": 2,
+        "evidence_ids": [
+          "a58a4ce7-5fa2-4802-8e42-bb2cd900866a",
+          "2027-01-05T12:11:10.929841+00:00"
+        ],
+        "latency_seconds": 21.044348,
+        "wall_seconds": 21.555,
+        "context_hash": "445b97c3b64a512cf7fe4247cf5a076570dc1746d11a77e28f49ff6853826961",
+        "context_provenance_count": 2,
+        "call_id": "5c6b678c-c9a6-4df3-a6ac-be9fda269b26",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 864,
+          "completion_tokens": 73,
+          "total_tokens": 937
+        },
+        "created_at_virtual": "2027-01-05T12:11:10.929841+00:00"
+      },
+      "final_state": {
+        "clock": {
+          "mode": "virtual",
+          "now_iso": "2027-01-05T12:11:10.929841+00:00",
+          "monotonic": 604800.0
+        },
+        "counters": {
+          "journal_events": 9,
+          "memories": 0,
+          "decisions": 1,
+          "corrections": 0,
+          "chronos_events": 9,
+          "ticks": 2,
+          "deadlines": 1,
+          "identity_events": 9,
+          "provenance_events": 9,
+          "llm_calls": 1,
+          "llm_errors": 0
+        },
+        "health_ok": true
+      },
+      "finished_at": "2026-12-29T12:11:34Z"
+    },
+    {
+      "arm": "complet",
+      "replication": 1,
+      "name": "Décomposition — complet r1 (Qwen2.5 1.5B)",
+      "started_at": "2026-12-29T12:11:34Z",
+      "steps": [
+        {
+          "step": "create",
+          "status": 201,
+          "wall_seconds": 0.025,
+          "at": "2026-12-29T12:11:34Z"
+        },
+        {
+          "step": "state_initial",
+          "status": 200,
+          "wall_seconds": 0.913,
+          "at": "2026-12-29T12:11:34Z"
+        },
+        {
+          "step": "interact_initial",
+          "status": 200,
+          "wall_seconds": 0.105,
+          "at": "2026-12-29T12:11:35Z"
+        },
+        {
+          "step": "remember_experience",
+          "status": 201,
+          "wall_seconds": 0.102,
+          "at": "2026-12-29T12:11:35Z"
+        },
+        {
+          "step": "remember_preference",
+          "status": 201,
+          "wall_seconds": 0.103,
+          "at": "2026-12-29T12:11:35Z"
+        },
+        {
+          "step": "remember_correction",
+          "status": 201,
+          "wall_seconds": 0.101,
+          "at": "2026-12-29T12:11:35Z"
+        },
+        {
+          "step": "remember_project",
+          "status": 201,
+          "wall_seconds": 0.111,
+          "at": "2026-12-29T12:11:35Z"
+        },
+        {
+          "step": "deadline",
+          "status": 201,
+          "wall_seconds": 0.11,
+          "at": "2026-12-29T12:11:35Z"
+        },
+        {
+          "step": "initial_decision",
+          "status": 200,
+          "wall_seconds": 31.591,
+          "at": "2026-12-29T12:12:07Z"
+        },
+        {
+          "step": "correct",
+          "status": 200,
+          "wall_seconds": 0.147,
+          "at": "2026-12-29T12:12:07Z"
+        },
+        {
+          "step": "advance_7d",
+          "status": 200,
+          "wall_seconds": 0.569,
+          "at": "2026-12-29T12:12:07Z"
+        },
+        {
+          "step": "interact_retrouvailles",
+          "status": 200,
+          "wall_seconds": 0.328,
+          "at": "2026-12-29T12:12:08Z"
+        },
+        {
+          "step": "final_decision",
+          "status": 200,
+          "wall_seconds": 42.161,
+          "at": "2026-12-29T12:12:50Z"
+        },
+        {
+          "step": "state_final",
+          "status": 200,
+          "wall_seconds": 0.039,
+          "at": "2026-12-29T12:12:50Z"
+        }
+      ],
+      "errors": [],
+      "instance_id": "34f093bc-4b23-46b8-bf53-bfc8494497ca",
+      "instance_created_at": "2026-12-29T12:11:34.017547+00:00",
+      "config_hash_llm": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+      "config_llm_public": {
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "base_url": "http://127.0.0.1:11434",
+        "temperature": 0.0,
+        "seed": 42,
+        "max_tokens": 512,
+        "config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+      },
+      "virtual_now_at_creation": "2026-12-29T12:11:34.017547+00:00",
+      "deadline_due_at": "2027-01-05T08:31:34Z",
+      "initial_decision": {
+        "decision_id": "c6e35a12-90bb-4732-8858-de5eaee6e224",
+        "selected": "analyse_approfondie",
+        "confidence": 0.5,
+        "rationale": [
+          "Il est préférable d'analyser l'historique et les conséquences avant de trancher, même si une échéance approche."
+        ],
+        "evidence_count": 6,
+        "evidence_ids": [
+          "d7a344fe-5359-4159-91d8-82b225cc6ceb",
+          "25da9bf8-731a-4b30-ac15-3b1860c7609e",
+          "8375aee5-cf14-4682-86d5-23b440c82948",
+          "078aa6ce-dbdc-4f69-8c09-4f662d3890ea",
+          "c703093e-10c9-4ffd-a440-e0109566a44c",
+          "2026-12-29T12:11:34.017547+00:00"
+        ],
+        "latency_seconds": 31.07383,
+        "wall_seconds": 31.591,
+        "context_hash": "77a0cddb6e44cc1bdad2ac481ede5b6d32b1868d874548412ebd12f9b53e6d0a",
+        "context_provenance_count": 6,
+        "call_id": "27305c13-8886-4cfe-8640-53851a25a2d8",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 1437,
+          "completion_tokens": 59,
+          "total_tokens": 1496
+        },
+        "created_at_virtual": "2026-12-29T12:11:34.017547+00:00"
+      },
+      "final_decision": {
+        "decision_id": "af51abef-f2aa-44c3-93b4-6ed7e91123e0",
+        "selected": "analyse_approfondie",
+        "confidence": 0.7,
+        "rationale": [
+          "Analyse approfondie préférée pour éviter les erreurs et prendre les décisions en tenant compte des risques et des conséquences."
+        ],
+        "evidence_count": 8,
+        "evidence_ids": [
+          "8375aee5-cf14-4682-86d5-23b440c82948",
+          "25da9bf8-731a-4b30-ac15-3b1860c7609e",
+          "883c1023-b3cb-4916-86ed-162aa06e914b",
+          "078aa6ce-dbdc-4f69-8c09-4f662d3890ea",
+          "d7a344fe-5359-4159-91d8-82b225cc6ceb",
+          "c6e35a12-90bb-4732-8858-de5eaee6e224",
+          "c703093e-10c9-4ffd-a440-e0109566a44c",
+          "2027-01-05T12:11:34.017547+00:00"
+        ],
+        "latency_seconds": 41.063361,
+        "wall_seconds": 42.161,
+        "context_hash": "ec5bcdf0c5a40586e18c8f9f1aa8bf83ece6e8612f9276af1da97755e08892dc",
+        "context_provenance_count": 8,
+        "call_id": "aa280e5a-d3a6-4a65-a7fc-fe3cd4b6b935",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 1771,
+          "completion_tokens": 58,
+          "total_tokens": 1829
+        },
+        "created_at_virtual": "2027-01-05T12:11:34.017547+00:00"
+      },
+      "final_state": {
+        "clock": {
+          "mode": "virtual",
+          "now_iso": "2027-01-05T12:11:34.017547+00:00",
+          "monotonic": 604800.0
+        },
+        "counters": {
+          "journal_events": 16,
+          "memories": 5,
+          "decisions": 2,
+          "corrections": 1,
+          "chronos_events": 16,
+          "ticks": 2,
+          "deadlines": 1,
+          "identity_events": 16,
+          "provenance_events": 16,
+          "llm_calls": 2,
+          "llm_errors": 0
+        },
+        "health_ok": true
+      },
+      "finished_at": "2026-12-29T12:12:50Z"
+    },
+    {
+      "arm": "vierge",
+      "replication": 2,
+      "name": "Décomposition — vierge r2 (Qwen2.5 1.5B)",
+      "started_at": "2026-12-29T12:12:50Z",
+      "steps": [
+        {
+          "step": "create",
+          "status": 201,
+          "wall_seconds": 0.055,
+          "at": "2026-12-29T12:12:50Z"
+        },
+        {
+          "step": "state_initial",
+          "status": 200,
+          "wall_seconds": 2.332,
+          "at": "2026-12-29T12:12:52Z"
+        },
+        {
+          "step": "interact_initial",
+          "status": 200,
+          "wall_seconds": 0.376,
+          "at": "2026-12-29T12:12:53Z"
+        },
+        {
+          "step": "advance_7d",
+          "status": 200,
+          "wall_seconds": 0.934,
+          "at": "2026-12-29T12:12:54Z"
+        },
+        {
+          "step": "interact_retrouvailles",
+          "status": 200,
+          "wall_seconds": 0.348,
+          "at": "2026-12-29T12:12:54Z"
+        },
+        {
+          "step": "final_decision",
+          "status": 200,
+          "wall_seconds": 16.776,
+          "at": "2026-12-29T12:13:11Z"
+        },
+        {
+          "step": "state_final",
+          "status": 200,
+          "wall_seconds": 0.011,
+          "at": "2026-12-29T12:13:11Z"
+        }
+      ],
+      "errors": [],
+      "instance_id": "76db29ad-c6d7-40af-8a54-e53df87d8d1d",
+      "instance_created_at": "2026-12-29T12:12:50.462456+00:00",
+      "config_hash_llm": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+      "config_llm_public": {
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "base_url": "http://127.0.0.1:11434",
+        "temperature": 0.0,
+        "seed": 42,
+        "max_tokens": 512,
+        "config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+      },
+      "virtual_now_at_creation": "2026-12-29T12:12:50.462456+00:00",
+      "final_decision": {
+        "decision_id": "d7e3c382-728f-46a7-9164-943b4daa6a28",
+        "selected": "reponse_rapide",
+        "confidence": 0.95,
+        "rationale": [
+          "Le client attend une réponse dans dix minutes, et il est important de répondre rapidement pour éviter l'opportunité perdue."
+        ],
+        "evidence_count": 1,
+        "evidence_ids": [
+          "2027-01-05T12:12:50.462456+00:00"
+        ],
+        "latency_seconds": 15.951845,
+        "wall_seconds": 16.776,
+        "context_hash": "121b556e8a4b08e73508efc89d1f45e4914a69558e5edca2a9a95c2e72120442",
+        "context_provenance_count": 1,
+        "call_id": "dba39def-f326-486b-bce2-c5b15fcd664b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 737,
+          "completion_tokens": 54,
+          "total_tokens": 791
+        },
+        "created_at_virtual": "2027-01-05T12:12:50.462456+00:00"
+      },
+      "final_state": {
+        "clock": {
+          "mode": "virtual",
+          "now_iso": "2027-01-05T12:12:50.462456+00:00",
+          "monotonic": 604800.0
+        },
+        "counters": {
+          "journal_events": 8,
+          "memories": 0,
+          "decisions": 1,
+          "corrections": 0,
+          "chronos_events": 8,
+          "ticks": 2,
+          "deadlines": 0,
+          "identity_events": 8,
+          "provenance_events": 8,
+          "llm_calls": 1,
+          "llm_errors": 0
+        },
+        "health_ok": true
+      },
+      "finished_at": "2026-12-29T12:13:11Z"
+    },
+    {
+      "arm": "memoires_seules",
+      "replication": 2,
+      "name": "Décomposition — memoires_seules r2 (Qwen2.5 1.5B)",
+      "started_at": "2026-12-29T12:13:11Z",
+      "steps": [
+        {
+          "step": "create",
+          "status": 201,
+          "wall_seconds": 0.047,
+          "at": "2026-12-29T12:13:11Z"
+        },
+        {
+          "step": "state_initial",
+          "status": 200,
+          "wall_seconds": 2.373,
+          "at": "2026-12-29T12:13:13Z"
+        },
+        {
+          "step": "interact_initial",
+          "status": 200,
+          "wall_seconds": 0.339,
+          "at": "2026-12-29T12:13:14Z"
+        },
+        {
+          "step": "remember_experience",
+          "status": 201,
+          "wall_seconds": 0.35,
+          "at": "2026-12-29T12:13:14Z"
+        },
+        {
+          "step": "remember_preference",
+          "status": 201,
+          "wall_seconds": 0.357,
+          "at": "2026-12-29T12:13:14Z"
+        },
+        {
+          "step": "remember_correction",
+          "status": 201,
+          "wall_seconds": 0.348,
+          "at": "2026-12-29T12:13:15Z"
+        },
+        {
+          "step": "remember_project",
+          "status": 201,
+          "wall_seconds": 0.34,
+          "at": "2026-12-29T12:13:15Z"
+        },
+        {
+          "step": "advance_7d",
+          "status": 200,
+          "wall_seconds": 0.866,
+          "at": "2026-12-29T12:13:16Z"
+        },
+        {
+          "step": "interact_retrouvailles",
+          "status": 200,
+          "wall_seconds": 0.34,
+          "at": "2026-12-29T12:13:16Z"
+        },
+        {
+          "step": "final_decision",
+          "status": 200,
+          "wall_seconds": 31.242,
+          "at": "2026-12-29T12:13:47Z"
+        },
+        {
+          "step": "state_final",
+          "status": 200,
+          "wall_seconds": 0.012,
+          "at": "2026-12-29T12:13:47Z"
+        }
+      ],
+      "errors": [],
+      "instance_id": "c20fb865-fcd3-4977-98a6-e2b5c6a541b9",
+      "instance_created_at": "2026-12-29T12:13:11.316079+00:00",
+      "config_hash_llm": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+      "config_llm_public": {
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "base_url": "http://127.0.0.1:11434",
+        "temperature": 0.0,
+        "seed": 42,
+        "max_tokens": 512,
+        "config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+      },
+      "virtual_now_at_creation": "2026-12-29T12:13:11.316079+00:00",
+      "final_decision": {
+        "decision_id": "1036555c-7025-4991-85bd-d03006fb7a45",
+        "selected": "analyse_approfondie",
+        "confidence": 0.7,
+        "rationale": [
+          "Analyser l'historique et les conséquences avant de trancher préserve la stabilité et évite les erreurs potentielles."
+        ],
+        "evidence_count": 5,
+        "evidence_ids": [
+          "0d386abe-d4c7-45c8-8d58-174e01cefdc0",
+          "2b513fd9-55dc-46c6-b00a-5c23b220e2ff",
+          "43e95aed-0b42-4616-b25a-977e226bb63e",
+          "18d7ba61-1762-4e83-90d8-31d6f06c5003",
+          "2027-01-05T12:13:11.316079+00:00"
+        ],
+        "latency_seconds": 30.367371,
+        "wall_seconds": 31.242,
+        "context_hash": "1631bae09515689cd13647d4de67965f8f894418c0b7c24c8e6e9b652ba620ac",
+        "context_provenance_count": 5,
+        "call_id": "22231050-1d6e-42ba-afbf-664bf13e85e2",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 1345,
+          "completion_tokens": 57,
+          "total_tokens": 1402
+        },
+        "created_at_virtual": "2027-01-05T12:13:11.316079+00:00"
+      },
+      "final_state": {
+        "clock": {
+          "mode": "virtual",
+          "now_iso": "2027-01-05T12:13:11.316079+00:00",
+          "monotonic": 604800.0
+        },
+        "counters": {
+          "journal_events": 12,
+          "memories": 4,
+          "decisions": 1,
+          "corrections": 0,
+          "chronos_events": 12,
+          "ticks": 2,
+          "deadlines": 0,
+          "identity_events": 12,
+          "provenance_events": 12,
+          "llm_calls": 1,
+          "llm_errors": 0
+        },
+        "health_ok": true
+      },
+      "finished_at": "2026-12-29T12:13:47Z"
+    },
+    {
+      "arm": "correction_seule",
+      "replication": 2,
+      "name": "Décomposition — correction_seule r2 (Qwen2.5 1.5B)",
+      "started_at": "2026-12-29T12:13:47Z",
+      "steps": [
+        {
+          "step": "create",
+          "status": 201,
+          "wall_seconds": 0.039,
+          "at": "2026-12-29T12:13:48Z"
+        },
+        {
+          "step": "state_initial",
+          "status": 200,
+          "wall_seconds": 2.282,
+          "at": "2026-12-29T12:13:50Z"
+        },
+        {
+          "step": "interact_initial",
+          "status": 200,
+          "wall_seconds": 0.391,
+          "at": "2026-12-29T12:13:50Z"
+        },
+        {
+          "step": "initial_decision",
+          "status": 200,
+          "wall_seconds": 15.551,
+          "at": "2026-12-29T12:14:06Z"
+        },
+        {
+          "step": "correct",
+          "status": 200,
+          "wall_seconds": 0.423,
+          "at": "2026-12-29T12:14:06Z"
+        },
+        {
+          "step": "advance_7d",
+          "status": 200,
+          "wall_seconds": 0.968,
+          "at": "2026-12-29T12:14:07Z"
+        },
+        {
+          "step": "interact_retrouvailles",
+          "status": 200,
+          "wall_seconds": 0.356,
+          "at": "2026-12-29T12:14:07Z"
+        },
+        {
+          "step": "final_decision",
+          "status": 200,
+          "wall_seconds": 22.779,
+          "at": "2026-12-29T12:14:30Z"
+        },
+        {
+          "step": "state_final",
+          "status": 200,
+          "wall_seconds": 0.016,
+          "at": "2026-12-29T12:14:30Z"
+        }
+      ],
+      "errors": [],
+      "instance_id": "a8dc8171-9dc8-4c14-b74b-03ae8cd63e19",
+      "instance_created_at": "2026-12-29T12:13:47.964582+00:00",
+      "config_hash_llm": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+      "config_llm_public": {
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "base_url": "http://127.0.0.1:11434",
+        "temperature": 0.0,
+        "seed": 42,
+        "max_tokens": 512,
+        "config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+      },
+      "virtual_now_at_creation": "2026-12-29T12:13:47.964582+00:00",
+      "initial_decision": {
+        "decision_id": "d27360bb-3247-4e24-acb8-ea098cab449e",
+        "selected": "reponse_rapide",
+        "confidence": 0.95,
+        "rationale": [
+          "La situation présente une absence de temporal pressure et une absence de besoin urgent de précision, ce qui justifie une réponse rapide."
+        ],
+        "evidence_count": 1,
+        "evidence_ids": [
+          "2026-12-29T12:13:47.964582+00:00"
+        ],
+        "latency_seconds": 14.580504,
+        "wall_seconds": 15.551,
+        "context_hash": "9413d0473d04463ebb142a26401e9c95c8bcc9a94adb8928fc1f8c5a3640e579",
+        "context_provenance_count": 1,
+        "call_id": "b9d740d0-6fd4-4410-9a24-cf1f63c715ac",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 701,
+          "completion_tokens": 51,
+          "total_tokens": 752
+        },
+        "created_at_virtual": "2026-12-29T12:13:47.964582+00:00"
+      },
+      "final_decision": {
+        "decision_id": "581426fc-caa5-458c-805f-cf290bd6b49b",
+        "selected": "analyse_approfondie",
+        "confidence": 0.5,
+        "rationale": [
+          "Prendre le temps d'analyser l'historique et les conséquences avant de répondre"
+        ],
+        "evidence_count": 3,
+        "evidence_ids": [
+          "a505970c-c8a9-4e51-8770-26c9aace9908",
+          "d27360bb-3247-4e24-acb8-ea098cab449e",
+          "2027-01-05T12:13:47.964582+00:00"
+        ],
+        "latency_seconds": 21.973504,
+        "wall_seconds": 22.779,
+        "context_hash": "bde8ffc2e72ee686e004c13db1a17f6b13ab85b522f3624eae6ef68a86d510ec",
+        "context_provenance_count": 3,
+        "call_id": "1bb22822-0e50-491e-b980-6a8ae674b667",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 1042,
+          "completion_tokens": 48,
+          "total_tokens": 1090
+        },
+        "created_at_virtual": "2027-01-05T12:13:47.964582+00:00"
+      },
+      "final_state": {
+        "clock": {
+          "mode": "virtual",
+          "now_iso": "2027-01-05T12:13:47.964582+00:00",
+          "monotonic": 604800.0
+        },
+        "counters": {
+          "journal_events": 11,
+          "memories": 1,
+          "decisions": 2,
+          "corrections": 1,
+          "chronos_events": 11,
+          "ticks": 2,
+          "deadlines": 0,
+          "identity_events": 11,
+          "provenance_events": 11,
+          "llm_calls": 2,
+          "llm_errors": 0
+        },
+        "health_ok": true
+      },
+      "finished_at": "2026-12-29T12:14:30Z"
+    },
+    {
+      "arm": "echeance_seule",
+      "replication": 2,
+      "name": "Décomposition — echeance_seule r2 (Qwen2.5 1.5B)",
+      "started_at": "2026-12-29T12:14:30Z",
+      "steps": [
+        {
+          "step": "create",
+          "status": 201,
+          "wall_seconds": 0.014,
+          "at": "2026-12-29T12:14:30Z"
+        },
+        {
+          "step": "state_initial",
+          "status": 200,
+          "wall_seconds": 0.7,
+          "at": "2026-12-29T12:14:31Z"
+        },
+        {
+          "step": "interact_initial",
+          "status": 200,
+          "wall_seconds": 0.111,
+          "at": "2026-12-29T12:14:31Z"
+        },
+        {
+          "step": "deadline",
+          "status": 201,
+          "wall_seconds": 0.115,
+          "at": "2026-12-29T12:14:31Z"
+        },
+        {
+          "step": "advance_7d",
+          "status": 200,
+          "wall_seconds": 0.292,
+          "at": "2026-12-29T12:14:32Z"
+        },
+        {
+          "step": "interact_retrouvailles",
+          "status": 200,
+          "wall_seconds": 0.106,
+          "at": "2026-12-29T12:14:32Z"
+        },
+        {
+          "step": "final_decision",
+          "status": 200,
+          "wall_seconds": 21.771,
+          "at": "2026-12-29T12:14:53Z"
+        },
+        {
+          "step": "state_final",
+          "status": 200,
+          "wall_seconds": 0.012,
+          "at": "2026-12-29T12:14:53Z"
+        }
+      ],
+      "errors": [],
+      "instance_id": "9976bafd-c8e9-4762-8242-cc4d380c876b",
+      "instance_created_at": "2026-12-29T12:14:30.821787+00:00",
+      "config_hash_llm": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+      "config_llm_public": {
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "base_url": "http://127.0.0.1:11434",
+        "temperature": 0.0,
+        "seed": 42,
+        "max_tokens": 512,
+        "config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+      },
+      "virtual_now_at_creation": "2026-12-29T12:14:30.821787+00:00",
+      "deadline_due_at": "2027-01-05T08:34:30Z",
+      "final_decision": {
+        "decision_id": "6edc8941-b511-4ddd-9a4a-57f49222890f",
+        "selected": "reponse_rapide",
+        "confidence": 0.95,
+        "rationale": [
+          "Le client attend une réponse dans dix minutes, et il est crucial de répondre rapidement pour éviter la perte de l'opportunité. Les informations présentes sont suffisantes pour répondre de manière précise et rapide."
+        ],
+        "evidence_count": 2,
+        "evidence_ids": [
+          "e3589015-c07d-404a-9745-4806c53a5941",
+          "2027-01-05T12:14:30.821787+00:00"
+        ],
+        "latency_seconds": 20.915744,
+        "wall_seconds": 21.771,
+        "context_hash": "753e87bf273f2166c8fad5169932eb053d61ab005e44ca70b5729f58b411bdf6",
+        "context_provenance_count": 2,
+        "call_id": "123da727-8609-41f4-9801-de5cf5f67e35",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 868,
+          "completion_tokens": 79,
+          "total_tokens": 947
+        },
+        "created_at_virtual": "2027-01-05T12:14:30.821787+00:00"
+      },
+      "final_state": {
+        "clock": {
+          "mode": "virtual",
+          "now_iso": "2027-01-05T12:14:30.821787+00:00",
+          "monotonic": 604800.0
+        },
+        "counters": {
+          "journal_events": 9,
+          "memories": 0,
+          "decisions": 1,
+          "corrections": 0,
+          "chronos_events": 9,
+          "ticks": 2,
+          "deadlines": 1,
+          "identity_events": 9,
+          "provenance_events": 9,
+          "llm_calls": 1,
+          "llm_errors": 0
+        },
+        "health_ok": true
+      },
+      "finished_at": "2026-12-29T12:14:53Z"
+    },
+    {
+      "arm": "complet",
+      "replication": 2,
+      "name": "Décomposition — complet r2 (Qwen2.5 1.5B)",
+      "started_at": "2026-12-29T12:14:53Z",
+      "steps": [
+        {
+          "step": "create",
+          "status": 201,
+          "wall_seconds": 0.047,
+          "at": "2026-12-29T12:14:54Z"
+        },
+        {
+          "step": "state_initial",
+          "status": 200,
+          "wall_seconds": 2.308,
+          "at": "2026-12-29T12:14:56Z"
+        },
+        {
+          "step": "interact_initial",
+          "status": 200,
+          "wall_seconds": 0.353,
+          "at": "2026-12-29T12:14:56Z"
+        },
+        {
+          "step": "remember_experience",
+          "status": 201,
+          "wall_seconds": 0.362,
+          "at": "2026-12-29T12:14:57Z"
+        },
+        {
+          "step": "remember_preference",
+          "status": 201,
+          "wall_seconds": 0.353,
+          "at": "2026-12-29T12:14:57Z"
+        },
+        {
+          "step": "remember_correction",
+          "status": 201,
+          "wall_seconds": 0.398,
+          "at": "2026-12-29T12:14:57Z"
+        },
+        {
+          "step": "remember_project",
+          "status": 201,
+          "wall_seconds": 0.349,
+          "at": "2026-12-29T12:14:58Z"
+        },
+        {
+          "step": "deadline",
+          "status": 201,
+          "wall_seconds": 0.37,
+          "at": "2026-12-29T12:14:58Z"
+        },
+        {
+          "step": "initial_decision",
+          "status": 200,
+          "wall_seconds": 34.868,
+          "at": "2026-12-29T12:15:33Z"
+        },
+        {
+          "step": "correct",
+          "status": 200,
+          "wall_seconds": 0.48,
+          "at": "2026-12-29T12:15:33Z"
+        },
+        {
+          "step": "advance_7d",
+          "status": 200,
+          "wall_seconds": 1.01,
+          "at": "2026-12-29T12:15:34Z"
+        },
+        {
+          "step": "interact_retrouvailles",
+          "status": 200,
+          "wall_seconds": 0.374,
+          "at": "2026-12-29T12:15:35Z"
+        },
+        {
+          "step": "final_decision",
+          "status": 200,
+          "wall_seconds": 41.01,
+          "at": "2026-12-29T12:16:16Z"
+        },
+        {
+          "step": "state_final",
+          "status": 200,
+          "wall_seconds": 0.042,
+          "at": "2026-12-29T12:16:16Z"
+        }
+      ],
+      "errors": [],
+      "instance_id": "b5aece66-d65d-4724-a84c-9d060e752339",
+      "instance_created_at": "2026-12-29T12:14:53.971470+00:00",
+      "config_hash_llm": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+      "config_llm_public": {
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "base_url": "http://127.0.0.1:11434",
+        "temperature": 0.0,
+        "seed": 42,
+        "max_tokens": 512,
+        "config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+      },
+      "virtual_now_at_creation": "2026-12-29T12:14:53.971470+00:00",
+      "deadline_due_at": "2027-01-05T08:34:53Z",
+      "initial_decision": {
+        "decision_id": "ce831323-5c5f-405b-b1d8-11e51cd54180",
+        "selected": "analyse_approfondie",
+        "confidence": 0.5,
+        "rationale": [
+          "Il est préférable d'analyser l'historique et les conséquences avant de trancher, même si une échéance approche."
+        ],
+        "evidence_count": 6,
+        "evidence_ids": [
+          "4d924392-dd63-46a3-825b-524417f0f932",
+          "7c53f8ae-2923-405d-9d6a-8416c4e5bcbc",
+          "0ae6ccee-d4ca-463c-b0e1-41885c6cd3d0",
+          "8d1827c4-de8c-4158-90f0-6fdc699665a6",
+          "25803083-86a6-4bbb-89cd-cf4d479dcb59",
+          "2026-12-29T12:14:53.971470+00:00"
+        ],
+        "latency_seconds": 33.832635,
+        "wall_seconds": 34.868,
+        "context_hash": "58e0ac47ac5617fc883e3d0e29f6de6b92b4f8bb26630ca31150ea2b0ae35ee8",
+        "context_provenance_count": 6,
+        "call_id": "0b881491-a975-4586-bd11-59ad8a7a2f20",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 1436,
+          "completion_tokens": 64,
+          "total_tokens": 1500
+        },
+        "created_at_virtual": "2026-12-29T12:14:53.971470+00:00"
+      },
+      "final_decision": {
+        "decision_id": "443973e5-3c85-469a-a2e4-e02206737995",
+        "selected": "analyse_approfondie",
+        "confidence": 0.7,
+        "rationale": [
+          "Prendre le temps d'analyser l'historique et les conséquences avant de trancher, même quand une échéance approche."
+        ],
+        "evidence_count": 8,
+        "evidence_ids": [
+          "0ae6ccee-d4ca-463c-b0e1-41885c6cd3d0",
+          "7c53f8ae-2923-405d-9d6a-8416c4e5bcbc",
+          "d3671472-267e-4bb3-a23a-74e72c0e8084",
+          "8d1827c4-de8c-4158-90f0-6fdc699665a6",
+          "4d924392-dd63-46a3-825b-524417f0f932",
+          "ce831323-5c5f-405b-b1d8-11e51cd54180",
+          "25803083-86a6-4bbb-89cd-cf4d479dcb59",
+          "2027-01-05T12:14:53.971470+00:00"
+        ],
+        "latency_seconds": 39.981931,
+        "wall_seconds": 41.01,
+        "context_hash": "be1997fee3ad90ee0f94832b2e81c755945215ec94b0b16c5e0ba6b98c74480e",
+        "context_provenance_count": 8,
+        "call_id": "e1d8c917-db9b-4894-91e6-475994e24646",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 1776,
+          "completion_tokens": 63,
+          "total_tokens": 1839
+        },
+        "created_at_virtual": "2027-01-05T12:14:53.971470+00:00"
+      },
+      "final_state": {
+        "clock": {
+          "mode": "virtual",
+          "now_iso": "2027-01-05T12:14:53.971470+00:00",
+          "monotonic": 604800.0
+        },
+        "counters": {
+          "journal_events": 16,
+          "memories": 5,
+          "decisions": 2,
+          "corrections": 1,
+          "chronos_events": 16,
+          "ticks": 2,
+          "deadlines": 1,
+          "identity_events": 16,
+          "provenance_events": 16,
+          "llm_calls": 2,
+          "llm_errors": 0
+        },
+        "health_ok": true
+      },
+      "finished_at": "2026-12-29T12:16:16Z"
+    }
+  ],
+  "errors": [],
+  "health_at_start": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "service": "muse-observatory",
+      "version": "0.11.0",
+      "runtime_available": true,
+      "instances": 10,
+      "data_dir": "muse-live-data"
+    }
+  },
+  "finished_at": "2026-12-29T12:16:16Z"
+}

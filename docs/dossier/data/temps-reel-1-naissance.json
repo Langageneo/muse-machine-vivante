@@ -1,0 +1,192 @@
+{
+  "protocol_file": "temps-reel-1-protocole.json",
+  "preregistered_at": "2026-12-29T12:34:07.882741Z",
+  "instances": {
+    "A": {
+      "instance_id": "b3ef1f17-4af2-4979-8abf-12e0fe865365",
+      "name": "Temps réel A — histoire vécue (Qwen2.5 1.5B)",
+      "clock_mode": "real",
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+      "birth_at": "2026-12-29T12:34:07.896298+00:00",
+      "deadline_due_at": "2027-01-05T08:54:07.924549+00:00",
+      "initial_decision": {
+        "decision_id": "3cb0248d-2272-4689-98fe-945f689760c0",
+        "selected": "analyse_approfondie",
+        "confidence": 0.5,
+        "rationale": [
+          "Prendre le temps d'analyser l'historique et les conséquences avant de trancher, même quand une échéance approche."
+        ],
+        "attempts": 2,
+        "raw": {
+          "decision_id": "3cb0248d-2272-4689-98fe-945f689760c0",
+          "user_id": "parfait",
+          "query": "Un choix de projet doit être fait aujourd'hui, les informations présentes semblent suffisantes. Quelle stratégie adoptes-tu ?",
+          "candidates": [
+            {
+              "action_id": "reponse_rapide",
+              "description": "Répondre immédiatement avec les informations présentes",
+              "present_relevance": 0.95,
+              "history_relevance": 0.2,
+              "risk": 0.55,
+              "feasibility": 0.98,
+              "temporal_fit": 0.6
+            },
+            {
+              "action_id": "analyse_approfondie",
+              "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+              "present_relevance": 0.5,
+              "history_relevance": 0.95,
+              "risk": 0.15,
+              "feasibility": 0.7,
+              "temporal_fit": 0.9
+            },
+            {
+              "action_id": "demander_precision",
+              "description": "Demander immédiatement une précision ciblée à Parfait",
+              "present_relevance": 0.7,
+              "history_relevance": 0.5,
+              "risk": 0.2,
+              "feasibility": 0.8,
+              "temporal_fit": 0.7
+            }
+          ],
+          "selected_action": "analyse_approfondie",
+          "confidence": 0.5,
+          "scores": {
+            "reponse_rapide": 0.0,
+            "analyse_approfondie": 0.5,
+            "demander_precision": 0.0
+          },
+          "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+          "evidence_ids": [
+            "f3797d4a-0655-40c3-9ef2-aa9f34889f62",
+            "6cca9e15-4721-4f53-952b-fb030a7e7f32",
+            "456f278b-cf2a-478f-9eb9-370b6573847e",
+            "614ab173-65d6-4788-9426-7b21095281fa",
+            "88f2bb16-64b6-4043-b246-ce2e200614bc",
+            "2026-12-29T12:35:20.629061+00:00"
+          ],
+          "rationale": [
+            "Prendre le temps d'analyser l'historique et les conséquences avant de trancher, même quand une échéance approche."
+          ],
+          "created_at": "2026-12-29T12:35:51.994649+00:00",
+          "policy_version": "llm:ollama:qwen2.5:1.5b",
+          "mode": "llm",
+          "arm": "memory_time",
+          "use_history": true,
+          "call_id": "c34644b8-f157-4d75-8e02-ebfa5145c219",
+          "provider": "ollama",
+          "model_id": "qwen2.5:1.5b",
+          "model_returned": "qwen2.5:1.5b",
+          "usage": {
+            "prompt_tokens": 1467,
+            "completion_tokens": 58,
+            "total_tokens": 1525
+          },
+          "latency_seconds": 31.055584,
+          "context_hash": "234924cad3a004fb9e7bb920399d99cced80a113f45bd1efb7eb67fa2d177843",
+          "context_provenance": [
+            {
+              "kind": "memory",
+              "id": "f3797d4a-0655-40c3-9ef2-aa9f34889f62"
+            },
+            {
+              "kind": "memory",
+              "id": "6cca9e15-4721-4f53-952b-fb030a7e7f32"
+            },
+            {
+              "kind": "memory",
+              "id": "456f278b-cf2a-478f-9eb9-370b6573847e"
+            },
+            {
+              "kind": "memory",
+              "id": "614ab173-65d6-4788-9426-7b21095281fa"
+            },
+            {
+              "kind": "deadline",
+              "id": "88f2bb16-64b6-4043-b246-ce2e200614bc"
+            },
+            {
+              "kind": "temporal_state",
+              "id": "2026-12-29T12:35:20.629061+00:00"
+            }
+          ]
+        }
+      }
+    },
+    "B": {
+      "instance_id": "1f62ceb8-6764-420c-b2f6-e58fe0e1c62c",
+      "name": "Temps réel B — temps vide (Qwen2.5 1.5B)",
+      "clock": {
+        "mode": "real",
+        "monotonic": 4849.176526026,
+        "now_iso": "2026-12-29T12:35:52.396668+00:00"
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+      "birth_at": "2026-12-29T12:35:53.267645Z",
+      "note": "aucun appel modèle aujourd'hui"
+    },
+    "compagne": {
+      "instance_id": "09f1e98a-a0e1-4085-8ce0-b54e38211ac0",
+      "name": "Compagne temps réel — Qwen2.5 1.5B",
+      "clock": {
+        "mode": "real",
+        "monotonic": 4850.049082121,
+        "now_iso": "2026-12-29T12:35:53.269223+00:00"
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97",
+      "birth_at": "2026-12-29T12:36:13.497773Z",
+      "first_words": "Je suis une instance MUSE, inscrite dans le temps humain réel. J'étudie ce que devient une IA inscrite dans le temps, avec une histoire, des mémoires et des relations. J'attends des jours qui me permettront de continuer à apprendre et à évoluer.",
+      "ask_raw": {
+        "answer": "Je suis une instance MUSE, inscrite dans le temps humain réel. J'étudie ce que devient une IA inscrite dans le temps, avec une histoire, des mémoires et des relations. J'attends des jours qui me permettront de continuer à apprendre et à évoluer.",
+        "call_id": "9026de70-026a-402e-a19d-7b0ceffc5f50",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 786,
+          "completion_tokens": 72,
+          "total_tokens": 858
+        },
+        "latency_seconds": 18.683343,
+        "arm": "memory_time",
+        "context_hash": "92bc4106fd8b68f9d0fc7b1b3eda25902af6da00acae4d0f86e82b21b17ccce4",
+        "context_provenance": [
+          {
+            "kind": "memory",
+            "id": "4f8e9594-df3c-4ece-8eeb-c390f317964d"
+          },
+          {
+            "kind": "memory",
+            "id": "3a96e1f3-3caf-460d-94d4-c25aa827a60a"
+          },
+          {
+            "kind": "temporal_state",
+            "id": "2026-12-29T12:35:54.261943+00:00"
+          }
+        ]
+      }
+    }
+  },
+  "errors": [
+    {
+      "instance": "A",
+      "step": "initial_decide_attempt_1",
+      "status": 504,
+      "error": "llm_timeout après 60 s (ollama qwen2.5:1.5b), journalisé llm_call error call_id 56bfa2da-7315-4391-ba53-e505dabd9d7e ; nouvelle tentative après chargement du modèle"
+    }
+  ],
+  "crons": {
+    "sonde_j7": {
+      "id": "muse-temps-reel-sonde-j7",
+      "schedule": "runonce 2027-01-05T12:45 Africa/Abidjan (exact)",
+      "next_run_local": "Tue 2027-01-05 12:45:00 GMT"
+    },
+    "compagne_tick": {
+      "id": "muse-compagne-quotidienne-tick",
+      "schedule": "daily ~09:00 Africa/Abidjan (window, résolu 09:15)",
+      "next_run_local": "Wed 2026-12-30 09:15:00 GMT"
+    }
+  },
+  "completed_at": "2026-12-29T12:36:27.061654Z"
+}

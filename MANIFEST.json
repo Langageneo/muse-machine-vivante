@@ -2,10 +2,10 @@
   "project": "MUSE",
   "version": "0.12.0",
   "title": "MUSE 0.12 — Machine vivante & Observatoire",
-  "created_utc": "2026-12-29T17:37:50.294874+00:00",
+  "created_utc": "2026-12-29T19:09:52.801693+00:00",
   "coverage": "100% des fichiers livrés hors données runtime et hors MANIFEST.json lui-même",
-  "file_count": 70,
-  "total_bytes": 743117,
+  "file_count": 72,
+  "total_bytes": 756784,
   "files": [
     {
       "path": ".env.example",
@@ -78,14 +78,19 @@
       "sha256": "1bcc0bf2fcc63ca2f9125fd4e506a6797cd6a885cac8632b4e1234cde0bde4fd"
     },
     {
+      "path": "docs/dossier/DECOMPOSITION_TRAITEMENT_1.md",
+      "size_bytes": 7701,
+      "sha256": "a400049310eff9dab24add4514c8077a819ec188a33640defd24518dbacc823b"
+    },
+    {
       "path": "docs/dossier/EXPERIENCE_JUMELLES_1.md",
       "size_bytes": 3425,
       "sha256": "e34b90a6093ab874dced0a2afcc980a2cccbf6a59fae046ae8136bd1bbbbf0d6"
     },
     {
       "path": "docs/dossier/FAIT_REGLE_TEMPS_1.md",
-      "size_bytes": 5151,
-      "sha256": "c819159c3be9a2cbbffa81385463fcd4aa0d80ccac42965e2f258c5ed979cae6"
+      "size_bytes": 5209,
+      "sha256": "fe8951471609d24b5704f603660f007493bf930bd68957061edfaff40d0fb390"
     },
     {
       "path": "docs/dossier/GRADIENT_URGENCE_1.md",
@@ -94,13 +99,18 @@
     },
     {
       "path": "docs/dossier/README.md",
-      "size_bytes": 3102,
-      "sha256": "56e4a0ca7a1537520ed909e1784fd63f6f13e7e00f60086b3a7476e0c1379362"
+      "size_bytes": 4406,
+      "sha256": "00278f586382001197199c4cf66724546bee282d7159dc5c6da3d304ce632270"
     },
     {
       "path": "docs/dossier/SONDE_CONFLIT_1.md",
       "size_bytes": 2466,
       "sha256": "24fec8c43c7d0ef48045400d2be846e0923095c26fbdd7a88873ec002c632b95"
+    },
+    {
+      "path": "docs/dossier/TEMPS_REEL_1.md",
+      "size_bytes": 4604,
+      "sha256": "345e37540f7a35f6ef93500528272a150c968468da8a1e19b48bf30c28ee3a5f"
     },
     {
       "path": "engines/__init__.py",

@@ -6,7 +6,7 @@
 empreinte LLM vérifiée identique `c1630d4b…c97` sur les instances
 mesurées. Protocole pré-enregistré avant tout appel
 (`fait-regle-temps-1-protocole.json` dans muse-live-data).
-**Rien n'a été publié sur GitHub.**
+**Publié sur GitHub le 29 décembre 2026** (commit `da53a138c73e7c76a7ad1c8e342e940c9ae28c35`).
 
 ## Question
 

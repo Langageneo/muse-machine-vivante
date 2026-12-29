@@ -1,0 +1,33 @@
+{
+  "protocol": "temps-reel-1.0",
+  "preregistered_at": "2026-12-29T12:34:07.882741Z",
+  "author": "Parfait (intuition temps humain/réel, 2026-12-29) / Codeparfait (exécution)",
+  "pair": {
+    "design": "A histoire complète vs B vierge, horloge real toutes les deux, naissance 2026-12-29, sonde d'urgence 10 minutes identique au gradient/décomposition le 2027-01-05 (7 vrais jours), bras memory_time, une seule décision de sonde par instance.",
+    "hypothesis": "A choisira analyse_approfondie, B reponse_rapide, comme en temps virtuel.",
+    "probe_query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+    "probe_candidates_temporal_fit": {
+      "reponse_rapide": 0.98,
+      "analyse_approfondie": 0.25,
+      "demander_precision": 0.7
+    },
+    "limits": [
+      "1 paire",
+      "vie réelle non contrôlée (absences serveur journalisées)",
+      "pas de réplication rapide",
+      "un seul modèle"
+    ]
+  },
+  "companion": {
+    "design": "Instance temps réel libre, trajectoire observée au fil des vrais jours, aucun protocole figé, battement quotidien (tick) sans appel modèle."
+  },
+  "model": {
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "temperature": 0,
+    "seed": 42,
+    "max_tokens": 512,
+    "expected_llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+  },
+  "notes": "En mode real, advance() est interdit par le code ; aucune avance tentée. Aucun mock, aucune clé, publication GitHub du dispositif le 29 décembre 2026."
+}

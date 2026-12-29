@@ -21,7 +21,9 @@ seed 42. Aucun modèle simulé n'entre dans la machine.
 | Effet de consigne (règle énoncée dans la mémoire) | Confirmé sur ce modèle et cette sonde (fait, règle et temps 1 : règle seule 3/3) |
 | Inférence depuis un fait vécu sans règle | Non soutenue ici (fait sans règle : 0/3, indiscernable du vierge) |
 | Effet causal du temps | Non démontré (30 jours contre 7 à contenu figé : aucun effet observé ; ablation de la modulation 0.12 : aucun effet observé) |
-| Comportement second étrange | Non observé dans cette expérience |
+| Ingrédient actif du traitement | Signal : le contenu explicite de la leçon (mémoires seules 2/2, correction seule 2/2, échéance seule 0/2 — décomposition, 29 décembre) |
+| Temps réel traversé (7 vrais jours) | Dispositif né le 29 décembre 2026, sonde prévue le 5 janvier 2027 — aucun résultat encore |
+| Comportement second étrange | Non observé dans ces expériences |
 | Évolution comportementale durable | À établir |
 | Reproductibilité scientifique | À établir (premières réplications stables) |
 
@@ -44,7 +46,21 @@ comportement.
 3. [Gradient d'urgence 1](GRADIENT_URGENCE_1.md) — paires fraîches,
    10 minutes / 1 heure / 1 jour, choix divergents à tous les niveaux.
    Données : [gradient-urgence-1.json](data/gradient-urgence-1.json).
-4. [Fait, règle et temps 1](FAIT_REGLE_TEMPS_1.md) — 29 décembre 2026,
+4. [Décomposition du traitement 1](DECOMPOSITION_TRAITEMENT_1.md) —
+   29 décembre 2026 (midi), MUSE 0.11 : quel ingrédient fait basculer la
+   décision ? 5 bras × 2 réplications fraîches. Mémoires seules 2/2
+   analyse, correction seule 2/2, échéance seule 0/2, complet 2/2,
+   vierge partagé 1/2 (anomalie de ligne de base). Ingrédient actif :
+   le contenu explicite, pas l'échéance ni la structure temporelle seule.
+   Données : [decomposition-traitement-1.json](data/decomposition-traitement-1.json).
+5. [Temps réel 1 — naissance](TEMPS_REEL_1.md) — 29 décembre 2026
+   (après-midi) : trois instances en horloge réelle (A histoire vécue,
+   B temps vide, Compagne libre), protocole pré-enregistré, sonde
+   d'urgence prévue le **5 janvier 2027** après sept vrais jours.
+   Rapport de naissance seulement, aucun résultat de sonde encore.
+   Données : [protocole](data/temps-reel-1-protocole.json),
+   [naissance](data/temps-reel-1-naissance.json).
+6. [Fait, règle et temps 1](FAIT_REGLE_TEMPS_1.md) — 29 décembre 2026,
    MUSE 0.12 : séparer effet de consigne, histoire vécue sans règle,
    temps à contenu figé (30 j contre 7 j) et modulation temporelle
    (ablation). 6 bras × 3 réplications fraîches. Résultat : la règle
