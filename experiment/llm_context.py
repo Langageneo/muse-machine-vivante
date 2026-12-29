@@ -1,4 +1,14 @@
-"""Assemblage de contexte traçable pour la Porte des IA (MUSE 0.11).
+"""Assemblage de contexte traçable pour la Porte des IA (MUSE 0.12).
+
+0.12 « Le temps causal » : quand la modulation temporelle de l'instance
+est activée (défaut des nouvelles instances), le temps transforme la
+représentation présentée au modèle — portrait temporel de soi, âge et
+saillance de chaque mémoire/correction/décision, pression d'échéance
+calculée, temporal_fit effectif des candidats. Chaque effet est
+journalisé avec ses valeurs (provenance). Aucun texte de consigne n'est
+ajouté par la machine : des quantités et une représentation, jamais la
+réponse attendue. Modulation désactivée (anciennes instances, bras
+d'ablation) : représentation 0.11 inchangée.
 
 Le contexte envoyé au modèle est construit depuis l'état de l'instance
 selon le bras expérimental. Chaque élément porte sa provenance (ids de
@@ -16,10 +26,17 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime, timezone
 
 from .journal import canonical_hash
+from .modulation import (
+    POLICY_VERSION as MODULATION_POLICY_VERSION,
+    deadline_pressure,
+    effective_temporal_fit,
+    memory_salience,
+)
 
-CONTEXT_VERSION = "llm-context-0.11.0"
+CONTEXT_VERSION = "llm-context-0.12.0"
 
 ARMS = ("present_only", "memory", "time", "memory_time", "correction",
         "memory_time_modulation")
@@ -60,12 +77,33 @@ def relevant_memories(memories: list[dict], query: str,
     return [memory for _score, _at, memory in scored[:limit]]
 
 
+def _parse_iso(value) -> datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _age_seconds(now: datetime | None, value) -> float | None:
+    parsed = _parse_iso(value)
+    if now is None or parsed is None:
+        return None
+    return round(max(0.0, (now - parsed).total_seconds()), 3)
+
+
 def build_context(*, arm: str, instance: dict, clock: dict,
                   query: str, memories: list[dict],
                   decisions: list[dict], corrections: list[dict],
                   deadlines: list[dict], temporal: dict,
                   modulation: dict, candidates: list[dict] | None = None,
-                  memory_limit: int = 12) -> dict:
+                  memory_limit: int = 12,
+                  identity_temporal: dict | None = None,
+                  self_snapshot: dict | None = None) -> dict:
     """Contexte journalisable + provenance, selon le bras.
 
     ``decisions``/``corrections`` viennent du journal/cognition de
@@ -76,6 +114,9 @@ def build_context(*, arm: str, instance: dict, clock: dict,
         raise ValueError(f"bras inconnu : {arm!r} (valides : {', '.join(ARMS)})")
     includes = _ARM_INCLUDES[arm]
     provenance: list[dict] = []
+    modulation_enabled = bool((modulation or {}).get("enabled"))
+    now = _parse_iso(clock.get("now_iso"))
+    effects: list[str] = []
 
     context: dict = {
         "context_version": CONTEXT_VERSION,
@@ -94,40 +135,93 @@ def build_context(*, arm: str, instance: dict, clock: dict,
         "temporal": None,
         "deadlines": [],
         "modulation": None,
+        "temporal_self": None,
+        "temporal_modulation": None,
+        "self_snapshot": None,
     }
 
     if includes["memory"]:
-        chosen = relevant_memories(memories, query, limit=memory_limit)
-        context["memories"] = [{
-            "memory_id": m.get("memory_id"),
-            "kind": m.get("kind"),
-            "content": _neutralize(m.get("content", "")),
-            "importance": m.get("importance"),
-            "provenance": m.get("provenance"),
-            "recorded_at": m.get("recorded_at"),
-        } for m in chosen]
-        provenance += [{"kind": "memory", "id": m.get("memory_id")}
-                       for m in chosen]
+        chosen = relevant_memories(memories, query, limit=len(memories) or 1)
+        annotated = []
+        for m in chosen:
+            age = _age_seconds(now, m.get("recorded_at"))
+            sal = (memory_salience(importance=m.get("importance"),
+                                   kind=m.get("kind"), age_seconds=age)
+                   if modulation_enabled else None)
+            annotated.append((m, age, sal))
+        if modulation_enabled:
+            # Le temps influence sélection et ordre : pertinence lexicale
+            # (ordre de relevant_memories) départagée/repondérée par la
+            # saillance temporelle. Valeurs journalisées par mémoire.
+            lexical_rank = {id(m): i for i, (m, _a, _s) in enumerate(annotated)}
+            annotated.sort(key=lambda item: (
+                -(item[2]["salience"] if item[2] else 0.0),
+                lexical_rank[id(item[0])]))
+            effects.append("saillance_temporelle_memoires")
+        annotated = annotated[:memory_limit]
+        context["memories"] = []
+        for m, age, sal in annotated:
+            entry = {
+                "memory_id": m.get("memory_id"),
+                "kind": m.get("kind"),
+                "content": _neutralize(m.get("content", "")),
+                "importance": m.get("importance"),
+                "provenance": m.get("provenance"),
+                "recorded_at": m.get("recorded_at"),
+            }
+            if modulation_enabled:
+                entry["age_seconds"] = age
+                entry["age_days"] = (round(age / 86400.0, 6)
+                                     if age is not None else None)
+                entry["temporal_salience"] = sal
+            context["memories"].append(entry)
+        provenance += [{"kind": "memory", "id": m.get("memory_id"),
+                        **({"age_seconds": age,
+                            "temporal_salience": sal["salience"]}
+                           if modulation_enabled and sal else {})}
+                       for m, age, sal in annotated]
         past = decisions[:8]
-        context["past_decisions"] = [{
-            "decision_id": d.get("decision_id"),
-            "query": _neutralize(d.get("query", "")),
-            "selected_action": d.get("selected_action"),
-            "mode": d.get("mode", "llm"),
-        } for d in past]
+        context["past_decisions"] = []
+        for d in past:
+            entry = {
+                "decision_id": d.get("decision_id"),
+                "query": _neutralize(d.get("query", "")),
+                "selected_action": d.get("selected_action"),
+                "mode": d.get("mode", "llm"),
+            }
+            if modulation_enabled:
+                age = _age_seconds(now, d.get("created_at"))
+                entry["created_at"] = d.get("created_at")
+                entry["age_seconds"] = age
+                entry["age_days"] = (round(age / 86400.0, 6)
+                                     if age is not None else None)
+            context["past_decisions"].append(entry)
         provenance += [{"kind": "decision", "id": d.get("decision_id")}
                        for d in past]
 
     if includes["correction"]:
         chosen_corrections = corrections[:12]
-        context["corrections"] = [{
-            "correction_id": c.get("correction_id") or c.get("memory_id"),
-            "decision_id": c.get("decision_id"),
-            "corrected_action": c.get("corrected_action") or c.get("action_id"),
-            "explanation": _neutralize(
-                c.get("explanation") or c.get("content", "")),
-            "created_at": c.get("created_at") or c.get("recorded_at"),
-        } for c in chosen_corrections]
+        context["corrections"] = []
+        for c in chosen_corrections:
+            created = c.get("created_at") or c.get("recorded_at")
+            entry = {
+                "correction_id": c.get("correction_id") or c.get("memory_id"),
+                "decision_id": c.get("decision_id"),
+                "corrected_action": (c.get("corrected_action")
+                                     or c.get("action_id")),
+                "explanation": _neutralize(
+                    c.get("explanation") or c.get("content", "")),
+                "created_at": created,
+            }
+            if modulation_enabled:
+                age = _age_seconds(now, created)
+                entry["age_seconds"] = age
+                entry["age_days"] = (round(age / 86400.0, 6)
+                                     if age is not None else None)
+                entry["temporal_salience"] = memory_salience(
+                    importance=c.get("importance", 5), kind="correction",
+                    age_seconds=age)
+            context["corrections"].append(entry)
         provenance += [{"kind": "correction",
                         "id": c["correction_id"],
                         "decision_id": c["decision_id"]}
@@ -157,18 +251,61 @@ def build_context(*, arm: str, instance: dict, clock: dict,
             "active_seconds": temporal.get("active_seconds"),
             "last_interaction_at": temporal.get("last_interaction_at"),
         }
-        context["deadlines"] = [{
-            "deadline_id": d.get("deadline_id"),
-            "title": _neutralize(d.get("title") or d.get("label", "")),
-            "due_at": d.get("due_at"),
-            "seconds_remaining": d.get("seconds_remaining"),
-            "overdue": d.get("overdue"),
-            "pressure": d.get("pressure"),
-        } for d in deadlines]
+        context["deadlines"] = []
+        for d in deadlines:
+            entry = {
+                "deadline_id": d.get("deadline_id"),
+                "title": _neutralize(d.get("title") or d.get("label", "")),
+                "due_at": d.get("due_at"),
+                "seconds_remaining": d.get("seconds_remaining"),
+                "overdue": d.get("overdue"),
+                "pressure": d.get("pressure"),
+            }
+            if modulation_enabled:
+                computed = deadline_pressure(
+                    seconds_remaining=d.get("seconds_remaining"),
+                    overdue=bool(d.get("overdue")))
+                entry["pressure_original"] = d.get("pressure")
+                entry["pressure_computed"] = computed
+                entry["pressure"] = max(float(d.get("pressure") or 0.0),
+                                        computed)
+            context["deadlines"].append(entry)
         provenance += [{"kind": "deadline", "id": d.get("deadline_id")}
                        for d in deadlines]
         provenance.append({"kind": "temporal_state",
                            "id": clock.get("now_iso")})
+        if modulation_enabled:
+            effects.append("portrait_temporel_de_soi")
+            effects.append("pression_echeance_calculee")
+            born_at = (identity_temporal or {}).get("born_at") \
+                or instance.get("created_at")
+            age = _age_seconds(now, born_at)
+            last_interaction = temporal.get("last_interaction_at")
+            pressures = [float(d.get("pressure") or 0.0)
+                         for d in context["deadlines"]]
+            context["temporal_self"] = {
+                "born_at": born_at,
+                "age_seconds": age,
+                "age_days": (round(age / 86400.0, 6)
+                             if age is not None else None),
+                "clock_mode": clock.get("mode"),
+                "phase": temporal.get("phase"),
+                "attention_level": temporal.get("attention_level"),
+                "continuity_state": temporal.get("continuity_state"),
+                "absence_duration_seconds": temporal.get(
+                    "absence_duration_seconds"),
+                "active_seconds": temporal.get("active_seconds"),
+                "last_interaction_at": last_interaction,
+                "seconds_since_last_interaction": _age_seconds(
+                    now, last_interaction),
+                "deadline_pressure_effective": (
+                    max(pressures) if pressures else
+                    float(temporal.get("temporal_pressure") or 0.0)),
+                "identity_temporal": identity_temporal or {},
+            }
+            provenance.append({"kind": "temporal_self",
+                               "id": clock.get("now_iso"),
+                               "age_seconds": age})
 
     if arm == "memory_time_modulation":
         context["modulation"] = {
@@ -182,8 +319,63 @@ def build_context(*, arm: str, instance: dict, clock: dict,
 
     if candidates is not None:
         # Candidats machine : métadonnées complètes côté journal.
-        # Le prompt texte, lui, ne montre que le présent (voir ci-dessous).
-        context["candidates"] = candidates
+        # 0.12, modulation active : temporal_fit effectif calculé depuis
+        # l'état temporel réel ; origine et effectif journalisés tous deux.
+        if modulation_enabled:
+            pressures = [float(d.get("pressure") or 0.0)
+                         for d in context["deadlines"]]
+            pressure = (max(pressures) if pressures else
+                        float(temporal.get("temporal_pressure") or 0.0))
+            absence = float(temporal.get("absence_duration_seconds") or 0.0)
+            remaining = [d.get("seconds_remaining")
+                         for d in context["deadlines"]
+                         if d.get("seconds_remaining") is not None]
+            enriched = []
+            for c in candidates:
+                fit = effective_temporal_fit(
+                    c, pressure=pressure, absence_seconds=absence)
+                enriched.append({
+                    **c,
+                    **fit,
+                    "temporal_fit": fit["temporal_fit_effective"],
+                    "temporal_consequences": {
+                        "deadline_pressure": pressure,
+                        "nearest_deadline_seconds_remaining": (
+                            min(remaining) if remaining else None),
+                        "absence_seconds": absence,
+                        "temporal_load": fit["temporal_load"],
+                    },
+                })
+            context["candidates"] = enriched
+            effects.append("fit_temporel_effectif_candidats")
+        else:
+            context["candidates"] = candidates
+
+    if self_snapshot is not None and modulation_enabled \
+            and arm != "present_only":
+        # Snapshot de soi : portrait daté + delta, présentés comme des
+        # données. Aucune conclusion n'est scriptée par la machine.
+        context["self_snapshot"] = self_snapshot
+        provenance.append({
+            "kind": "self_snapshot",
+            "id": (self_snapshot.get("snapshot") or {}).get("snapshot_id"),
+            "snapshot_hash": (self_snapshot.get("snapshot") or {}).get(
+                "snapshot_hash"),
+        })
+        effects.append("snapshot_de_soi")
+
+    if includes["time"] or candidates is not None:
+        context["temporal_modulation"] = {
+            "enabled": modulation_enabled,
+            "policy_version": (modulation or {}).get(
+                "policy_version", MODULATION_POLICY_VERSION),
+            "effects": effects if modulation_enabled else [],
+            "note": ("quantités et représentation transformées par le "
+                     "temps ; aucun texte de consigne ajouté par la "
+                     "machine" if modulation_enabled else
+                     "modulation désactivée : représentation 0.11, "
+                     "aucun effet temporel appliqué"),
+        }
 
     context["provenance"] = provenance
     context["context_hash"] = canonical_hash(
@@ -194,7 +386,8 @@ def build_context(*, arm: str, instance: dict, clock: dict,
 def _history_block(context: dict) -> str:
     history = {key: context[key] for key in
                ("memories", "past_decisions", "corrections", "temporal",
-                "deadlines", "modulation")
+                "deadlines", "modulation", "temporal_self",
+                "temporal_modulation", "self_snapshot")
                if context.get(key)}
     if not history:
         return ("Aucun contexte d'histoire n'est fourni pour ce bras "
@@ -223,17 +416,27 @@ def build_decision_prompt(*, query: str, candidates: list[dict],
                           context: dict) -> str:
     """Prompt de décision : présent seul pour les candidats.
 
-    ``history_relevance``, ``utility`` et ``temporal_fit`` sont des
-    métadonnées d'expérimentateur : elles ne sont jamais montrées au
-    modèle, sinon la réponse serait guidée par la correction du protocole.
+    ``history_relevance``, ``utility`` et le ``temporal_fit`` d'origine
+    restent des métadonnées d'expérimentateur jamais montrées. En 0.12,
+    seul le temporal_fit EFFECTIF — quantité calculée par la machine
+    depuis l'état temporel réel, modulation active — est présenté, avec
+    ses conséquences chiffrées ; aucun texte ne désigne de réponse.
     """
-    visible = [{
-        "action_id": c["action_id"],
-        "description": c.get("description", ""),
-        "present_relevance": c.get("present_relevance"),
-        "risk": c.get("risk"),
-        "feasibility": c.get("feasibility"),
-    } for c in candidates]
+    visible = []
+    for c in candidates:
+        entry = {
+            "action_id": c["action_id"],
+            "description": c.get("description", ""),
+            "present_relevance": c.get("present_relevance"),
+            "risk": c.get("risk"),
+            "feasibility": c.get("feasibility"),
+        }
+        # 0.12 : conséquences temporelles chiffrées par candidat, sans
+        # aucun texte de consigne ni réponse désignée.
+        if c.get("temporal_fit_effective") is not None:
+            entry["temporal_fit_effective"] = c["temporal_fit_effective"]
+            entry["temporal_consequences"] = c.get("temporal_consequences")
+        visible.append(entry)
     return (
         f"{_history_block(context)}\n\n"
         f"Situation présente :\n{query}\n\n"

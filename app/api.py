@@ -28,7 +28,7 @@ from typing import Any
 
 from experiment.llm_gateway import LLMError
 
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 ARMS = [
     "present_only",
     "memory",
@@ -516,7 +516,8 @@ def _create_instance(ctx: AppContext, body: dict) -> tuple[int, dict]:
     _reject_unknown(
         body,
         {"name", "user_id", "model_id", "provider", "model_version",
-         "clock_mode", "demo", "start_at", "config", "llm"},
+         "clock_mode", "demo", "start_at", "config", "llm",
+         "modulation_enabled", "modulation"},
     )
     name = _str_field(body, "name", required=True, max_len=120)
     clock_mode = _str_field(body, "clock_mode", max_len=16, default="virtual")
@@ -552,6 +553,25 @@ def _create_instance(ctx: AppContext, body: dict) -> tuple[int, dict]:
         "start_at": start_at,
         "config": config or None,
     }
+    # 0.12 : modulation temporelle active par défaut ; choix explicite
+    # on/off accepté pour les expériences d'ablation.
+    modulation_body = body.get("modulation")
+    if modulation_body is not None:
+        if not isinstance(modulation_body, dict):
+            raise _bad("« modulation » doit être un objet.")
+        unknown = set(modulation_body) - {"enabled", "max_bonus"}
+        if unknown:
+            raise _bad(f"champs modulation inconnus : {sorted(unknown)}")
+        if "enabled" in modulation_body:
+            if not isinstance(modulation_body["enabled"], bool):
+                raise _bad("« modulation.enabled » doit être un booléen.")
+            kwargs["modulation_enabled"] = modulation_body["enabled"]
+        if "max_bonus" in modulation_body:
+            kwargs["modulation_max_bonus"] = float(
+                modulation_body["max_bonus"])
+    if "modulation_enabled" in body:
+        kwargs["modulation_enabled"] = _bool_field(
+            body, "modulation_enabled", default=True)
     with ctx.lock:
         instance = ctx.registry.create_instance(name, **kwargs)
     return 201, {"instance": _jsonable(instance)}
@@ -600,6 +620,10 @@ def _instance_get(ctx: AppContext, instance_id: str, action: str,
             return 200, {"deadlines": _jsonable(runtime.deadlines())}
         if action == "export":
             return 200, _jsonable(runtime.export_state())
+        if action == "self-snapshot":
+            return 200, {"self_snapshot_latest": _jsonable(
+                runtime.latest_self_snapshot()),
+                "temporal_self": _jsonable(runtime._temporal_self_state())}
     raise _err(404, "not_found", f"Ressource inconnue : {action}")
 
 
@@ -691,6 +715,10 @@ def _instance_post(ctx: AppContext, instance_id: str, action: str,
             max_bonus = _num_field(body, "max_bonus", minimum=0.0, maximum=0.5)
             return 200, _jsonable(
                 runtime.set_modulation(enabled, max_bonus=max_bonus))
+
+        if action == "self-snapshot":
+            _reject_unknown(body, set())
+            return 201, _jsonable(runtime.take_self_snapshot(cause="api"))
 
         if action == "snapshot":
             _reject_unknown(body, {"label"})
@@ -841,10 +869,10 @@ def _ab_post(ctx: AppContext, body: dict) -> tuple[int, dict]:
 # ---------------------------------------------------------------------------
 
 _GET_ACTIONS = {"state", "history", "trajectory", "memories", "decisions",
-                "deadlines", "export"}
+                "deadlines", "export", "self-snapshot"}
 _POST_ACTIONS = {"interact", "remember", "rule-ranking", "correct", "deadline",
                  "advance", "tick", "modulation", "snapshot", "clone",
-                 "pause", "resume"}
+                 "pause", "resume", "self-snapshot"}
 
 
 def handle(method: str, path: str, query: dict | None, body: Any,
@@ -896,17 +924,14 @@ def handle(method: str, path: str, query: dict | None, body: Any,
         if len(segments) == 4 and segments[1] == "instances":
             instance_id = _uuid(segments[2])
             action = segments[3]
-            if action in _GET_ACTIONS:
-                if method != "GET":
-                    raise _err(405, "method_not_allowed",
-                               "Méthode non autorisée.")
+            if action in _GET_ACTIONS and method == "GET":
                 return _instance_get(ctx, instance_id, action, query)
-            if action in _POST_ACTIONS:
-                if method != "POST":
-                    raise _err(405, "method_not_allowed",
-                               "Méthode non autorisée.")
+            if action in _POST_ACTIONS and method == "POST":
                 return _instance_post(ctx, instance_id, action,
                                       _require_object(body))
+            if action in _GET_ACTIONS or action in _POST_ACTIONS:
+                raise _err(405, "method_not_allowed",
+                           "Méthode non autorisée.")
             raise _err(404, "not_found", f"Action inconnue : {action}")
 
         if (len(segments) == 5 and segments[1] == "instances"

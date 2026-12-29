@@ -366,8 +366,10 @@ class ContextAndStructuredTest(unittest.TestCase):
         memory = self._context("memory")
         self.assertEqual(len(memory["memories"]), 1)
         self.assertIsNone(memory["temporal"])
-        self.assertIn({"kind": "memory", "id": "mem1"},
-                      memory["provenance"])
+        # 0.12 : provenance enrichie des valeurs temporelles (âge, saillance).
+        self.assertTrue(any(
+            p.get("kind") == "memory" and p.get("id") == "mem1"
+            and "temporal_salience" in p for p in memory["provenance"]))
         time_ctx = self._context("time")
         self.assertEqual(time_ctx["memories"], [])
         self.assertEqual(len(time_ctx["deadlines"]), 1)
@@ -389,7 +391,10 @@ class ContextAndStructuredTest(unittest.TestCase):
         self.assertEqual(prompt.count("</donnees_histoire>"), 1)
         self.assertNotIn("history_relevance", prompt)
         self.assertNotIn("utility", prompt)
-        self.assertNotIn("temporal_fit", prompt)
+        # 0.12 : seul le fit EFFECTIF calculé peut apparaître (quantité
+        # machine) ; le temporal_fit d'origine reste métadonnée cachée.
+        self.assertNotIn('"temporal_fit":', prompt)
+        self.assertNotIn("temporal_fit_original", prompt)
 
     def test_structured_decision_validation(self):
         parsed = parse_structured_decision(

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MUSE — Observatoire</title>
-<meta name="description" content="Observatoire local de MUSE 0.11 : Porte des IA, trajectoire, histoire, mémoire, décisions et protocole A/B d'une instance expérimentale.">
+<meta name="description" content="Observatoire local de MUSE 0.12 : Porte des IA, trajectoire, histoire, mémoire, décisions et protocole A/B d'une instance expérimentale.">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <div>
         <p class="brand-name">MUSE <span class="brand-sub">— Observatoire</span></p>
-        <p class="brand-org">QAfrica-Intelligence · version 0.11 — La Porte des IA</p>
+        <p class="brand-org">QAfrica-Intelligence · version 0.12 — Le temps causal</p>
       </div>
     </div>
     <div class="topbar-status">
@@ -108,6 +108,19 @@
           <div id="engine-chips" class="chip-row"></div>
         </article>
       </div>
+
+      <article class="card">
+        <h2>Temps causal — portrait temporel de soi</h2>
+        <p class="hint">Ce que le temps fait à cette instance, en quantités réelles :
+           âge, phase, absence, continuité, pression d'échéance, identité temporelle.
+           Modulation active : ce portrait entre dans le contexte présenté au modèle.
+           Aucun texte de consigne n'est ajouté par la machine.</p>
+        <div id="temporal-self"></div>
+        <div class="btn-row">
+          <button type="button" id="self-snapshot-btn" class="btn">Prendre un snapshot de soi</button>
+        </div>
+        <div id="self-snapshot-detail"></div>
+      </article>
 
       <article class="card">
         <h2>Agir sur l'instance</h2>
@@ -485,7 +498,7 @@
   </section>
 
   <footer class="footer">
-    <p>MUSE 0.11 · Observatoire local — les clés ne quittent jamais cette machine ; seuls les appels LLM que vous lancez partent vers le provider choisi.
+    <p>MUSE 0.12 · Observatoire local — les clés ne quittent jamais cette machine ; seuls les appels LLM que vous lancez partent vers le provider choisi.
        Instrument expérimental : trajectoire ≠ conscience.</p>
   </footer>
 </main>

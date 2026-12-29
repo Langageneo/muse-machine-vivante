@@ -1,4 +1,4 @@
-"""InstanceRuntime — le runtime vivant de MUSE 0.11.
+"""InstanceRuntime — le runtime vivant de MUSE 0.12 « Le temps causal ».
 
 Il alimente réellement tous les moteurs à chaque fait significatif :
 cognition (mémoire/correction, classement par règles hors décision),
@@ -75,6 +75,7 @@ from experiment.modulation import (
     modulation_provenance,
 )
 from experiment.registry import InstanceRegistry
+from experiment.self_snapshot import build_self_snapshot, snapshot_delta
 from provenance.ledger import ProvenanceLedger
 from provenance.schemas import EventSource, EventType, ProvenanceEvent
 
@@ -110,6 +111,7 @@ _PROVENANCE_MAP = {
     "llm_call": (EventType.EXPERIMENT, EventSource.OBSERVED),
     "llm_error": (EventType.EXPERIMENT, EventSource.OBSERVED),
     "rule_ranking": (EventType.EVIDENCE, EventSource.OBSERVED),
+    "self_snapshot": (EventType.EVIDENCE, EventSource.OBSERVED),
 }
 
 
@@ -608,7 +610,7 @@ class InstanceRuntime:
                     use_history=use_history,
                     score_adjustments=adjustments,
                     policy_version=(MODULATION_POLICY_VERSION if enabled
-                                    else "rule-ranking-0.11"))
+                                    else "rule-ranking-0.12"))
                 ranking_dict = _jsonable(ranking)
                 base_scores = {
                     action: round(score - adjustments.get(action, 0.0), 6)
@@ -640,7 +642,7 @@ class InstanceRuntime:
                 raise
 
     # ------------------------------------------------------------------
-    # Porte des IA (0.11) : vraies IA uniquement, journal intégral
+    # Porte des IA (0.12) : vraies IA uniquement, journal intégral
     # ------------------------------------------------------------------
     def llm_config(self) -> LLMConfig | None:
         """Configuration de la vraie IA introduite, ou None.
@@ -744,8 +746,76 @@ class InstanceRuntime:
                     self.store.list_corrections(self.user_id, limit=limit)]
         return []
 
+    def _identity_temporal_counts(self) -> dict:
+        events = self.history(limit=10000)
+        counts: dict[str, int] = {}
+        for event in events:
+            counts[event.get("type")] = counts.get(event.get("type"), 0) + 1
+        return {
+            "born_at": self.instance.get("created_at"),
+            "journal_events": len(events),
+            "sessions": 1 + counts.get("resumed_after_absence", 0)
+            + counts.get("restored", 0),
+            "absences_traversed": counts.get("absence_detected", 0),
+            "resumptions": counts.get("resumed_after_absence", 0),
+            "interactions": counts.get("interaction", 0),
+            "decisions": counts.get("decision", 0),
+            "corrections": counts.get("correction", 0),
+            "llm_calls": counts.get("llm_call", 0),
+        }
+
+    def latest_self_snapshot(self) -> dict | None:
+        """Dernier snapshot de soi journalisé (lecture seule)."""
+        events = self.history(limit=1, event_type="self_snapshot",
+                              descending=True)
+        if not events:
+            return None
+        return events[0].get("payload")
+
+    def take_self_snapshot(self, *, cause: str = "manual") -> dict:
+        """Snapshot de soi daté et journalisé, avec delta vs précédent.
+
+        L'instance se voit dans son état réel ou virtuel. Représentation
+        de données uniquement : aucune conscience n'est scriptée.
+        """
+        with self._lock:
+            self._ensure_open(allow_paused=True)
+            previous_payload = self.latest_self_snapshot()
+            previous = (previous_payload or {}).get("snapshot")
+            snapshot = build_self_snapshot(
+                instance=self.instance, clock=self.clock.state(),
+                temporal_self=self._temporal_self_state(),
+                counters=self._counters(),
+                memories=self.memories(limit=50),
+                modulation=dict(self.instance["modulation"]))
+            delta = snapshot_delta(previous, snapshot)
+            payload = {"snapshot": snapshot, "delta": delta,
+                       "cause": cause}
+            intent = self._begin("self_snapshot", {
+                "snapshot_id": snapshot["snapshot_id"],
+                "snapshot_hash": snapshot["snapshot_hash"]})
+            try:
+                event = self._feed_fact(
+                    "self_snapshot", payload, cause=f"self_snapshot:{cause}",
+                    artifact_refs=(snapshot["snapshot_id"],))
+                self._finish(intent)
+            except Exception as exc:
+                self._fail(intent, exc)
+                raise
+            return {**payload, "event_id": event["event_id"]}
+
+    def _maybe_self_snapshot(self, arm: str, cause: str) -> dict | None:
+        """Avant ask/decide : snapshot joint au contexte si modulation
+        active et bras avec histoire (present_only reste pur)."""
+        if arm == "present_only":
+            return None
+        if not self.instance["modulation"].get("enabled"):
+            return None
+        return self.take_self_snapshot(cause=cause)
+
     def build_llm_context(self, query: str, *, arm: str = "memory_time",
-                          candidates: list[dict] | None = None) -> dict:
+                          candidates: list[dict] | None = None,
+                          self_snapshot: dict | None = None) -> dict:
         """Contexte selon le bras, avec provenance et hash (voir llm_context)."""
         if arm not in LLM_ARMS:
             raise ValueError(f"bras inconnu : {arm!r}")
@@ -762,6 +832,24 @@ class InstanceRuntime:
             "active_seconds": tdi.get("active_time_total_seconds"),
             "last_interaction_at": tdi.get("last_interaction_at"),
         }
+        # Identité temporelle : comptée depuis le journal réel de
+        # l'instance (sessions, absences traversées, interactions).
+        events = self.history(limit=10000)
+        counts: dict[str, int] = {}
+        for event in events:
+            counts[event.get("type")] = counts.get(event.get("type"), 0) + 1
+        identity_temporal = {
+            "born_at": self.instance.get("created_at"),
+            "journal_events": len(events),
+            "sessions": 1 + counts.get("resumed_after_absence", 0)
+            + counts.get("restored", 0),
+            "absences_traversed": counts.get("absence_detected", 0),
+            "resumptions": counts.get("resumed_after_absence", 0),
+            "interactions": counts.get("interaction", 0),
+            "decisions": counts.get("decision", 0),
+            "corrections": counts.get("correction", 0),
+            "llm_calls": counts.get("llm_call", 0),
+        }
         return build_context(
             arm=arm, instance=self.instance, clock=self.clock.state(),
             query=query, memories=self.memories(limit=200),
@@ -769,7 +857,9 @@ class InstanceRuntime:
             corrections=self._corrections(limit=50),
             deadlines=self.deadlines(), temporal=temporal,
             modulation=dict(self.instance["modulation"]),
-            candidates=candidates)
+            candidates=candidates,
+            identity_temporal=identity_temporal,
+            self_snapshot=self_snapshot)
 
     def _call_llm(self, *, purpose: str, prompt: str, context: dict,
                   client: LLMProviderClient, key_source: str | None,
@@ -899,7 +989,9 @@ class InstanceRuntime:
                 session_secrets=session_secrets,
                 transport=transport, environ=environ, client=client,
                 purpose="ask")
-            context = self.build_llm_context(question, arm=arm)
+            snapshot = self._maybe_self_snapshot(arm, "before_ask")
+            context = self.build_llm_context(
+                question, arm=arm, self_snapshot=snapshot)
             prompt = build_ask_prompt(question=question, context=context)
             record, result = self._call_llm(
                 purpose="ask", prompt=prompt, context=context,
@@ -936,10 +1028,16 @@ class InstanceRuntime:
                 session_secrets=session_secrets,
                 transport=transport, environ=environ, client=client,
                 purpose="decide")
+            snapshot = self._maybe_self_snapshot(arm, "before_decide")
             context = self.build_llm_context(
-                query, arm=arm, candidates=normalized)
+                query, arm=arm, candidates=normalized,
+                self_snapshot=snapshot)
+            # 0.12 : candidats enrichis par le temps (fit effectif) si la
+            # modulation est active ; sinon candidats d'origine inchangés.
+            effective_candidates = context.get("candidates") or normalized
             prompt = build_decision_prompt(
-                query=query, candidates=normalized, context=context)
+                query=query, candidates=effective_candidates,
+                context=context)
             record, result = self._call_llm(
                 purpose="decide", prompt=prompt, context=context,
                 client=llm_client, key_source=key_source, arm=arm)
@@ -968,7 +1066,10 @@ class InstanceRuntime:
                 "decision_id": decision_id,
                 "user_id": self.user_id,
                 "query": query,
-                "candidates": normalized,
+                "candidates": effective_candidates,
+                "temporal_modulation": context.get("temporal_modulation"),
+                "temporal_self": context.get("temporal_self"),
+                "self_snapshot": context.get("self_snapshot"),
                 "selected_action": parsed["choice"],
                 "confidence": parsed["confidence"],
                 "scores": scores,
@@ -1322,9 +1423,34 @@ class InstanceRuntime:
                     rows = self.store.list_memories(self.user_id, limit=limit)
                 except TypeError:
                     rows = self.store.list_memories(self.user_id)
-                return [_jsonable(r) for r in rows][:limit]
-            return [_jsonable(m) for m in
-                    self.store.memories_for(self.user_id, "", limit=limit)]
+                memories = [_jsonable(r) for r in rows][:limit]
+            else:
+                memories = [_jsonable(m) for m in
+                            self.store.memories_for(self.user_id, "",
+                                                    limit=limit)]
+            # 0.12 : âge et saillance calculés à la lecture (représentation
+            # traçable, rien n'est réécrit en base). Appliqués au contexte
+            # du modèle uniquement si la modulation est activée.
+            from experiment.modulation import memory_salience as _sal
+            now = self.clock.now()
+            for memory in memories:
+                recorded = memory.get("recorded_at") or memory.get(
+                    "created_at")
+                age = None
+                if recorded:
+                    try:
+                        recorded_dt = datetime.fromisoformat(
+                            str(recorded).replace("Z", "+00:00"))
+                        age = max(0.0, (now - recorded_dt).total_seconds())
+                    except ValueError:
+                        age = None
+                memory["age_seconds"] = age
+                memory["age_days"] = (round(age / 86400.0, 6)
+                                      if age is not None else None)
+                memory["temporal_salience"] = _sal(
+                    importance=memory.get("importance"),
+                    kind=memory.get("kind"), age_seconds=age)
+            return memories
 
     def decisions(self, limit: int = 50) -> list[dict]:
         with self._lock:
@@ -1412,6 +1538,46 @@ class InstanceRuntime:
                      "l'identité propre du clone est distincte"),
         }
 
+    def _temporal_self_state(self, tdi002: dict | None = None) -> dict:
+        """Portrait temporel calculé (lecture seule, rien n'est journalisé)."""
+        from experiment.modulation import deadline_pressure as _dp
+        tdi002 = tdi002 if tdi002 is not None else self.temporal.snapshot()
+        born = self.instance.get("created_at")
+        age = None
+        if born:
+            try:
+                born_dt = datetime.fromisoformat(
+                    str(born).replace("Z", "+00:00"))
+                age = max(0.0, (self.clock.now() - born_dt).total_seconds())
+            except ValueError:
+                age = None
+        deadlines = []
+        for d in self.deadlines():
+            computed = _dp(seconds_remaining=d.get("seconds_remaining"),
+                           overdue=bool(d.get("overdue")))
+            deadlines.append({**d, "pressure_computed": computed,
+                              "pressure_effective": max(
+                                  float(d.get("pressure") or 0.0), computed)})
+        pressures = [d["pressure_effective"] for d in deadlines]
+        return {
+            "born_at": born,
+            "age_seconds": age,
+            "age_days": round(age / 86400.0, 6) if age is not None else None,
+            "clock_mode": self.clock.mode,
+            "phase": (self._last_chronos_step or {}).get("phase"),
+            "continuity_state": tdi002.get("continuity_state"),
+            "absence_duration_seconds": tdi002.get(
+                "absence_duration_seconds"),
+            "last_interaction_at": tdi002.get("last_interaction_at"),
+            "deadline_pressure_effective": (
+                max(pressures) if pressures else
+                float(tdi002.get("temporal_pressure") or 0.0)),
+            "deadlines": deadlines,
+            "identity_temporal": self._identity_temporal_counts(),
+            "modulation_enabled": bool(
+                self.instance["modulation"].get("enabled")),
+        }
+
     def state(self) -> dict:
         with self._lock:
             self._ensure_open(allow_paused=True)
@@ -1491,7 +1657,7 @@ class InstanceRuntime:
                         "memories": counters["memories"],
                         "decisions": counters["decisions"],
                         "corrections": counters["corrections"],
-                        "policy_version": "rule-ranking-0.11",
+                        "policy_version": "rule-ranking-0.12",
                         "rule_ranking_label": "Classement par règles (pas une IA)",
                         "provider": instance["provider"],
                         "core_identity_valid": (
@@ -1511,6 +1677,8 @@ class InstanceRuntime:
                     },
                 },
                 "modulation": dict(instance["modulation"]),
+                "temporal_self": self._temporal_self_state(tdi002),
+                "self_snapshot_latest": self.latest_self_snapshot(),
                 "llm": self.llm_status(),
                 "self_model": self_model,
                 "recent_events": self.history(limit=10, descending=True),

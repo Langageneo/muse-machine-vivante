@@ -1,4 +1,4 @@
-# MUSE 0.11 — Machine vivante, Observatoire & Porte des IA
+# MUSE 0.12 — Le temps causal, Machine vivante & Observatoire
 
 **QAfrica-Intelligence · projet de recherche de Parfait Guiri**
 
@@ -118,9 +118,11 @@ pause/reprise.
   mémoire+temps+modulation), clones isolés (la base mesurée n'est jamais
   polluée), horizons 0/7/30 jours, métriques de divergence, persistance,
   variance intra-bras, regret et attribution. Voir `docs/PROTOCOL.md`.
-- **Modulation temporelle versionnée** (`temporal-modulation-0.9.0`),
-  désactivée par défaut, activable par instance comme bras expérimental,
-  plafond borné, kill-switch testé, provenance par décision modulée.
+- **Modulation temporelle versionnée** (`temporal-modulation-0.12.0`),
+  **active par défaut pour les nouvelles instances**, kill-switch
+  conservé, choix explicite on/off à la création pour les ablations.
+  Les instances existantes gardent leur configuration, jamais réécrite
+  en silence. Voir « Le temps causal (0.12) » ci-dessous.
 - **Porte des IA** (`docs/LLM_GATEWAY.md`) : **seules de vraies IA
   entrent dans la machine** — OpenAI-compatible (OpenAI, OpenRouter,
   Groq, Together, LM Studio, Ollama `/v1`), Ollama natif local sans clé,
@@ -129,6 +131,82 @@ pause/reprise.
   modèle introduit » et toute question, décision ou A/B est refusé et
   journalisé plutôt que simulé. **Aucun appel externe sans configuration
   explicite et action de l'opérateur.**
+
+## Le temps causal (0.12)
+
+Directive de Parfait (2026-12-29) : le temps doit imprégner toute la
+machine — identité, histoire, état, comportement — et agir réellement,
+pas seulement être mesuré et journalisé. Critique qui l'a motivée :
+l'effet mémoire était confondu avec un effet de consigne, et le temps
+n'intervenait pas causalement (modulation désactivée, pression 0).
+
+**Mécanisme implémenté** (modulation active ; chaque effet journalisé
+dans le contexte avec ses valeurs, provenance complète) :
+
+- **Portrait temporel de soi** dans le contexte présenté au modèle :
+  née le, âge, mode d'horloge, phase, continuité, durée d'absence,
+  temps depuis la dernière interaction, pression d'échéance effective,
+  identité temporelle comptée depuis le journal (sessions, absences
+  traversées, reprises, interactions, décisions, corrections).
+- **Âge et saillance de chaque mémoire, correction et décision passée**
+  au moment de la décision. Saillance = importance/5 × exp(-âge/tau),
+  tau par type (correction 180 j, préférence 120 j, expérience 90 j,
+  projet 60 j, défaut 45 j) : elle influence sélection et ordre des
+  mémoires dans le contexte. Les corrections persistent plus longtemps
+  que les faits — choix de mécanisme explicite et versionné.
+- **Pression d'échéance calculée** depuis la distance réelle à
+  l'échéance (1 si dépassée, 0 à 7 jours), combinée par maximum avec
+  la pression TDI-002 ; origine et valeur calculée journalisées.
+- **temporal_fit effectif des candidats**, calculé dynamiquement depuis
+  l'état temporel réel (pression, absence) au lieu du seul score statique
+  fourni : charge = 0,7×pression + 0,3×absence/7 j ; horizon =
+  charge×présent + (1-charge)×histoire ; effectif = 0,5×origine +
+  0,5×horizon. Origine et effectif journalisés ; le prompt présente les
+  conséquences temporelles chiffrées par candidat.
+
+**Honnêteté anti-récitation** : la modulation transforme des quantités
+et une représentation ; elle n'ajoute **aucun texte de consigne** dans
+le prompt et ne désigne aucune réponse attendue. Le prompt système est
+inchangé depuis 0.11 (même version, même empreinte) pour garder les
+configurations comparables entre expériences.
+
+**Mécanisme ≠ comportement** : ce qui précède est implémenté et testé.
+Ce que le modèle en fait — hésitation, choix, confiance, justifications
+non récitées, « comportement second étrange » — reste à observer, par
+des expériences qui séparent consigne, histoire et temps (fait sans
+règle / règle sans fait / temps long à contenu figé / ablation de la
+modulation). Un effet observé sous modulation active ne prouve ni
+conscience ni transformation durable : il faut réplications, témoins et
+ablations.
+
+**Compatibilité** : modulation désactivée (anciennes instances, bras
+d'ablation) = représentation 0.11 inchangée. Aucune histoire existante
+n'est réécrite.
+
+**Snapshot de soi temporel** (`self-snapshot-0.12.0`) : l'instance se
+voit elle-même dans son état, réel ou virtuel. Portrait daté et
+journalisé (hashé dans la chaîne) — horloge et âge, phase, continuité,
+absence, pression d'échéance, compteurs, saillance des mémoires
+principales, identité — généré à la demande
+(`POST /api/instances/{id}/self-snapshot`), automatiquement avant
+chaque ask/decide quand la modulation est active et que le bras inclut
+l'histoire (joint au contexte comme données, avec provenance), et
+visible dans l'Observatoire. Chaque snapshot présenté inclut le
+**delta** vs le précédent : temps écoulé, phase, pression, compteurs,
+saillances — percevoir son devenir, pas seulement un état figé.
+Aucune conscience scriptée : représentation de données, aucune
+conclusion écrite par la machine ; les références de l'instance à son
+âge/absence/phase sont des observations à relever.
+
+**Identité et émergence** : le portrait temporel fait partie de
+l'identité présentée au modèle (née le, âge, sessions, absences
+traversées, phase) et visible dans l'Observatoire. Une identité
+comportementale ne peut émerger que de la trajectoire — histoire
+accumulée, saillances qui décroissent différemment selon les types de
+souvenirs, pressions traversées, décisions et corrections journalisées
+— jamais d'un rôle scripté par la machine. La machine donne la
+possibilité et la traçabilité ; si une identité sort, elle se lira dans
+les traces, comparée aux témoins et aux ablations.
 
 ## La Porte des IA — introduire une IA à étudier
 
@@ -257,7 +335,13 @@ intégrité face à qui peut écrire les fichiers.
   d'événements en attente d'une vraie IA. Seul un A/B répété sur un
   modèle réel, comparé au bras présent seul (même modèle), parle du
   modèle étudié — et rien ne parle de conscience.
-- La récupération mémoire est lexicale, pas sémantique.
+- La récupération mémoire est lexicale, pas sémantique ; en 0.12 elle
+  est repondérée par la saillance temporelle (mécanisme explicite, pas
+  un apprentissage).
+- Le temps causal 0.12 est un mécanisme de représentation : il ne
+  démontre pas à lui seul que le temps transforme durablement le
+  comportement indépendamment du contenu des mémoires. C'est l'objet
+  des expériences d'ablation et de séparation consigne/histoire/temps.
 - Effacement vs append-only : la purge complète multi-bases n'est pas
   implémentée (le journal est append-only par conception) ; c'est un
   chantier explicite avant tout usage avec des données personnelles

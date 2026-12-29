@@ -234,9 +234,13 @@ class Equivalent08Tests(RuntimeTestCase):
         finally:
             runtime.close()
 
-    def test_15_modulation_desactivee_par_defaut(self):
+    def test_15_modulation_active_par_defaut_012(self):
+        # 0.12 « Le temps causal » : active par défaut pour les nouvelles
+        # instances ; le kill-switch reste explicite et journalisé.
         runtime = self.make_runtime()
         try:
+            self.assertTrue(runtime.state()["modulation"]["enabled"])
+            runtime.set_modulation(False)
             self.assertFalse(runtime.state()["modulation"]["enabled"])
             decision = runtime.rank_candidates_by_rules("choose", SAFE_RISKY)
             self.assertFalse(decision["is_ai_decision"])
@@ -325,6 +329,7 @@ class LivingRuntimeTests(RuntimeTestCase):
                  "present_relevance": 0.80, "history_relevance": 0.5,
                  "risk": 0.0, "feasibility": 1.0, "temporal_fit": 1.0},
             ]
+            runtime.set_modulation(False)  # ablation explicite (0.12 : ON par défaut)
             off = runtime.rank_candidates_by_rules("choisir", candidates)
             self.assertEqual(off["top_action"], "present")
             runtime.set_modulation(True, max_bonus=0.15)
@@ -340,7 +345,7 @@ class LivingRuntimeTests(RuntimeTestCase):
             again = runtime.rank_candidates_by_rules("choisir", candidates)
             self.assertEqual(again["top_action"], "present")
             types = [e["type"] for e in runtime.history(limit=50)]
-            self.assertEqual(types.count("engine_toggled"), 2)
+            self.assertEqual(types.count("engine_toggled"), 3)
         finally:
             runtime.close()
 

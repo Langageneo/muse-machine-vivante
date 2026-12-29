@@ -101,7 +101,12 @@ class InstanceRegistry:
                         model_version: str = "", demo: bool = False,
                         clock_mode: str = "virtual", start_at: str | None = None,
                         config: dict | None = None,
-                        parent_instance_id: str | None = None) -> dict:
+                        parent_instance_id: str | None = None,
+                        modulation_enabled: bool = True,
+                        modulation_max_bonus: float | None = None) -> dict:
+        # 0.12 : modulation temporelle active par défaut pour les
+        # nouvelles instances ; choix explicite on/off pour les ablations.
+        # Les instances existantes gardent leur configuration.
         if not isinstance(name, str) or not name.strip():
             raise ValueError("name requis")
         if clock_mode not in VirtualClock.MODES:
@@ -152,9 +157,10 @@ class InstanceRegistry:
         clock = VirtualClock(start=start, mode=clock_mode)
         instance_id = str(uuid.uuid4())
         modulation = {
-            "enabled": False,
+            "enabled": bool(modulation_enabled),
             "policy_version": POLICY_VERSION,
-            "max_bonus": DEFAULT_MAX_BONUS,
+            "max_bonus": (DEFAULT_MAX_BONUS if modulation_max_bonus is None
+                          else float(modulation_max_bonus)),
         }
         created_at = clock.now_iso()
         with self._lock:

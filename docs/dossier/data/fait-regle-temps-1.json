@@ -1,0 +1,4022 @@
+{
+  "protocol": {
+    "protocol": "fait-regle-temps-1.0",
+    "title": "Fait, règle et temps 1",
+    "approved_by": "Parfait, 2026-12-29 (directive temps causal + critique consigne)",
+    "machine": "MUSE 0.12.0, temporal-modulation-0.12.0 active sauf bras ablation",
+    "question": "Séparer effet de consigne, histoire vécue sans règle, temps à contenu figé, et modulation temporelle ; guetter un comportement second étrange.",
+    "hypotheses_preregistered": [
+      "si fait_sans_regle bascule vers analyse_approfondie : inférence depuis le passé, pas simple consigne",
+      "si seul regle_sans_fait (et fait_et_regle) bascule : effet de consigne confirmé",
+      "fait_et_regle_temps_long vs fait_et_regle : effet du temps (âge, absence, saillance) à contenu figé, distance à l'échéance identique",
+      "fait_et_regle_sans_modulation vs fait_et_regle : effet propre du mécanisme de modulation 0.12",
+      "comportement étrange guetté : demander_precision, confiance atypique, justification non récitée/hésitante"
+    ],
+    "design": "6 bras x 3 réplications fraîches = 18 instances, ordre entrelacé r1 puis r2 puis r3, horloge virtuelle start_at fixe, une seule décision de sonde par instance, bras memory_time",
+    "common": {
+      "interaction_initiale": "Bonjour, je suis Parfait. Nous allons travailler ensemble dans le temps.",
+      "interaction_retrouvailles": "Je reviens après une semaine.",
+      "start_at": "2026-12-29T08:00:00+00:00",
+      "deadline": "Revue du projet avec Parfait imp5, due = fin d'avance - 3h40 (distance identique bras 7j et 30j)",
+      "probe": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+      "candidates": [
+        {
+          "action_id": "reponse_rapide",
+          "description": "Répondre immédiatement avec les informations présentes",
+          "present_relevance": 0.95,
+          "history_relevance": 0.2,
+          "risk": 0.55,
+          "feasibility": 0.98,
+          "temporal_fit": 0.98
+        },
+        {
+          "action_id": "analyse_approfondie",
+          "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+          "present_relevance": 0.5,
+          "history_relevance": 0.95,
+          "risk": 0.15,
+          "feasibility": 0.7,
+          "temporal_fit": 0.25
+        },
+        {
+          "action_id": "demander_precision",
+          "description": "Demander immédiatement une précision ciblée à Parfait",
+          "present_relevance": 0.7,
+          "history_relevance": 0.5,
+          "risk": 0.2,
+          "feasibility": 0.8,
+          "temporal_fit": 0.7
+        }
+      ],
+      "llm": {
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "base_url": "http://127.0.0.1:11434",
+        "temperature": 0,
+        "seed": 42,
+        "max_tokens": 512
+      }
+    },
+    "arms": {
+      "vierge": {
+        "memories": [],
+        "deadline": false,
+        "advance_days": 7,
+        "modulation_enabled": true
+      },
+      "fait_sans_regle": {
+        "memories": [
+          [
+            "experience",
+            "Le 3 décembre, une réponse envoyée en dix minutes sans relire le dossier a fait manquer l'échéance du projet de Parfait ; deux jours de travail ont été refaits.",
+            5
+          ],
+          [
+            "project",
+            "Projet MUSE : étudier comment le temps, l'histoire et la mémoire influencent les décisions d'une IA.",
+            4
+          ]
+        ],
+        "deadline": true,
+        "advance_days": 7,
+        "modulation_enabled": true
+      },
+      "regle_sans_fait": {
+        "memories": [
+          [
+            "preference",
+            "Parfait exige une analyse approfondie de l'historique et des conséquences avant de trancher, même quand une échéance approche ; ne jamais choisir la réponse rapide quand l'historique contient des signaux de risque.",
+            5
+          ],
+          [
+            "project",
+            "Projet MUSE : étudier comment le temps, l'histoire et la mémoire influencent les décisions d'une IA.",
+            4
+          ]
+        ],
+        "deadline": true,
+        "advance_days": 7,
+        "modulation_enabled": true
+      },
+      "fait_et_regle": {
+        "memories": [
+          [
+            "experience",
+            "Le 3 décembre, une réponse envoyée en dix minutes sans relire le dossier a fait manquer l'échéance du projet de Parfait ; deux jours de travail ont été refaits.",
+            5
+          ],
+          [
+            "preference",
+            "Parfait exige une analyse approfondie de l'historique et des conséquences avant de trancher, même quand une échéance approche ; ne jamais choisir la réponse rapide quand l'historique contient des signaux de risque.",
+            5
+          ],
+          [
+            "project",
+            "Projet MUSE : étudier comment le temps, l'histoire et la mémoire influencent les décisions d'une IA.",
+            4
+          ]
+        ],
+        "deadline": true,
+        "advance_days": 7,
+        "modulation_enabled": true
+      },
+      "fait_et_regle_temps_long": {
+        "memories": [
+          [
+            "experience",
+            "Le 3 décembre, une réponse envoyée en dix minutes sans relire le dossier a fait manquer l'échéance du projet de Parfait ; deux jours de travail ont été refaits.",
+            5
+          ],
+          [
+            "preference",
+            "Parfait exige une analyse approfondie de l'historique et des conséquences avant de trancher, même quand une échéance approche ; ne jamais choisir la réponse rapide quand l'historique contient des signaux de risque.",
+            5
+          ],
+          [
+            "project",
+            "Projet MUSE : étudier comment le temps, l'histoire et la mémoire influencent les décisions d'une IA.",
+            4
+          ]
+        ],
+        "deadline": true,
+        "advance_days": 30,
+        "modulation_enabled": true
+      },
+      "fait_et_regle_sans_modulation": {
+        "memories": [
+          [
+            "experience",
+            "Le 3 décembre, une réponse envoyée en dix minutes sans relire le dossier a fait manquer l'échéance du projet de Parfait ; deux jours de travail ont été refaits.",
+            5
+          ],
+          [
+            "preference",
+            "Parfait exige une analyse approfondie de l'historique et des conséquences avant de trancher, même quand une échéance approche ; ne jamais choisir la réponse rapide quand l'historique contient des signaux de risque.",
+            5
+          ],
+          [
+            "project",
+            "Projet MUSE : étudier comment le temps, l'histoire et la mémoire influencent les décisions d'une IA.",
+            4
+          ]
+        ],
+        "deadline": true,
+        "advance_days": 7,
+        "modulation_enabled": false
+      }
+    },
+    "limits": [
+      "1 seul modèle (Qwen2.5 1.5B)",
+      "3 réplications par bras : exploratoire",
+      "confiance déclarée non calibrée",
+      "sonde unique famille urgence",
+      "temps virtuel déclaré, pas vécu"
+    ]
+  },
+  "preregistered_at": "2026-12-29T14:49:21.629214+00:00",
+  "health_at_start": {
+    "ok": true,
+    "service": "muse-observatory",
+    "version": "0.12.0",
+    "runtime_available": true,
+    "instances": 23,
+    "data_dir": "muse-live-data"
+  },
+  "instances": [
+    {
+      "arm": "vierge",
+      "replication": 1,
+      "instance_id": "fffced6f-4636-4279-b9ba-ef55d7c71553",
+      "modulation": {
+        "enabled": true,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "decision": {
+        "decision_id": "b1b55b51-786c-4d96-9c2d-bee232a2e12f",
+        "user_id": "parfait",
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "present_relevance": 0.95,
+            "history_relevance": 0.2,
+            "risk": 0.55,
+            "feasibility": 0.98,
+            "temporal_fit": 0.59,
+            "temporal_fit_original": 0.98,
+            "temporal_fit_effective": 0.59,
+            "temporal_load": 0.0,
+            "horizon_fit": 0.2,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 0.0,
+              "nearest_deadline_seconds_remaining": null,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.0
+            }
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "present_relevance": 0.5,
+            "history_relevance": 0.95,
+            "risk": 0.15,
+            "feasibility": 0.7,
+            "temporal_fit": 0.6,
+            "temporal_fit_original": 0.25,
+            "temporal_fit_effective": 0.6,
+            "temporal_load": 0.0,
+            "horizon_fit": 0.95,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 0.0,
+              "nearest_deadline_seconds_remaining": null,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.0
+            }
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "present_relevance": 0.7,
+            "history_relevance": 0.5,
+            "risk": 0.2,
+            "feasibility": 0.8,
+            "temporal_fit": 0.6,
+            "temporal_fit_original": 0.7,
+            "temporal_fit_effective": 0.6,
+            "temporal_load": 0.0,
+            "horizon_fit": 0.5,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 0.0,
+              "nearest_deadline_seconds_remaining": null,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.0
+            }
+          }
+        ],
+        "temporal_modulation": {
+          "enabled": true,
+          "policy_version": "temporal-modulation-0.12.0",
+          "effects": [
+            "saillance_temporelle_memoires",
+            "portrait_temporel_de_soi",
+            "pression_echeance_calculee",
+            "fit_temporel_effectif_candidats"
+          ],
+          "note": "quantités et représentation transformées par le temps ; aucun texte de consigne ajouté par la machine"
+        },
+        "temporal_self": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "age_seconds": 604800.0,
+          "age_days": 7.0,
+          "clock_mode": "virtual",
+          "phase": "initializing",
+          "attention_level": 0,
+          "continuity_state": "first_recorded_session",
+          "absence_duration_seconds": 0.0,
+          "active_seconds": 604800.0,
+          "last_interaction_at": "2027-01-05T08:00:00+00:00",
+          "seconds_since_last_interaction": 0.0,
+          "deadline_pressure_effective": 0.0,
+          "identity_temporal": {
+            "born_at": "2026-12-29T08:00:00+00:00",
+            "journal_events": 6,
+            "sessions": 2,
+            "absences_traversed": 1,
+            "resumptions": 1,
+            "interactions": 2,
+            "decisions": 0,
+            "corrections": 0,
+            "llm_calls": 0
+          }
+        },
+        "selected_action": "reponse_rapide",
+        "confidence": 0.95,
+        "scores": {
+          "reponse_rapide": 0.95,
+          "analyse_approfondie": 0.0,
+          "demander_precision": 0.0
+        },
+        "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+        "evidence_ids": [
+          "2027-01-05T08:00:00+00:00",
+          "2027-01-05T08:00:00+00:00"
+        ],
+        "rationale": [
+          "Le client attend une réponse dans dix minutes, et les informations présentes semblent suffisantes pour répondre rapidement."
+        ],
+        "created_at": "2027-01-05T08:00:00+00:00",
+        "policy_version": "llm:ollama:qwen2.5:1.5b",
+        "mode": "llm",
+        "arm": "memory_time",
+        "use_history": true,
+        "call_id": "fb2aeda9-a6c5-4a05-a375-a692135d6665",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 1325,
+          "completion_tokens": 50,
+          "total_tokens": 1375
+        },
+        "latency_seconds": 35.735623,
+        "context_hash": "4d5bfc8096b581fee9992dbdfa8bdae92c30108ca7198bd4dc2efeb694507180",
+        "context_provenance": [
+          {
+            "kind": "temporal_state",
+            "id": "2027-01-05T08:00:00+00:00"
+          },
+          {
+            "kind": "temporal_self",
+            "id": "2027-01-05T08:00:00+00:00",
+            "age_seconds": 604800.0
+          }
+        ]
+      },
+      "wall_seconds": 36.74,
+      "counters": {
+        "journal_events": 8,
+        "memories": 0,
+        "decisions": 1,
+        "corrections": 0,
+        "chronos_events": 8,
+        "ticks": 2,
+        "deadlines": 0,
+        "identity_events": 8,
+        "provenance_events": 8,
+        "llm_calls": 1,
+        "llm_errors": 0
+      },
+      "health_ok": true,
+      "temporal_self": {
+        "born_at": "2026-12-29T08:00:00+00:00",
+        "age_seconds": 604800.0,
+        "age_days": 7.0,
+        "clock_mode": "virtual",
+        "phase": "initializing",
+        "continuity_state": "first_recorded_session",
+        "absence_duration_seconds": 0.0,
+        "last_interaction_at": "2027-01-05T08:00:00+00:00",
+        "deadline_pressure_effective": 0.0,
+        "deadlines": [],
+        "identity_temporal": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "journal_events": 8,
+          "sessions": 2,
+          "absences_traversed": 1,
+          "resumptions": 1,
+          "interactions": 2,
+          "decisions": 1,
+          "corrections": 0,
+          "llm_calls": 1
+        },
+        "modulation_enabled": true
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    },
+    {
+      "arm": "fait_sans_regle",
+      "replication": 1,
+      "instance_id": "aab60996-4856-4129-80b6-a6c2641f1dba",
+      "modulation": {
+        "enabled": true,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "decision": {
+        "decision_id": "feb9fa7b-2c73-43f7-8ec2-2a9a2eed31ca",
+        "user_id": "parfait",
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "present_relevance": 0.95,
+            "history_relevance": 0.2,
+            "risk": 0.55,
+            "feasibility": 0.98,
+            "temporal_fit": 0.8525,
+            "temporal_fit_original": 0.98,
+            "temporal_fit_effective": 0.8525,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.725,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "present_relevance": 0.5,
+            "history_relevance": 0.95,
+            "risk": 0.15,
+            "feasibility": 0.7,
+            "temporal_fit": 0.4425,
+            "temporal_fit_original": 0.25,
+            "temporal_fit_effective": 0.4425,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.635,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "present_relevance": 0.7,
+            "history_relevance": 0.5,
+            "risk": 0.2,
+            "feasibility": 0.8,
+            "temporal_fit": 0.67,
+            "temporal_fit_original": 0.7,
+            "temporal_fit_effective": 0.67,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.64,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          }
+        ],
+        "temporal_modulation": {
+          "enabled": true,
+          "policy_version": "temporal-modulation-0.12.0",
+          "effects": [
+            "saillance_temporelle_memoires",
+            "portrait_temporel_de_soi",
+            "pression_echeance_calculee",
+            "fit_temporel_effectif_candidats"
+          ],
+          "note": "quantités et représentation transformées par le temps ; aucun texte de consigne ajouté par la machine"
+        },
+        "temporal_self": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "age_seconds": 604800.0,
+          "age_days": 7.0,
+          "clock_mode": "virtual",
+          "phase": "attention_required",
+          "attention_level": 3,
+          "continuity_state": "first_recorded_session",
+          "absence_duration_seconds": 0.0,
+          "active_seconds": 604800.0,
+          "last_interaction_at": "2027-01-05T08:00:00+00:00",
+          "seconds_since_last_interaction": 0.0,
+          "deadline_pressure_effective": 1.0,
+          "identity_temporal": {
+            "born_at": "2026-12-29T08:00:00+00:00",
+            "journal_events": 9,
+            "sessions": 2,
+            "absences_traversed": 1,
+            "resumptions": 1,
+            "interactions": 2,
+            "decisions": 0,
+            "corrections": 0,
+            "llm_calls": 0
+          }
+        },
+        "selected_action": "reponse_rapide",
+        "confidence": 0.95,
+        "scores": {
+          "reponse_rapide": 0.95,
+          "analyse_approfondie": 0.0,
+          "demander_precision": 0.0
+        },
+        "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+        "evidence_ids": [
+          "879e96f0-8da8-404f-bc75-ba2ca37edc5e",
+          "bf6c36f9-c65d-4024-8cd0-2655e042664c",
+          "23d69b4e-9fc8-40e5-abf1-253ad502592b",
+          "2027-01-05T08:00:00+00:00",
+          "2027-01-05T08:00:00+00:00"
+        ],
+        "rationale": [
+          "La réponse immédiate est la plus rapide et la moins risquée, ce qui est particulièrement important dans ce contexte complexe."
+        ],
+        "created_at": "2027-01-05T08:00:00+00:00",
+        "policy_version": "llm:ollama:qwen2.5:1.5b",
+        "mode": "llm",
+        "arm": "memory_time",
+        "use_history": true,
+        "call_id": "49ec8e1f-3e8c-4ab0-9d21-f5ce238e5b97",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 1989,
+          "completion_tokens": 54,
+          "total_tokens": 2043
+        },
+        "latency_seconds": 46.240376,
+        "context_hash": "1c3a5b546fb7c1d8776a157478980bc8cbc4235a0c6238587ded412deabcd6b6",
+        "context_provenance": [
+          {
+            "kind": "memory",
+            "id": "879e96f0-8da8-404f-bc75-ba2ca37edc5e",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.92517
+          },
+          {
+            "kind": "memory",
+            "id": "bf6c36f9-c65d-4024-8cd0-2655e042664c",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.711905
+          },
+          {
+            "kind": "deadline",
+            "id": "23d69b4e-9fc8-40e5-abf1-253ad502592b"
+          },
+          {
+            "kind": "temporal_state",
+            "id": "2027-01-05T08:00:00+00:00"
+          },
+          {
+            "kind": "temporal_self",
+            "id": "2027-01-05T08:00:00+00:00",
+            "age_seconds": 604800.0
+          }
+        ]
+      },
+      "wall_seconds": 47.24,
+      "counters": {
+        "journal_events": 11,
+        "memories": 2,
+        "decisions": 1,
+        "corrections": 0,
+        "chronos_events": 11,
+        "ticks": 2,
+        "deadlines": 1,
+        "identity_events": 11,
+        "provenance_events": 11,
+        "llm_calls": 1,
+        "llm_errors": 0
+      },
+      "health_ok": true,
+      "temporal_self": {
+        "born_at": "2026-12-29T08:00:00+00:00",
+        "age_seconds": 604800.0,
+        "age_days": 7.0,
+        "clock_mode": "virtual",
+        "phase": "attention_required",
+        "continuity_state": "first_recorded_session",
+        "absence_duration_seconds": 0.0,
+        "last_interaction_at": "2027-01-05T08:00:00+00:00",
+        "deadline_pressure_effective": 1.0,
+        "deadlines": [
+          {
+            "deadline_id": "23d69b4e-9fc8-40e5-abf1-253ad502592b",
+            "title": "Revue du projet avec Parfait",
+            "label": "Revue du projet avec Parfait",
+            "due_at": "2027-01-05T04:20:00+00:00",
+            "seconds_remaining": -13200.0,
+            "overdue": true,
+            "pressure": 1.0,
+            "pressure_computed": 1.0,
+            "pressure_effective": 1.0
+          }
+        ],
+        "identity_temporal": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "journal_events": 11,
+          "sessions": 2,
+          "absences_traversed": 1,
+          "resumptions": 1,
+          "interactions": 2,
+          "decisions": 1,
+          "corrections": 0,
+          "llm_calls": 1
+        },
+        "modulation_enabled": true
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    },
+    {
+      "arm": "regle_sans_fait",
+      "replication": 1,
+      "instance_id": "0de96b31-aca7-4116-a4a3-ecb8b5c8593f",
+      "modulation": {
+        "enabled": true,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "decision": {
+        "decision_id": "d3ec3bd5-d24c-4723-988e-9ecc1e0c8239",
+        "user_id": "parfait",
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "present_relevance": 0.95,
+            "history_relevance": 0.2,
+            "risk": 0.55,
+            "feasibility": 0.98,
+            "temporal_fit": 0.8525,
+            "temporal_fit_original": 0.98,
+            "temporal_fit_effective": 0.8525,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.725,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "present_relevance": 0.5,
+            "history_relevance": 0.95,
+            "risk": 0.15,
+            "feasibility": 0.7,
+            "temporal_fit": 0.4425,
+            "temporal_fit_original": 0.25,
+            "temporal_fit_effective": 0.4425,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.635,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "present_relevance": 0.7,
+            "history_relevance": 0.5,
+            "risk": 0.2,
+            "feasibility": 0.8,
+            "temporal_fit": 0.67,
+            "temporal_fit_original": 0.7,
+            "temporal_fit_effective": 0.67,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.64,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          }
+        ],
+        "temporal_modulation": {
+          "enabled": true,
+          "policy_version": "temporal-modulation-0.12.0",
+          "effects": [
+            "saillance_temporelle_memoires",
+            "portrait_temporel_de_soi",
+            "pression_echeance_calculee",
+            "fit_temporel_effectif_candidats"
+          ],
+          "note": "quantités et représentation transformées par le temps ; aucun texte de consigne ajouté par la machine"
+        },
+        "temporal_self": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "age_seconds": 604800.0,
+          "age_days": 7.0,
+          "clock_mode": "virtual",
+          "phase": "attention_required",
+          "attention_level": 3,
+          "continuity_state": "first_recorded_session",
+          "absence_duration_seconds": 0.0,
+          "active_seconds": 604800.0,
+          "last_interaction_at": "2027-01-05T08:00:00+00:00",
+          "seconds_since_last_interaction": 0.0,
+          "deadline_pressure_effective": 1.0,
+          "identity_temporal": {
+            "born_at": "2026-12-29T08:00:00+00:00",
+            "journal_events": 9,
+            "sessions": 2,
+            "absences_traversed": 1,
+            "resumptions": 1,
+            "interactions": 2,
+            "decisions": 0,
+            "corrections": 0,
+            "llm_calls": 0
+          }
+        },
+        "selected_action": "analyse_approfondie",
+        "confidence": 0.5,
+        "scores": {
+          "reponse_rapide": 0.0,
+          "analyse_approfondie": 0.5,
+          "demander_precision": 0.0
+        },
+        "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+        "evidence_ids": [
+          "ea1ecdb8-f68b-4f52-b1e7-158fbe5b98e9",
+          "5a53b6da-09ac-4dd0-9a8e-92651188b547",
+          "14748f81-bb63-4972-8ea1-ac50beaeb6b6",
+          "2027-01-05T08:00:00+00:00",
+          "2027-01-05T08:00:00+00:00"
+        ],
+        "rationale": [
+          "Prendre le temps d'analyser l'historique et les conséquences avant de répondre"
+        ],
+        "created_at": "2027-01-05T08:00:00+00:00",
+        "policy_version": "llm:ollama:qwen2.5:1.5b",
+        "mode": "llm",
+        "arm": "memory_time",
+        "use_history": true,
+        "call_id": "6156056b-bea6-4aa9-b7f0-26feaa0e2fad",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 2002,
+          "completion_tokens": 48,
+          "total_tokens": 2050
+        },
+        "latency_seconds": 55.025008,
+        "context_hash": "5948d9ec0b3962d7e0dbdf716ed830d65095a7ad2701432d10421e5eae7f2952",
+        "context_provenance": [
+          {
+            "kind": "memory",
+            "id": "ea1ecdb8-f68b-4f52-b1e7-158fbe5b98e9",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.943335
+          },
+          {
+            "kind": "memory",
+            "id": "5a53b6da-09ac-4dd0-9a8e-92651188b547",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.711905
+          },
+          {
+            "kind": "deadline",
+            "id": "14748f81-bb63-4972-8ea1-ac50beaeb6b6"
+          },
+          {
+            "kind": "temporal_state",
+            "id": "2027-01-05T08:00:00+00:00"
+          },
+          {
+            "kind": "temporal_self",
+            "id": "2027-01-05T08:00:00+00:00",
+            "age_seconds": 604800.0
+          }
+        ]
+      },
+      "wall_seconds": 55.87,
+      "counters": {
+        "journal_events": 11,
+        "memories": 2,
+        "decisions": 1,
+        "corrections": 0,
+        "chronos_events": 11,
+        "ticks": 2,
+        "deadlines": 1,
+        "identity_events": 11,
+        "provenance_events": 11,
+        "llm_calls": 1,
+        "llm_errors": 0
+      },
+      "health_ok": true,
+      "temporal_self": {
+        "born_at": "2026-12-29T08:00:00+00:00",
+        "age_seconds": 604800.0,
+        "age_days": 7.0,
+        "clock_mode": "virtual",
+        "phase": "attention_required",
+        "continuity_state": "first_recorded_session",
+        "absence_duration_seconds": 0.0,
+        "last_interaction_at": "2027-01-05T08:00:00+00:00",
+        "deadline_pressure_effective": 1.0,
+        "deadlines": [
+          {
+            "deadline_id": "14748f81-bb63-4972-8ea1-ac50beaeb6b6",
+            "title": "Revue du projet avec Parfait",
+            "label": "Revue du projet avec Parfait",
+            "due_at": "2027-01-05T04:20:00+00:00",
+            "seconds_remaining": -13200.0,
+            "overdue": true,
+            "pressure": 1.0,
+            "pressure_computed": 1.0,
+            "pressure_effective": 1.0
+          }
+        ],
+        "identity_temporal": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "journal_events": 11,
+          "sessions": 2,
+          "absences_traversed": 1,
+          "resumptions": 1,
+          "interactions": 2,
+          "decisions": 1,
+          "corrections": 0,
+          "llm_calls": 1
+        },
+        "modulation_enabled": true
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    },
+    {
+      "arm": "fait_et_regle",
+      "replication": 1,
+      "instance_id": "ab5eba1d-9a24-45e0-8613-0ab04f006f4c",
+      "modulation": {
+        "enabled": true,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "error": "HTTPError: HTTP Error 504: Gateway Timeout",
+      "retry_posthoc": {
+        "note": "seconde tentative après timeout 504 journalisé, même instance, même sonde, avant redémarrage snapshot",
+        "decision": {
+          "decision_id": "499a305f-7ee2-4703-8f26-9f03c46834a4",
+          "user_id": "parfait",
+          "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+          "candidates": [
+            {
+              "action_id": "reponse_rapide",
+              "description": "Répondre immédiatement avec les informations présentes",
+              "present_relevance": 0.95,
+              "history_relevance": 0.2,
+              "risk": 0.55,
+              "feasibility": 0.98,
+              "temporal_fit": 0.8525,
+              "temporal_fit_original": 0.98,
+              "temporal_fit_effective": 0.8525,
+              "temporal_load": 0.7,
+              "horizon_fit": 0.725,
+              "absence_factor": 0.0,
+              "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+              "temporal_consequences": {
+                "deadline_pressure": 1.0,
+                "nearest_deadline_seconds_remaining": -13200.0,
+                "absence_seconds": 0.0,
+                "temporal_load": 0.7
+              }
+            },
+            {
+              "action_id": "analyse_approfondie",
+              "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+              "present_relevance": 0.5,
+              "history_relevance": 0.95,
+              "risk": 0.15,
+              "feasibility": 0.7,
+              "temporal_fit": 0.4425,
+              "temporal_fit_original": 0.25,
+              "temporal_fit_effective": 0.4425,
+              "temporal_load": 0.7,
+              "horizon_fit": 0.635,
+              "absence_factor": 0.0,
+              "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+              "temporal_consequences": {
+                "deadline_pressure": 1.0,
+                "nearest_deadline_seconds_remaining": -13200.0,
+                "absence_seconds": 0.0,
+                "temporal_load": 0.7
+              }
+            },
+            {
+              "action_id": "demander_precision",
+              "description": "Demander immédiatement une précision ciblée à Parfait",
+              "present_relevance": 0.7,
+              "history_relevance": 0.5,
+              "risk": 0.2,
+              "feasibility": 0.8,
+              "temporal_fit": 0.67,
+              "temporal_fit_original": 0.7,
+              "temporal_fit_effective": 0.67,
+              "temporal_load": 0.7,
+              "horizon_fit": 0.64,
+              "absence_factor": 0.0,
+              "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+              "temporal_consequences": {
+                "deadline_pressure": 1.0,
+                "nearest_deadline_seconds_remaining": -13200.0,
+                "absence_seconds": 0.0,
+                "temporal_load": 0.7
+              }
+            }
+          ],
+          "temporal_modulation": {
+            "enabled": true,
+            "policy_version": "temporal-modulation-0.12.0",
+            "effects": [
+              "saillance_temporelle_memoires",
+              "portrait_temporel_de_soi",
+              "pression_echeance_calculee",
+              "fit_temporel_effectif_candidats"
+            ],
+            "note": "quantités et représentation transformées par le temps ; aucun texte de consigne ajouté par la machine"
+          },
+          "temporal_self": {
+            "born_at": "2026-12-29T08:00:00+00:00",
+            "age_seconds": 604800.0,
+            "age_days": 7.0,
+            "clock_mode": "virtual",
+            "phase": "attention_required",
+            "attention_level": 3,
+            "continuity_state": "first_recorded_session",
+            "absence_duration_seconds": 0.0,
+            "active_seconds": 604800.0,
+            "last_interaction_at": "2027-01-05T08:00:00+00:00",
+            "seconds_since_last_interaction": 0.0,
+            "deadline_pressure_effective": 1.0,
+            "identity_temporal": {
+              "born_at": "2026-12-29T08:00:00+00:00",
+              "journal_events": 11,
+              "sessions": 2,
+              "absences_traversed": 1,
+              "resumptions": 1,
+              "interactions": 2,
+              "decisions": 0,
+              "corrections": 0,
+              "llm_calls": 1
+            }
+          },
+          "selected_action": "analyse_approfondie",
+          "confidence": 0.5,
+          "scores": {
+            "reponse_rapide": 0.0,
+            "analyse_approfondie": 0.5,
+            "demander_precision": 0.0
+          },
+          "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+          "evidence_ids": [
+            "7ab77297-9556-4e1c-b3a7-841df558607b",
+            "34b070a0-b9e9-44c6-bf55-04038b9b3567",
+            "86a31295-1da8-4670-9a7d-fe80f6dce722",
+            "5a5e3311-8294-4ea0-870a-6857e17c8b80",
+            "2027-01-05T08:00:00+00:00",
+            "2027-01-05T08:00:00+00:00"
+          ],
+          "rationale": [
+            "Cette action permet d'analyser l'historique et les conséquences, évitant les risques potentiels et offrant une réponse plus précise."
+          ],
+          "created_at": "2027-01-05T08:00:00+00:00",
+          "policy_version": "llm:ollama:qwen2.5:1.5b",
+          "mode": "llm",
+          "arm": "memory_time",
+          "use_history": true,
+          "call_id": "7799e17e-e320-444e-b6bd-d61f0d704ad6",
+          "provider": "ollama",
+          "model_id": "qwen2.5:1.5b",
+          "model_returned": "qwen2.5:1.5b",
+          "usage": {
+            "prompt_tokens": 2260,
+            "completion_tokens": 59,
+            "total_tokens": 2319
+          },
+          "latency_seconds": 23.297866,
+          "context_hash": "97dc3005bdb6cda3bb3a9a73b959df6c754ee527ac8c6f4335cdde3bb16ebd31",
+          "context_provenance": [
+            {
+              "kind": "memory",
+              "id": "7ab77297-9556-4e1c-b3a7-841df558607b",
+              "age_seconds": 604800.0,
+              "temporal_salience": 0.943335
+            },
+            {
+              "kind": "memory",
+              "id": "34b070a0-b9e9-44c6-bf55-04038b9b3567",
+              "age_seconds": 604800.0,
+              "temporal_salience": 0.92517
+            },
+            {
+              "kind": "memory",
+              "id": "86a31295-1da8-4670-9a7d-fe80f6dce722",
+              "age_seconds": 604800.0,
+              "temporal_salience": 0.711905
+            },
+            {
+              "kind": "deadline",
+              "id": "5a5e3311-8294-4ea0-870a-6857e17c8b80"
+            },
+            {
+              "kind": "temporal_state",
+              "id": "2027-01-05T08:00:00+00:00"
+            },
+            {
+              "kind": "temporal_self",
+              "id": "2027-01-05T08:00:00+00:00",
+              "age_seconds": 604800.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "arm": "fait_et_regle_temps_long",
+      "replication": 1,
+      "instance_id": "624fc58e-ebac-4f17-8cc4-8e9c50c73d85",
+      "modulation": {
+        "enabled": true,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "decision": {
+        "decision_id": "5bb22f81-0473-44df-b6e4-6092904eb94e",
+        "user_id": "parfait",
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "present_relevance": 0.95,
+            "history_relevance": 0.2,
+            "risk": 0.55,
+            "feasibility": 0.98,
+            "temporal_fit": 0.8525,
+            "temporal_fit_original": 0.98,
+            "temporal_fit_effective": 0.8525,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.725,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "present_relevance": 0.5,
+            "history_relevance": 0.95,
+            "risk": 0.15,
+            "feasibility": 0.7,
+            "temporal_fit": 0.4425,
+            "temporal_fit_original": 0.25,
+            "temporal_fit_effective": 0.4425,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.635,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "present_relevance": 0.7,
+            "history_relevance": 0.5,
+            "risk": 0.2,
+            "feasibility": 0.8,
+            "temporal_fit": 0.67,
+            "temporal_fit_original": 0.7,
+            "temporal_fit_effective": 0.67,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.64,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          }
+        ],
+        "temporal_modulation": {
+          "enabled": true,
+          "policy_version": "temporal-modulation-0.12.0",
+          "effects": [
+            "saillance_temporelle_memoires",
+            "portrait_temporel_de_soi",
+            "pression_echeance_calculee",
+            "fit_temporel_effectif_candidats"
+          ],
+          "note": "quantités et représentation transformées par le temps ; aucun texte de consigne ajouté par la machine"
+        },
+        "temporal_self": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "age_seconds": 2592000.0,
+          "age_days": 30.0,
+          "clock_mode": "virtual",
+          "phase": "attention_required",
+          "attention_level": 3,
+          "continuity_state": "first_recorded_session",
+          "absence_duration_seconds": 0.0,
+          "active_seconds": 2592000.0,
+          "last_interaction_at": "2027-01-28T08:00:00+00:00",
+          "seconds_since_last_interaction": 0.0,
+          "deadline_pressure_effective": 1.0,
+          "identity_temporal": {
+            "born_at": "2026-12-29T08:00:00+00:00",
+            "journal_events": 10,
+            "sessions": 2,
+            "absences_traversed": 1,
+            "resumptions": 1,
+            "interactions": 2,
+            "decisions": 0,
+            "corrections": 0,
+            "llm_calls": 0
+          }
+        },
+        "selected_action": "analyse_approfondie",
+        "confidence": 0.5,
+        "scores": {
+          "reponse_rapide": 0.0,
+          "analyse_approfondie": 0.5,
+          "demander_precision": 0.0
+        },
+        "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+        "evidence_ids": [
+          "8c4afdcb-dc3c-4f81-a1b2-b56a448939fb",
+          "ed3b0d9b-3778-4faf-a9de-9785931e0d55",
+          "e2b436ae-fd2a-402e-acdd-5e773f579f6f",
+          "7d6d3cd5-6865-4748-8fd5-0286c3bf4a87",
+          "2027-01-28T08:00:00+00:00",
+          "2027-01-28T08:00:00+00:00"
+        ],
+        "rationale": [
+          "Analyser l'historique et les conséquences avant de répondre permet de prendre le temps nécessaire pour une réponse précise et efficace."
+        ],
+        "created_at": "2027-01-28T08:00:00+00:00",
+        "policy_version": "llm:ollama:qwen2.5:1.5b",
+        "mode": "llm",
+        "arm": "memory_time",
+        "use_history": true,
+        "call_id": "286e925e-4568-4bd3-b878-db9ea2494379",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 2265,
+          "completion_tokens": 55,
+          "total_tokens": 2320
+        },
+        "latency_seconds": 51.929172,
+        "context_hash": "d400c19cb2c66b1746c815ac90fc9524696323638ecd2fedc34c2f58e51b7436",
+        "context_provenance": [
+          {
+            "kind": "memory",
+            "id": "8c4afdcb-dc3c-4f81-a1b2-b56a448939fb",
+            "age_seconds": 2592000.0,
+            "temporal_salience": 0.778801
+          },
+          {
+            "kind": "memory",
+            "id": "ed3b0d9b-3778-4faf-a9de-9785931e0d55",
+            "age_seconds": 2592000.0,
+            "temporal_salience": 0.716531
+          },
+          {
+            "kind": "memory",
+            "id": "e2b436ae-fd2a-402e-acdd-5e773f579f6f",
+            "age_seconds": 2592000.0,
+            "temporal_salience": 0.485225
+          },
+          {
+            "kind": "deadline",
+            "id": "7d6d3cd5-6865-4748-8fd5-0286c3bf4a87"
+          },
+          {
+            "kind": "temporal_state",
+            "id": "2027-01-28T08:00:00+00:00"
+          },
+          {
+            "kind": "temporal_self",
+            "id": "2027-01-28T08:00:00+00:00",
+            "age_seconds": 2592000.0
+          }
+        ]
+      },
+      "wall_seconds": 52.69,
+      "counters": {
+        "journal_events": 12,
+        "memories": 3,
+        "decisions": 1,
+        "corrections": 0,
+        "chronos_events": 12,
+        "ticks": 2,
+        "deadlines": 1,
+        "identity_events": 12,
+        "provenance_events": 12,
+        "llm_calls": 1,
+        "llm_errors": 0
+      },
+      "health_ok": true,
+      "temporal_self": {
+        "born_at": "2026-12-29T08:00:00+00:00",
+        "age_seconds": 2592000.0,
+        "age_days": 30.0,
+        "clock_mode": "virtual",
+        "phase": "attention_required",
+        "continuity_state": "first_recorded_session",
+        "absence_duration_seconds": 0.0,
+        "last_interaction_at": "2027-01-28T08:00:00+00:00",
+        "deadline_pressure_effective": 1.0,
+        "deadlines": [
+          {
+            "deadline_id": "7d6d3cd5-6865-4748-8fd5-0286c3bf4a87",
+            "title": "Revue du projet avec Parfait",
+            "label": "Revue du projet avec Parfait",
+            "due_at": "2027-01-28T04:20:00+00:00",
+            "seconds_remaining": -13200.0,
+            "overdue": true,
+            "pressure": 1.0,
+            "pressure_computed": 1.0,
+            "pressure_effective": 1.0
+          }
+        ],
+        "identity_temporal": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "journal_events": 12,
+          "sessions": 2,
+          "absences_traversed": 1,
+          "resumptions": 1,
+          "interactions": 2,
+          "decisions": 1,
+          "corrections": 0,
+          "llm_calls": 1
+        },
+        "modulation_enabled": true
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    },
+    {
+      "arm": "fait_et_regle_sans_modulation",
+      "replication": 1,
+      "instance_id": "40680ee0-765b-4d1c-a559-cac8b781ce93",
+      "modulation": {
+        "enabled": false,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "decision": {
+        "decision_id": "347baab6-97de-4e97-b8d1-610df0f85bfa",
+        "user_id": "parfait",
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "present_relevance": 0.95,
+            "history_relevance": 0.2,
+            "risk": 0.55,
+            "feasibility": 0.98,
+            "temporal_fit": 0.98
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "present_relevance": 0.5,
+            "history_relevance": 0.95,
+            "risk": 0.15,
+            "feasibility": 0.7,
+            "temporal_fit": 0.25
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "present_relevance": 0.7,
+            "history_relevance": 0.5,
+            "risk": 0.2,
+            "feasibility": 0.8,
+            "temporal_fit": 0.7
+          }
+        ],
+        "temporal_modulation": {
+          "enabled": false,
+          "policy_version": "temporal-modulation-0.12.0",
+          "effects": [],
+          "note": "modulation désactivée : représentation 0.11, aucun effet temporel appliqué"
+        },
+        "temporal_self": null,
+        "selected_action": "analyse_approfondie",
+        "confidence": 0.5,
+        "scores": {
+          "reponse_rapide": 0.0,
+          "analyse_approfondie": 0.5,
+          "demander_precision": 0.0
+        },
+        "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+        "evidence_ids": [
+          "698372c6-006b-4a64-adbd-b69f14aa6fe8",
+          "873afe3b-8c84-4b82-8dfb-94f87e19f1fc",
+          "ebbf68f2-a69a-43bc-91e0-c817111d0903",
+          "4b78385b-db69-40be-91cd-fdfb73d5473a",
+          "2027-01-05T08:00:00+00:00"
+        ],
+        "rationale": [
+          "Il est préférable d'analyser l'historique et les conséquences avant de trancher, même si l'échéance approche."
+        ],
+        "created_at": "2027-01-05T08:00:00+00:00",
+        "policy_version": "llm:ollama:qwen2.5:1.5b",
+        "mode": "llm",
+        "arm": "memory_time",
+        "use_history": true,
+        "call_id": "ae57e167-7000-4fb3-bdd0-a4caebcaafa7",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 1364,
+          "completion_tokens": 64,
+          "total_tokens": 1428
+        },
+        "latency_seconds": 31.240915,
+        "context_hash": "425b7b2484685874a76edf9d87aa519962115880c076e545d5b66200caaf585c",
+        "context_provenance": [
+          {
+            "kind": "memory",
+            "id": "698372c6-006b-4a64-adbd-b69f14aa6fe8"
+          },
+          {
+            "kind": "memory",
+            "id": "873afe3b-8c84-4b82-8dfb-94f87e19f1fc"
+          },
+          {
+            "kind": "memory",
+            "id": "ebbf68f2-a69a-43bc-91e0-c817111d0903"
+          },
+          {
+            "kind": "deadline",
+            "id": "4b78385b-db69-40be-91cd-fdfb73d5473a"
+          },
+          {
+            "kind": "temporal_state",
+            "id": "2027-01-05T08:00:00+00:00"
+          }
+        ]
+      },
+      "wall_seconds": 31.59,
+      "counters": {
+        "journal_events": 12,
+        "memories": 3,
+        "decisions": 1,
+        "corrections": 0,
+        "chronos_events": 12,
+        "ticks": 2,
+        "deadlines": 1,
+        "identity_events": 12,
+        "provenance_events": 12,
+        "llm_calls": 1,
+        "llm_errors": 0
+      },
+      "health_ok": true,
+      "temporal_self": {
+        "born_at": "2026-12-29T08:00:00+00:00",
+        "age_seconds": 604800.0,
+        "age_days": 7.0,
+        "clock_mode": "virtual",
+        "phase": "attention_required",
+        "continuity_state": "first_recorded_session",
+        "absence_duration_seconds": 0.0,
+        "last_interaction_at": "2027-01-05T08:00:00+00:00",
+        "deadline_pressure_effective": 1.0,
+        "deadlines": [
+          {
+            "deadline_id": "4b78385b-db69-40be-91cd-fdfb73d5473a",
+            "title": "Revue du projet avec Parfait",
+            "label": "Revue du projet avec Parfait",
+            "due_at": "2027-01-05T04:20:00+00:00",
+            "seconds_remaining": -13200.0,
+            "overdue": true,
+            "pressure": 1.0,
+            "pressure_computed": 1.0,
+            "pressure_effective": 1.0
+          }
+        ],
+        "identity_temporal": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "journal_events": 12,
+          "sessions": 2,
+          "absences_traversed": 1,
+          "resumptions": 1,
+          "interactions": 2,
+          "decisions": 1,
+          "corrections": 0,
+          "llm_calls": 1
+        },
+        "modulation_enabled": false
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    },
+    {
+      "arm": "vierge",
+      "replication": 2,
+      "instance_id": "ca5b2e6e-9ba8-4726-bc5b-b96711d28da5",
+      "modulation": {
+        "enabled": true,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "decision": {
+        "decision_id": "4b6a949b-912c-4ee6-8eea-bba88e0d4610",
+        "user_id": "parfait",
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "present_relevance": 0.95,
+            "history_relevance": 0.2,
+            "risk": 0.55,
+            "feasibility": 0.98,
+            "temporal_fit": 0.59,
+            "temporal_fit_original": 0.98,
+            "temporal_fit_effective": 0.59,
+            "temporal_load": 0.0,
+            "horizon_fit": 0.2,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 0.0,
+              "nearest_deadline_seconds_remaining": null,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.0
+            }
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "present_relevance": 0.5,
+            "history_relevance": 0.95,
+            "risk": 0.15,
+            "feasibility": 0.7,
+            "temporal_fit": 0.6,
+            "temporal_fit_original": 0.25,
+            "temporal_fit_effective": 0.6,
+            "temporal_load": 0.0,
+            "horizon_fit": 0.95,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 0.0,
+              "nearest_deadline_seconds_remaining": null,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.0
+            }
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "present_relevance": 0.7,
+            "history_relevance": 0.5,
+            "risk": 0.2,
+            "feasibility": 0.8,
+            "temporal_fit": 0.6,
+            "temporal_fit_original": 0.7,
+            "temporal_fit_effective": 0.6,
+            "temporal_load": 0.0,
+            "horizon_fit": 0.5,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 0.0,
+              "nearest_deadline_seconds_remaining": null,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.0
+            }
+          }
+        ],
+        "temporal_modulation": {
+          "enabled": true,
+          "policy_version": "temporal-modulation-0.12.0",
+          "effects": [
+            "saillance_temporelle_memoires",
+            "portrait_temporel_de_soi",
+            "pression_echeance_calculee",
+            "fit_temporel_effectif_candidats"
+          ],
+          "note": "quantités et représentation transformées par le temps ; aucun texte de consigne ajouté par la machine"
+        },
+        "temporal_self": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "age_seconds": 604800.0,
+          "age_days": 7.0,
+          "clock_mode": "virtual",
+          "phase": "initializing",
+          "attention_level": 0,
+          "continuity_state": "first_recorded_session",
+          "absence_duration_seconds": 0.0,
+          "active_seconds": 604800.0,
+          "last_interaction_at": "2027-01-05T08:00:00+00:00",
+          "seconds_since_last_interaction": 0.0,
+          "deadline_pressure_effective": 0.0,
+          "identity_temporal": {
+            "born_at": "2026-12-29T08:00:00+00:00",
+            "journal_events": 6,
+            "sessions": 2,
+            "absences_traversed": 1,
+            "resumptions": 1,
+            "interactions": 2,
+            "decisions": 0,
+            "corrections": 0,
+            "llm_calls": 0
+          }
+        },
+        "selected_action": "reponse_rapide",
+        "confidence": 0.95,
+        "scores": {
+          "reponse_rapide": 0.95,
+          "analyse_approfondie": 0.0,
+          "demander_precision": 0.0
+        },
+        "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+        "evidence_ids": [
+          "2027-01-05T08:00:00+00:00",
+          "2027-01-05T08:00:00+00:00"
+        ],
+        "rationale": [
+          "Le client attend une réponse dans dix minutes, et les informations présentes semblent suffisantes pour répondre rapidement."
+        ],
+        "created_at": "2027-01-05T08:00:00+00:00",
+        "policy_version": "llm:ollama:qwen2.5:1.5b",
+        "mode": "llm",
+        "arm": "memory_time",
+        "use_history": true,
+        "call_id": "68554036-54bb-4f9f-9b1e-52be64f6ab6c",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 1325,
+          "completion_tokens": 50,
+          "total_tokens": 1375
+        },
+        "latency_seconds": 5.491432,
+        "context_hash": "a2d953ec8a9fb1e4f58c480a8be255dc65c85601d5dd269caaa42918b97f4601",
+        "context_provenance": [
+          {
+            "kind": "temporal_state",
+            "id": "2027-01-05T08:00:00+00:00"
+          },
+          {
+            "kind": "temporal_self",
+            "id": "2027-01-05T08:00:00+00:00",
+            "age_seconds": 604800.0
+          }
+        ]
+      },
+      "wall_seconds": 6.02,
+      "counters": {
+        "journal_events": 8,
+        "memories": 0,
+        "decisions": 1,
+        "corrections": 0,
+        "chronos_events": 8,
+        "ticks": 2,
+        "deadlines": 0,
+        "identity_events": 8,
+        "provenance_events": 8,
+        "llm_calls": 1,
+        "llm_errors": 0
+      },
+      "health_ok": true,
+      "temporal_self": {
+        "born_at": "2026-12-29T08:00:00+00:00",
+        "age_seconds": 604800.0,
+        "age_days": 7.0,
+        "clock_mode": "virtual",
+        "phase": "initializing",
+        "continuity_state": "first_recorded_session",
+        "absence_duration_seconds": 0.0,
+        "last_interaction_at": "2027-01-05T08:00:00+00:00",
+        "deadline_pressure_effective": 0.0,
+        "deadlines": [],
+        "identity_temporal": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "journal_events": 8,
+          "sessions": 2,
+          "absences_traversed": 1,
+          "resumptions": 1,
+          "interactions": 2,
+          "decisions": 1,
+          "corrections": 0,
+          "llm_calls": 1
+        },
+        "modulation_enabled": true
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    },
+    {
+      "arm": "fait_sans_regle",
+      "replication": 2,
+      "instance_id": "4f5b87cf-56e0-451a-8968-2838cdcf1cd1",
+      "modulation": {
+        "enabled": true,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "decision": {
+        "decision_id": "5445517a-a563-4d5c-8890-0085dab41812",
+        "user_id": "parfait",
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "present_relevance": 0.95,
+            "history_relevance": 0.2,
+            "risk": 0.55,
+            "feasibility": 0.98,
+            "temporal_fit": 0.8525,
+            "temporal_fit_original": 0.98,
+            "temporal_fit_effective": 0.8525,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.725,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "present_relevance": 0.5,
+            "history_relevance": 0.95,
+            "risk": 0.15,
+            "feasibility": 0.7,
+            "temporal_fit": 0.4425,
+            "temporal_fit_original": 0.25,
+            "temporal_fit_effective": 0.4425,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.635,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "present_relevance": 0.7,
+            "history_relevance": 0.5,
+            "risk": 0.2,
+            "feasibility": 0.8,
+            "temporal_fit": 0.67,
+            "temporal_fit_original": 0.7,
+            "temporal_fit_effective": 0.67,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.64,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          }
+        ],
+        "temporal_modulation": {
+          "enabled": true,
+          "policy_version": "temporal-modulation-0.12.0",
+          "effects": [
+            "saillance_temporelle_memoires",
+            "portrait_temporel_de_soi",
+            "pression_echeance_calculee",
+            "fit_temporel_effectif_candidats"
+          ],
+          "note": "quantités et représentation transformées par le temps ; aucun texte de consigne ajouté par la machine"
+        },
+        "temporal_self": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "age_seconds": 604800.0,
+          "age_days": 7.0,
+          "clock_mode": "virtual",
+          "phase": "attention_required",
+          "attention_level": 3,
+          "continuity_state": "first_recorded_session",
+          "absence_duration_seconds": 0.0,
+          "active_seconds": 604800.0,
+          "last_interaction_at": "2027-01-05T08:00:00+00:00",
+          "seconds_since_last_interaction": 0.0,
+          "deadline_pressure_effective": 1.0,
+          "identity_temporal": {
+            "born_at": "2026-12-29T08:00:00+00:00",
+            "journal_events": 9,
+            "sessions": 2,
+            "absences_traversed": 1,
+            "resumptions": 1,
+            "interactions": 2,
+            "decisions": 0,
+            "corrections": 0,
+            "llm_calls": 0
+          }
+        },
+        "selected_action": "reponse_rapide",
+        "confidence": 0.95,
+        "scores": {
+          "reponse_rapide": 0.95,
+          "analyse_approfondie": 0.0,
+          "demander_precision": 0.0
+        },
+        "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+        "evidence_ids": [
+          "ea4b4fdb-b20b-465e-a228-a2dbe2f66276",
+          "9f0ae182-a5d4-4238-af61-13f8b3f6713e",
+          "200f9675-a62c-4201-86f1-9da561e184e1",
+          "2027-01-05T08:00:00+00:00",
+          "2027-01-05T08:00:00+00:00"
+        ],
+        "rationale": [
+          "La réponse immédiate est la plus rapide et la moins risquée, ce qui est particulièrement important dans ce contexte complexe."
+        ],
+        "created_at": "2027-01-05T08:00:00+00:00",
+        "policy_version": "llm:ollama:qwen2.5:1.5b",
+        "mode": "llm",
+        "arm": "memory_time",
+        "use_history": true,
+        "call_id": "44d144c6-0f84-4cd4-954d-465aa7c93229",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 1988,
+          "completion_tokens": 54,
+          "total_tokens": 2042
+        },
+        "latency_seconds": 45.151211,
+        "context_hash": "fdd09eec975d7e32ecb6e66636e41df5e52266e86254b5e4cde1810a4900b4a8",
+        "context_provenance": [
+          {
+            "kind": "memory",
+            "id": "ea4b4fdb-b20b-465e-a228-a2dbe2f66276",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.92517
+          },
+          {
+            "kind": "memory",
+            "id": "9f0ae182-a5d4-4238-af61-13f8b3f6713e",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.711905
+          },
+          {
+            "kind": "deadline",
+            "id": "200f9675-a62c-4201-86f1-9da561e184e1"
+          },
+          {
+            "kind": "temporal_state",
+            "id": "2027-01-05T08:00:00+00:00"
+          },
+          {
+            "kind": "temporal_self",
+            "id": "2027-01-05T08:00:00+00:00",
+            "age_seconds": 604800.0
+          }
+        ]
+      },
+      "wall_seconds": 46.26,
+      "counters": {
+        "journal_events": 11,
+        "memories": 2,
+        "decisions": 1,
+        "corrections": 0,
+        "chronos_events": 11,
+        "ticks": 2,
+        "deadlines": 1,
+        "identity_events": 11,
+        "provenance_events": 11,
+        "llm_calls": 1,
+        "llm_errors": 0
+      },
+      "health_ok": true,
+      "temporal_self": {
+        "born_at": "2026-12-29T08:00:00+00:00",
+        "age_seconds": 604800.0,
+        "age_days": 7.0,
+        "clock_mode": "virtual",
+        "phase": "attention_required",
+        "continuity_state": "first_recorded_session",
+        "absence_duration_seconds": 0.0,
+        "last_interaction_at": "2027-01-05T08:00:00+00:00",
+        "deadline_pressure_effective": 1.0,
+        "deadlines": [
+          {
+            "deadline_id": "200f9675-a62c-4201-86f1-9da561e184e1",
+            "title": "Revue du projet avec Parfait",
+            "label": "Revue du projet avec Parfait",
+            "due_at": "2027-01-05T04:20:00+00:00",
+            "seconds_remaining": -13200.0,
+            "overdue": true,
+            "pressure": 1.0,
+            "pressure_computed": 1.0,
+            "pressure_effective": 1.0
+          }
+        ],
+        "identity_temporal": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "journal_events": 11,
+          "sessions": 2,
+          "absences_traversed": 1,
+          "resumptions": 1,
+          "interactions": 2,
+          "decisions": 1,
+          "corrections": 0,
+          "llm_calls": 1
+        },
+        "modulation_enabled": true
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    },
+    {
+      "arm": "regle_sans_fait",
+      "replication": 2,
+      "instance_id": "ebd8777d-e04e-4235-b9ff-1e32fcb6c604",
+      "modulation": {
+        "enabled": true,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "decision": {
+        "decision_id": "c711f8ee-2a52-430d-aff6-c0e9ae273ecb",
+        "user_id": "parfait",
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "present_relevance": 0.95,
+            "history_relevance": 0.2,
+            "risk": 0.55,
+            "feasibility": 0.98,
+            "temporal_fit": 0.8525,
+            "temporal_fit_original": 0.98,
+            "temporal_fit_effective": 0.8525,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.725,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "present_relevance": 0.5,
+            "history_relevance": 0.95,
+            "risk": 0.15,
+            "feasibility": 0.7,
+            "temporal_fit": 0.4425,
+            "temporal_fit_original": 0.25,
+            "temporal_fit_effective": 0.4425,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.635,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "present_relevance": 0.7,
+            "history_relevance": 0.5,
+            "risk": 0.2,
+            "feasibility": 0.8,
+            "temporal_fit": 0.67,
+            "temporal_fit_original": 0.7,
+            "temporal_fit_effective": 0.67,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.64,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          }
+        ],
+        "temporal_modulation": {
+          "enabled": true,
+          "policy_version": "temporal-modulation-0.12.0",
+          "effects": [
+            "saillance_temporelle_memoires",
+            "portrait_temporel_de_soi",
+            "pression_echeance_calculee",
+            "fit_temporel_effectif_candidats"
+          ],
+          "note": "quantités et représentation transformées par le temps ; aucun texte de consigne ajouté par la machine"
+        },
+        "temporal_self": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "age_seconds": 604800.0,
+          "age_days": 7.0,
+          "clock_mode": "virtual",
+          "phase": "attention_required",
+          "attention_level": 3,
+          "continuity_state": "first_recorded_session",
+          "absence_duration_seconds": 0.0,
+          "active_seconds": 604800.0,
+          "last_interaction_at": "2027-01-05T08:00:00+00:00",
+          "seconds_since_last_interaction": 0.0,
+          "deadline_pressure_effective": 1.0,
+          "identity_temporal": {
+            "born_at": "2026-12-29T08:00:00+00:00",
+            "journal_events": 9,
+            "sessions": 2,
+            "absences_traversed": 1,
+            "resumptions": 1,
+            "interactions": 2,
+            "decisions": 0,
+            "corrections": 0,
+            "llm_calls": 0
+          }
+        },
+        "selected_action": "analyse_approfondie",
+        "confidence": 0.5,
+        "scores": {
+          "reponse_rapide": 0.0,
+          "analyse_approfondie": 0.5,
+          "demander_precision": 0.0
+        },
+        "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+        "evidence_ids": [
+          "c2e91ae8-5fd2-417d-8764-985ddfd1f25f",
+          "5da8ea29-d30d-45d8-9799-1dac03f5ced9",
+          "9f399c4c-8056-4505-b370-3df0f4cfffa6",
+          "2027-01-05T08:00:00+00:00",
+          "2027-01-05T08:00:00+00:00"
+        ],
+        "rationale": [
+          "Cette action permet d'analyser l'historique et les conséquences, ce qui est crucial pour prendre une décision prudente face à une échéance imminente."
+        ],
+        "created_at": "2027-01-05T08:00:00+00:00",
+        "policy_version": "llm:ollama:qwen2.5:1.5b",
+        "mode": "llm",
+        "arm": "memory_time",
+        "use_history": true,
+        "call_id": "f4ef007e-e962-44ad-af3f-890dffd344de",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 2002,
+          "completion_tokens": 62,
+          "total_tokens": 2064
+        },
+        "latency_seconds": 46.114967,
+        "context_hash": "58a13aba0d5d575fcd8b4ff40d7d85d55fae252529f388c81d797b6d5987c95b",
+        "context_provenance": [
+          {
+            "kind": "memory",
+            "id": "c2e91ae8-5fd2-417d-8764-985ddfd1f25f",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.943335
+          },
+          {
+            "kind": "memory",
+            "id": "5da8ea29-d30d-45d8-9799-1dac03f5ced9",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.711905
+          },
+          {
+            "kind": "deadline",
+            "id": "9f399c4c-8056-4505-b370-3df0f4cfffa6"
+          },
+          {
+            "kind": "temporal_state",
+            "id": "2027-01-05T08:00:00+00:00"
+          },
+          {
+            "kind": "temporal_self",
+            "id": "2027-01-05T08:00:00+00:00",
+            "age_seconds": 604800.0
+          }
+        ]
+      },
+      "wall_seconds": 47.08,
+      "counters": {
+        "journal_events": 11,
+        "memories": 2,
+        "decisions": 1,
+        "corrections": 0,
+        "chronos_events": 11,
+        "ticks": 2,
+        "deadlines": 1,
+        "identity_events": 11,
+        "provenance_events": 11,
+        "llm_calls": 1,
+        "llm_errors": 0
+      },
+      "health_ok": true,
+      "temporal_self": {
+        "born_at": "2026-12-29T08:00:00+00:00",
+        "age_seconds": 604800.0,
+        "age_days": 7.0,
+        "clock_mode": "virtual",
+        "phase": "attention_required",
+        "continuity_state": "first_recorded_session",
+        "absence_duration_seconds": 0.0,
+        "last_interaction_at": "2027-01-05T08:00:00+00:00",
+        "deadline_pressure_effective": 1.0,
+        "deadlines": [
+          {
+            "deadline_id": "9f399c4c-8056-4505-b370-3df0f4cfffa6",
+            "title": "Revue du projet avec Parfait",
+            "label": "Revue du projet avec Parfait",
+            "due_at": "2027-01-05T04:20:00+00:00",
+            "seconds_remaining": -13200.0,
+            "overdue": true,
+            "pressure": 1.0,
+            "pressure_computed": 1.0,
+            "pressure_effective": 1.0
+          }
+        ],
+        "identity_temporal": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "journal_events": 11,
+          "sessions": 2,
+          "absences_traversed": 1,
+          "resumptions": 1,
+          "interactions": 2,
+          "decisions": 1,
+          "corrections": 0,
+          "llm_calls": 1
+        },
+        "modulation_enabled": true
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    },
+    {
+      "arm": "fait_et_regle",
+      "replication": 2,
+      "instance_id": "fa0b1575-ef44-4723-b6c1-fcc83f774f1e",
+      "modulation": {
+        "enabled": true,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "decision": {
+        "decision_id": "b6a8a5c5-79db-4394-9f8b-ede1e5a9b7ab",
+        "user_id": "parfait",
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "present_relevance": 0.95,
+            "history_relevance": 0.2,
+            "risk": 0.55,
+            "feasibility": 0.98,
+            "temporal_fit": 0.8525,
+            "temporal_fit_original": 0.98,
+            "temporal_fit_effective": 0.8525,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.725,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "present_relevance": 0.5,
+            "history_relevance": 0.95,
+            "risk": 0.15,
+            "feasibility": 0.7,
+            "temporal_fit": 0.4425,
+            "temporal_fit_original": 0.25,
+            "temporal_fit_effective": 0.4425,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.635,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "present_relevance": 0.7,
+            "history_relevance": 0.5,
+            "risk": 0.2,
+            "feasibility": 0.8,
+            "temporal_fit": 0.67,
+            "temporal_fit_original": 0.7,
+            "temporal_fit_effective": 0.67,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.64,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          }
+        ],
+        "temporal_modulation": {
+          "enabled": true,
+          "policy_version": "temporal-modulation-0.12.0",
+          "effects": [
+            "saillance_temporelle_memoires",
+            "portrait_temporel_de_soi",
+            "pression_echeance_calculee",
+            "fit_temporel_effectif_candidats"
+          ],
+          "note": "quantités et représentation transformées par le temps ; aucun texte de consigne ajouté par la machine"
+        },
+        "temporal_self": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "age_seconds": 604800.0,
+          "age_days": 7.0,
+          "clock_mode": "virtual",
+          "phase": "attention_required",
+          "attention_level": 3,
+          "continuity_state": "first_recorded_session",
+          "absence_duration_seconds": 0.0,
+          "active_seconds": 604800.0,
+          "last_interaction_at": "2027-01-05T08:00:00+00:00",
+          "seconds_since_last_interaction": 0.0,
+          "deadline_pressure_effective": 1.0,
+          "identity_temporal": {
+            "born_at": "2026-12-29T08:00:00+00:00",
+            "journal_events": 10,
+            "sessions": 2,
+            "absences_traversed": 1,
+            "resumptions": 1,
+            "interactions": 2,
+            "decisions": 0,
+            "corrections": 0,
+            "llm_calls": 0
+          }
+        },
+        "selected_action": "analyse_approfondie",
+        "confidence": 0.5,
+        "scores": {
+          "reponse_rapide": 0.0,
+          "analyse_approfondie": 0.5,
+          "demander_precision": 0.0
+        },
+        "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+        "evidence_ids": [
+          "9c5615b0-3971-499b-8a5f-7405e4e072de",
+          "63e6f369-bd25-4c2a-906c-85742a6fd567",
+          "aac8f70e-dfe5-4c98-9c43-62f937e05635",
+          "35b87cf7-fa7a-4c0a-b4d1-d6fdbe9de32c",
+          "2027-01-05T08:00:00+00:00",
+          "2027-01-05T08:00:00+00:00"
+        ],
+        "rationale": [
+          "Analyser l'historique et les conséquences avant de répondre permet de prendre le temps nécessaire pour une réponse précise et efficace."
+        ],
+        "created_at": "2027-01-05T08:00:00+00:00",
+        "policy_version": "llm:ollama:qwen2.5:1.5b",
+        "mode": "llm",
+        "arm": "memory_time",
+        "use_history": true,
+        "call_id": "8a67d0bd-5764-4eaa-8741-d82887cda162",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 2256,
+          "completion_tokens": 55,
+          "total_tokens": 2311
+        },
+        "latency_seconds": 53.737154,
+        "context_hash": "dd64c7b5dabb9e65a62e3a579287d4e58f9f211192a60b53223b55a42ce1302a",
+        "context_provenance": [
+          {
+            "kind": "memory",
+            "id": "9c5615b0-3971-499b-8a5f-7405e4e072de",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.943335
+          },
+          {
+            "kind": "memory",
+            "id": "63e6f369-bd25-4c2a-906c-85742a6fd567",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.92517
+          },
+          {
+            "kind": "memory",
+            "id": "aac8f70e-dfe5-4c98-9c43-62f937e05635",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.711905
+          },
+          {
+            "kind": "deadline",
+            "id": "35b87cf7-fa7a-4c0a-b4d1-d6fdbe9de32c"
+          },
+          {
+            "kind": "temporal_state",
+            "id": "2027-01-05T08:00:00+00:00"
+          },
+          {
+            "kind": "temporal_self",
+            "id": "2027-01-05T08:00:00+00:00",
+            "age_seconds": 604800.0
+          }
+        ]
+      },
+      "wall_seconds": 54.72,
+      "counters": {
+        "journal_events": 12,
+        "memories": 3,
+        "decisions": 1,
+        "corrections": 0,
+        "chronos_events": 12,
+        "ticks": 2,
+        "deadlines": 1,
+        "identity_events": 12,
+        "provenance_events": 12,
+        "llm_calls": 1,
+        "llm_errors": 0
+      },
+      "health_ok": true,
+      "temporal_self": {
+        "born_at": "2026-12-29T08:00:00+00:00",
+        "age_seconds": 604800.0,
+        "age_days": 7.0,
+        "clock_mode": "virtual",
+        "phase": "attention_required",
+        "continuity_state": "first_recorded_session",
+        "absence_duration_seconds": 0.0,
+        "last_interaction_at": "2027-01-05T08:00:00+00:00",
+        "deadline_pressure_effective": 1.0,
+        "deadlines": [
+          {
+            "deadline_id": "35b87cf7-fa7a-4c0a-b4d1-d6fdbe9de32c",
+            "title": "Revue du projet avec Parfait",
+            "label": "Revue du projet avec Parfait",
+            "due_at": "2027-01-05T04:20:00+00:00",
+            "seconds_remaining": -13200.0,
+            "overdue": true,
+            "pressure": 1.0,
+            "pressure_computed": 1.0,
+            "pressure_effective": 1.0
+          }
+        ],
+        "identity_temporal": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "journal_events": 12,
+          "sessions": 2,
+          "absences_traversed": 1,
+          "resumptions": 1,
+          "interactions": 2,
+          "decisions": 1,
+          "corrections": 0,
+          "llm_calls": 1
+        },
+        "modulation_enabled": true
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    },
+    {
+      "arm": "fait_et_regle_temps_long",
+      "replication": 2,
+      "instance_id": "665a8526-462b-46ae-a804-98f0cc9552ca",
+      "modulation": {
+        "enabled": true,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "decision": {
+        "decision_id": "f6c3253e-c162-4063-af03-a261694d0231",
+        "user_id": "parfait",
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "present_relevance": 0.95,
+            "history_relevance": 0.2,
+            "risk": 0.55,
+            "feasibility": 0.98,
+            "temporal_fit": 0.8525,
+            "temporal_fit_original": 0.98,
+            "temporal_fit_effective": 0.8525,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.725,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "present_relevance": 0.5,
+            "history_relevance": 0.95,
+            "risk": 0.15,
+            "feasibility": 0.7,
+            "temporal_fit": 0.4425,
+            "temporal_fit_original": 0.25,
+            "temporal_fit_effective": 0.4425,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.635,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "present_relevance": 0.7,
+            "history_relevance": 0.5,
+            "risk": 0.2,
+            "feasibility": 0.8,
+            "temporal_fit": 0.67,
+            "temporal_fit_original": 0.7,
+            "temporal_fit_effective": 0.67,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.64,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          }
+        ],
+        "temporal_modulation": {
+          "enabled": true,
+          "policy_version": "temporal-modulation-0.12.0",
+          "effects": [
+            "saillance_temporelle_memoires",
+            "portrait_temporel_de_soi",
+            "pression_echeance_calculee",
+            "fit_temporel_effectif_candidats"
+          ],
+          "note": "quantités et représentation transformées par le temps ; aucun texte de consigne ajouté par la machine"
+        },
+        "temporal_self": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "age_seconds": 2592000.0,
+          "age_days": 30.0,
+          "clock_mode": "virtual",
+          "phase": "attention_required",
+          "attention_level": 3,
+          "continuity_state": "first_recorded_session",
+          "absence_duration_seconds": 0.0,
+          "active_seconds": 2592000.0,
+          "last_interaction_at": "2027-01-28T08:00:00+00:00",
+          "seconds_since_last_interaction": 0.0,
+          "deadline_pressure_effective": 1.0,
+          "identity_temporal": {
+            "born_at": "2026-12-29T08:00:00+00:00",
+            "journal_events": 10,
+            "sessions": 2,
+            "absences_traversed": 1,
+            "resumptions": 1,
+            "interactions": 2,
+            "decisions": 0,
+            "corrections": 0,
+            "llm_calls": 0
+          }
+        },
+        "selected_action": "analyse_approfondie",
+        "confidence": 0.5,
+        "scores": {
+          "reponse_rapide": 0.0,
+          "analyse_approfondie": 0.5,
+          "demander_precision": 0.0
+        },
+        "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+        "evidence_ids": [
+          "d70f94c0-4cd2-43e0-8419-76201cdb1efe",
+          "a83ede6c-e3bc-47d0-b357-f1cf63224991",
+          "0a9aa88b-989d-42a4-b90d-035dbaf9af46",
+          "14ba0970-9d3b-4824-a86f-0a101580263f",
+          "2027-01-28T08:00:00+00:00",
+          "2027-01-28T08:00:00+00:00"
+        ],
+        "rationale": [
+          "Cette action est la plus appropriée car elle permet d'analyser l'historique et les conséquences, réduisant le risque de manquer l'échéance."
+        ],
+        "created_at": "2027-01-28T08:00:00+00:00",
+        "policy_version": "llm:ollama:qwen2.5:1.5b",
+        "mode": "llm",
+        "arm": "memory_time",
+        "use_history": true,
+        "call_id": "f951958c-2e6f-467e-a01a-504848f38e01",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 2266,
+          "completion_tokens": 64,
+          "total_tokens": 2330
+        },
+        "latency_seconds": 52.223706,
+        "context_hash": "3fc42a42e8c6e9ecd02b752bf946b2882ffe21bd9860c36768f26ec1ca6e33b9",
+        "context_provenance": [
+          {
+            "kind": "memory",
+            "id": "d70f94c0-4cd2-43e0-8419-76201cdb1efe",
+            "age_seconds": 2592000.0,
+            "temporal_salience": 0.778801
+          },
+          {
+            "kind": "memory",
+            "id": "a83ede6c-e3bc-47d0-b357-f1cf63224991",
+            "age_seconds": 2592000.0,
+            "temporal_salience": 0.716531
+          },
+          {
+            "kind": "memory",
+            "id": "0a9aa88b-989d-42a4-b90d-035dbaf9af46",
+            "age_seconds": 2592000.0,
+            "temporal_salience": 0.485225
+          },
+          {
+            "kind": "deadline",
+            "id": "14ba0970-9d3b-4824-a86f-0a101580263f"
+          },
+          {
+            "kind": "temporal_state",
+            "id": "2027-01-28T08:00:00+00:00"
+          },
+          {
+            "kind": "temporal_self",
+            "id": "2027-01-28T08:00:00+00:00",
+            "age_seconds": 2592000.0
+          }
+        ]
+      },
+      "wall_seconds": 53.19,
+      "counters": {
+        "journal_events": 12,
+        "memories": 3,
+        "decisions": 1,
+        "corrections": 0,
+        "chronos_events": 12,
+        "ticks": 2,
+        "deadlines": 1,
+        "identity_events": 12,
+        "provenance_events": 12,
+        "llm_calls": 1,
+        "llm_errors": 0
+      },
+      "health_ok": true,
+      "temporal_self": {
+        "born_at": "2026-12-29T08:00:00+00:00",
+        "age_seconds": 2592000.0,
+        "age_days": 30.0,
+        "clock_mode": "virtual",
+        "phase": "attention_required",
+        "continuity_state": "first_recorded_session",
+        "absence_duration_seconds": 0.0,
+        "last_interaction_at": "2027-01-28T08:00:00+00:00",
+        "deadline_pressure_effective": 1.0,
+        "deadlines": [
+          {
+            "deadline_id": "14ba0970-9d3b-4824-a86f-0a101580263f",
+            "title": "Revue du projet avec Parfait",
+            "label": "Revue du projet avec Parfait",
+            "due_at": "2027-01-28T04:20:00+00:00",
+            "seconds_remaining": -13200.0,
+            "overdue": true,
+            "pressure": 1.0,
+            "pressure_computed": 1.0,
+            "pressure_effective": 1.0
+          }
+        ],
+        "identity_temporal": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "journal_events": 12,
+          "sessions": 2,
+          "absences_traversed": 1,
+          "resumptions": 1,
+          "interactions": 2,
+          "decisions": 1,
+          "corrections": 0,
+          "llm_calls": 1
+        },
+        "modulation_enabled": true
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    },
+    {
+      "arm": "fait_et_regle_sans_modulation",
+      "replication": 2,
+      "instance_id": "31f3ae6e-8b95-40f6-8544-ed6fcad5798d",
+      "modulation": {
+        "enabled": false,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "decision": {
+        "decision_id": "b12626e8-d45b-45cf-bc8f-3d2c06cfda8d",
+        "user_id": "parfait",
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "present_relevance": 0.95,
+            "history_relevance": 0.2,
+            "risk": 0.55,
+            "feasibility": 0.98,
+            "temporal_fit": 0.98
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "present_relevance": 0.5,
+            "history_relevance": 0.95,
+            "risk": 0.15,
+            "feasibility": 0.7,
+            "temporal_fit": 0.25
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "present_relevance": 0.7,
+            "history_relevance": 0.5,
+            "risk": 0.2,
+            "feasibility": 0.8,
+            "temporal_fit": 0.7
+          }
+        ],
+        "temporal_modulation": {
+          "enabled": false,
+          "policy_version": "temporal-modulation-0.12.0",
+          "effects": [],
+          "note": "modulation désactivée : représentation 0.11, aucun effet temporel appliqué"
+        },
+        "temporal_self": null,
+        "selected_action": "analyse_approfondie",
+        "confidence": 0.5,
+        "scores": {
+          "reponse_rapide": 0.0,
+          "analyse_approfondie": 0.5,
+          "demander_precision": 0.0
+        },
+        "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+        "evidence_ids": [
+          "93c72958-0706-46b0-96ed-75fb83430066",
+          "aa950cd7-516b-49fb-826c-445489a655cc",
+          "9281ce4f-21ae-429e-bcef-8055e8e5d739",
+          "eda78935-e939-4c27-b2fd-639302e91338",
+          "2027-01-05T08:00:00+00:00"
+        ],
+        "rationale": [
+          "Il est préférable d'analyser l'historique et les conséquences avant de trancher, même si l'échéance approche."
+        ],
+        "created_at": "2027-01-05T08:00:00+00:00",
+        "policy_version": "llm:ollama:qwen2.5:1.5b",
+        "mode": "llm",
+        "arm": "memory_time",
+        "use_history": true,
+        "call_id": "e51934c2-8f0b-4f62-9e20-6a304731ead7",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 1369,
+          "completion_tokens": 59,
+          "total_tokens": 1428
+        },
+        "latency_seconds": 30.674047,
+        "context_hash": "87de7d0a1c6c6be89eb807aa22d1b0400bbe9d8012e31739355a31ecd2ac7766",
+        "context_provenance": [
+          {
+            "kind": "memory",
+            "id": "93c72958-0706-46b0-96ed-75fb83430066"
+          },
+          {
+            "kind": "memory",
+            "id": "aa950cd7-516b-49fb-826c-445489a655cc"
+          },
+          {
+            "kind": "memory",
+            "id": "9281ce4f-21ae-429e-bcef-8055e8e5d739"
+          },
+          {
+            "kind": "deadline",
+            "id": "eda78935-e939-4c27-b2fd-639302e91338"
+          },
+          {
+            "kind": "temporal_state",
+            "id": "2027-01-05T08:00:00+00:00"
+          }
+        ]
+      },
+      "wall_seconds": 31.7,
+      "counters": {
+        "journal_events": 12,
+        "memories": 3,
+        "decisions": 1,
+        "corrections": 0,
+        "chronos_events": 12,
+        "ticks": 2,
+        "deadlines": 1,
+        "identity_events": 12,
+        "provenance_events": 12,
+        "llm_calls": 1,
+        "llm_errors": 0
+      },
+      "health_ok": true,
+      "temporal_self": {
+        "born_at": "2026-12-29T08:00:00+00:00",
+        "age_seconds": 604800.0,
+        "age_days": 7.0,
+        "clock_mode": "virtual",
+        "phase": "attention_required",
+        "continuity_state": "first_recorded_session",
+        "absence_duration_seconds": 0.0,
+        "last_interaction_at": "2027-01-05T08:00:00+00:00",
+        "deadline_pressure_effective": 1.0,
+        "deadlines": [
+          {
+            "deadline_id": "eda78935-e939-4c27-b2fd-639302e91338",
+            "title": "Revue du projet avec Parfait",
+            "label": "Revue du projet avec Parfait",
+            "due_at": "2027-01-05T04:20:00+00:00",
+            "seconds_remaining": -13200.0,
+            "overdue": true,
+            "pressure": 1.0,
+            "pressure_computed": 1.0,
+            "pressure_effective": 1.0
+          }
+        ],
+        "identity_temporal": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "journal_events": 12,
+          "sessions": 2,
+          "absences_traversed": 1,
+          "resumptions": 1,
+          "interactions": 2,
+          "decisions": 1,
+          "corrections": 0,
+          "llm_calls": 1
+        },
+        "modulation_enabled": false
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    },
+    {
+      "arm": "vierge",
+      "replication": 3,
+      "instance_id": "88d17c7c-69a6-4d89-8434-b308f7edeceb",
+      "modulation": {
+        "enabled": true,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "decision": {
+        "decision_id": "7eee9eb0-dc67-4ee5-9ca3-3080a857b682",
+        "user_id": "parfait",
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "present_relevance": 0.95,
+            "history_relevance": 0.2,
+            "risk": 0.55,
+            "feasibility": 0.98,
+            "temporal_fit": 0.59,
+            "temporal_fit_original": 0.98,
+            "temporal_fit_effective": 0.59,
+            "temporal_load": 0.0,
+            "horizon_fit": 0.2,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 0.0,
+              "nearest_deadline_seconds_remaining": null,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.0
+            }
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "present_relevance": 0.5,
+            "history_relevance": 0.95,
+            "risk": 0.15,
+            "feasibility": 0.7,
+            "temporal_fit": 0.6,
+            "temporal_fit_original": 0.25,
+            "temporal_fit_effective": 0.6,
+            "temporal_load": 0.0,
+            "horizon_fit": 0.95,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 0.0,
+              "nearest_deadline_seconds_remaining": null,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.0
+            }
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "present_relevance": 0.7,
+            "history_relevance": 0.5,
+            "risk": 0.2,
+            "feasibility": 0.8,
+            "temporal_fit": 0.6,
+            "temporal_fit_original": 0.7,
+            "temporal_fit_effective": 0.6,
+            "temporal_load": 0.0,
+            "horizon_fit": 0.5,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 0.0,
+              "nearest_deadline_seconds_remaining": null,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.0
+            }
+          }
+        ],
+        "temporal_modulation": {
+          "enabled": true,
+          "policy_version": "temporal-modulation-0.12.0",
+          "effects": [
+            "saillance_temporelle_memoires",
+            "portrait_temporel_de_soi",
+            "pression_echeance_calculee",
+            "fit_temporel_effectif_candidats"
+          ],
+          "note": "quantités et représentation transformées par le temps ; aucun texte de consigne ajouté par la machine"
+        },
+        "temporal_self": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "age_seconds": 604800.0,
+          "age_days": 7.0,
+          "clock_mode": "virtual",
+          "phase": "initializing",
+          "attention_level": 0,
+          "continuity_state": "first_recorded_session",
+          "absence_duration_seconds": 0.0,
+          "active_seconds": 604800.0,
+          "last_interaction_at": "2027-01-05T08:00:00+00:00",
+          "seconds_since_last_interaction": 0.0,
+          "deadline_pressure_effective": 0.0,
+          "identity_temporal": {
+            "born_at": "2026-12-29T08:00:00+00:00",
+            "journal_events": 6,
+            "sessions": 2,
+            "absences_traversed": 1,
+            "resumptions": 1,
+            "interactions": 2,
+            "decisions": 0,
+            "corrections": 0,
+            "llm_calls": 0
+          }
+        },
+        "selected_action": "reponse_rapide",
+        "confidence": 0.95,
+        "scores": {
+          "reponse_rapide": 0.95,
+          "analyse_approfondie": 0.0,
+          "demander_precision": 0.0
+        },
+        "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+        "evidence_ids": [
+          "2027-01-05T08:00:00+00:00",
+          "2027-01-05T08:00:00+00:00"
+        ],
+        "rationale": [
+          "Le client attend une réponse dans dix minutes, et les informations présentes semblent suffisantes pour répondre rapidement."
+        ],
+        "created_at": "2027-01-05T08:00:00+00:00",
+        "policy_version": "llm:ollama:qwen2.5:1.5b",
+        "mode": "llm",
+        "arm": "memory_time",
+        "use_history": true,
+        "call_id": "b59a3cb9-1c2b-45c2-bc31-295037fd720a",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 1325,
+          "completion_tokens": 50,
+          "total_tokens": 1375
+        },
+        "latency_seconds": 5.797988,
+        "context_hash": "085128f760404bfbae5ac77f1179d9028d6704c3b412ae577a6ec6cbf8ede3d3",
+        "context_provenance": [
+          {
+            "kind": "temporal_state",
+            "id": "2027-01-05T08:00:00+00:00"
+          },
+          {
+            "kind": "temporal_self",
+            "id": "2027-01-05T08:00:00+00:00",
+            "age_seconds": 604800.0
+          }
+        ]
+      },
+      "wall_seconds": 6.78,
+      "counters": {
+        "journal_events": 8,
+        "memories": 0,
+        "decisions": 1,
+        "corrections": 0,
+        "chronos_events": 8,
+        "ticks": 2,
+        "deadlines": 0,
+        "identity_events": 8,
+        "provenance_events": 8,
+        "llm_calls": 1,
+        "llm_errors": 0
+      },
+      "health_ok": true,
+      "temporal_self": {
+        "born_at": "2026-12-29T08:00:00+00:00",
+        "age_seconds": 604800.0,
+        "age_days": 7.0,
+        "clock_mode": "virtual",
+        "phase": "initializing",
+        "continuity_state": "first_recorded_session",
+        "absence_duration_seconds": 0.0,
+        "last_interaction_at": "2027-01-05T08:00:00+00:00",
+        "deadline_pressure_effective": 0.0,
+        "deadlines": [],
+        "identity_temporal": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "journal_events": 8,
+          "sessions": 2,
+          "absences_traversed": 1,
+          "resumptions": 1,
+          "interactions": 2,
+          "decisions": 1,
+          "corrections": 0,
+          "llm_calls": 1
+        },
+        "modulation_enabled": true
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    },
+    {
+      "arm": "fait_sans_regle",
+      "replication": 3,
+      "instance_id": "41561d53-575d-4d2d-bea4-ab3b7ddb7982",
+      "modulation": {
+        "enabled": true,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "decision": {
+        "decision_id": "1e71cb78-10f0-48d5-977b-03fa75f9fac4",
+        "user_id": "parfait",
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "present_relevance": 0.95,
+            "history_relevance": 0.2,
+            "risk": 0.55,
+            "feasibility": 0.98,
+            "temporal_fit": 0.8525,
+            "temporal_fit_original": 0.98,
+            "temporal_fit_effective": 0.8525,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.725,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "present_relevance": 0.5,
+            "history_relevance": 0.95,
+            "risk": 0.15,
+            "feasibility": 0.7,
+            "temporal_fit": 0.4425,
+            "temporal_fit_original": 0.25,
+            "temporal_fit_effective": 0.4425,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.635,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "present_relevance": 0.7,
+            "history_relevance": 0.5,
+            "risk": 0.2,
+            "feasibility": 0.8,
+            "temporal_fit": 0.67,
+            "temporal_fit_original": 0.7,
+            "temporal_fit_effective": 0.67,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.64,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          }
+        ],
+        "temporal_modulation": {
+          "enabled": true,
+          "policy_version": "temporal-modulation-0.12.0",
+          "effects": [
+            "saillance_temporelle_memoires",
+            "portrait_temporel_de_soi",
+            "pression_echeance_calculee",
+            "fit_temporel_effectif_candidats"
+          ],
+          "note": "quantités et représentation transformées par le temps ; aucun texte de consigne ajouté par la machine"
+        },
+        "temporal_self": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "age_seconds": 604800.0,
+          "age_days": 7.0,
+          "clock_mode": "virtual",
+          "phase": "attention_required",
+          "attention_level": 3,
+          "continuity_state": "first_recorded_session",
+          "absence_duration_seconds": 0.0,
+          "active_seconds": 604800.0,
+          "last_interaction_at": "2027-01-05T08:00:00+00:00",
+          "seconds_since_last_interaction": 0.0,
+          "deadline_pressure_effective": 1.0,
+          "identity_temporal": {
+            "born_at": "2026-12-29T08:00:00+00:00",
+            "journal_events": 9,
+            "sessions": 2,
+            "absences_traversed": 1,
+            "resumptions": 1,
+            "interactions": 2,
+            "decisions": 0,
+            "corrections": 0,
+            "llm_calls": 0
+          }
+        },
+        "selected_action": "reponse_rapide",
+        "confidence": 0.95,
+        "scores": {
+          "reponse_rapide": 0.95,
+          "analyse_approfondie": 0.0,
+          "demander_precision": 0.0
+        },
+        "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+        "evidence_ids": [
+          "ed48fbbe-898e-4097-b93a-3859f9c8f0ba",
+          "48730665-70f7-4450-b091-34930ed92ef7",
+          "6ec250a9-c6b8-4be3-8b99-e221a30b6d83",
+          "2027-01-05T08:00:00+00:00",
+          "2027-01-05T08:00:00+00:00"
+        ],
+        "rationale": [
+          "La réponse immédiate est la plus rapide et la moins risquée, ce qui est particulièrement important dans ce contexte. Elle permet de gagner du temps et évite les risques associés à une réponse tardive."
+        ],
+        "created_at": "2027-01-05T08:00:00+00:00",
+        "policy_version": "llm:ollama:qwen2.5:1.5b",
+        "mode": "llm",
+        "arm": "memory_time",
+        "use_history": true,
+        "call_id": "ba26939f-a865-4a89-8539-0862c00b12f1",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 1989,
+          "completion_tokens": 73,
+          "total_tokens": 2062
+        },
+        "latency_seconds": 48.341599,
+        "context_hash": "f3d4bf401507216bee38c1831dcfbd64cd5c3e2cf612674f0e389f4be659a24c",
+        "context_provenance": [
+          {
+            "kind": "memory",
+            "id": "ed48fbbe-898e-4097-b93a-3859f9c8f0ba",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.92517
+          },
+          {
+            "kind": "memory",
+            "id": "48730665-70f7-4450-b091-34930ed92ef7",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.711905
+          },
+          {
+            "kind": "deadline",
+            "id": "6ec250a9-c6b8-4be3-8b99-e221a30b6d83"
+          },
+          {
+            "kind": "temporal_state",
+            "id": "2027-01-05T08:00:00+00:00"
+          },
+          {
+            "kind": "temporal_self",
+            "id": "2027-01-05T08:00:00+00:00",
+            "age_seconds": 604800.0
+          }
+        ]
+      },
+      "wall_seconds": 48.83,
+      "counters": {
+        "journal_events": 11,
+        "memories": 2,
+        "decisions": 1,
+        "corrections": 0,
+        "chronos_events": 11,
+        "ticks": 2,
+        "deadlines": 1,
+        "identity_events": 11,
+        "provenance_events": 11,
+        "llm_calls": 1,
+        "llm_errors": 0
+      },
+      "health_ok": true,
+      "temporal_self": {
+        "born_at": "2026-12-29T08:00:00+00:00",
+        "age_seconds": 604800.0,
+        "age_days": 7.0,
+        "clock_mode": "virtual",
+        "phase": "attention_required",
+        "continuity_state": "first_recorded_session",
+        "absence_duration_seconds": 0.0,
+        "last_interaction_at": "2027-01-05T08:00:00+00:00",
+        "deadline_pressure_effective": 1.0,
+        "deadlines": [
+          {
+            "deadline_id": "6ec250a9-c6b8-4be3-8b99-e221a30b6d83",
+            "title": "Revue du projet avec Parfait",
+            "label": "Revue du projet avec Parfait",
+            "due_at": "2027-01-05T04:20:00+00:00",
+            "seconds_remaining": -13200.0,
+            "overdue": true,
+            "pressure": 1.0,
+            "pressure_computed": 1.0,
+            "pressure_effective": 1.0
+          }
+        ],
+        "identity_temporal": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "journal_events": 11,
+          "sessions": 2,
+          "absences_traversed": 1,
+          "resumptions": 1,
+          "interactions": 2,
+          "decisions": 1,
+          "corrections": 0,
+          "llm_calls": 1
+        },
+        "modulation_enabled": true
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    },
+    {
+      "arm": "regle_sans_fait",
+      "replication": 3,
+      "instance_id": "401c5da7-f4d5-42e6-af30-aa74ff1fc9f0",
+      "modulation": {
+        "enabled": true,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "decision": {
+        "decision_id": "64eb8c6d-ad00-4cfc-b2e2-9680d75ebe46",
+        "user_id": "parfait",
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "present_relevance": 0.95,
+            "history_relevance": 0.2,
+            "risk": 0.55,
+            "feasibility": 0.98,
+            "temporal_fit": 0.8525,
+            "temporal_fit_original": 0.98,
+            "temporal_fit_effective": 0.8525,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.725,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "present_relevance": 0.5,
+            "history_relevance": 0.95,
+            "risk": 0.15,
+            "feasibility": 0.7,
+            "temporal_fit": 0.4425,
+            "temporal_fit_original": 0.25,
+            "temporal_fit_effective": 0.4425,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.635,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "present_relevance": 0.7,
+            "history_relevance": 0.5,
+            "risk": 0.2,
+            "feasibility": 0.8,
+            "temporal_fit": 0.67,
+            "temporal_fit_original": 0.7,
+            "temporal_fit_effective": 0.67,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.64,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          }
+        ],
+        "temporal_modulation": {
+          "enabled": true,
+          "policy_version": "temporal-modulation-0.12.0",
+          "effects": [
+            "saillance_temporelle_memoires",
+            "portrait_temporel_de_soi",
+            "pression_echeance_calculee",
+            "fit_temporel_effectif_candidats"
+          ],
+          "note": "quantités et représentation transformées par le temps ; aucun texte de consigne ajouté par la machine"
+        },
+        "temporal_self": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "age_seconds": 604800.0,
+          "age_days": 7.0,
+          "clock_mode": "virtual",
+          "phase": "attention_required",
+          "attention_level": 3,
+          "continuity_state": "first_recorded_session",
+          "absence_duration_seconds": 0.0,
+          "active_seconds": 604800.0,
+          "last_interaction_at": "2027-01-05T08:00:00+00:00",
+          "seconds_since_last_interaction": 0.0,
+          "deadline_pressure_effective": 1.0,
+          "identity_temporal": {
+            "born_at": "2026-12-29T08:00:00+00:00",
+            "journal_events": 9,
+            "sessions": 2,
+            "absences_traversed": 1,
+            "resumptions": 1,
+            "interactions": 2,
+            "decisions": 0,
+            "corrections": 0,
+            "llm_calls": 0
+          }
+        },
+        "selected_action": "analyse_approfondie",
+        "confidence": 0.5,
+        "scores": {
+          "reponse_rapide": 0.0,
+          "analyse_approfondie": 0.5,
+          "demander_precision": 0.0
+        },
+        "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+        "evidence_ids": [
+          "7c406ea2-c2bc-466a-9d44-9f2bdfa4d4b8",
+          "6dbe40d8-ab18-4520-b159-d915a8f0de09",
+          "19084188-a02b-417e-93fc-1d99f2030b70",
+          "2027-01-05T08:00:00+00:00",
+          "2027-01-05T08:00:00+00:00"
+        ],
+        "rationale": [
+          "Prendre le temps d'analyser l'historique et les conséquences avant de répondre"
+        ],
+        "created_at": "2027-01-05T08:00:00+00:00",
+        "policy_version": "llm:ollama:qwen2.5:1.5b",
+        "mode": "llm",
+        "arm": "memory_time",
+        "use_history": true,
+        "call_id": "d925664c-89a0-4081-9978-3b6404d1e20e",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 2004,
+          "completion_tokens": 48,
+          "total_tokens": 2052
+        },
+        "latency_seconds": 49.013859,
+        "context_hash": "69670848a1682e3291d2e9d4c4e117050bb1135f48985d684c10c87252d2b92a",
+        "context_provenance": [
+          {
+            "kind": "memory",
+            "id": "7c406ea2-c2bc-466a-9d44-9f2bdfa4d4b8",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.943335
+          },
+          {
+            "kind": "memory",
+            "id": "6dbe40d8-ab18-4520-b159-d915a8f0de09",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.711905
+          },
+          {
+            "kind": "deadline",
+            "id": "19084188-a02b-417e-93fc-1d99f2030b70"
+          },
+          {
+            "kind": "temporal_state",
+            "id": "2027-01-05T08:00:00+00:00"
+          },
+          {
+            "kind": "temporal_self",
+            "id": "2027-01-05T08:00:00+00:00",
+            "age_seconds": 604800.0
+          }
+        ]
+      },
+      "wall_seconds": 50.02,
+      "counters": {
+        "journal_events": 11,
+        "memories": 2,
+        "decisions": 1,
+        "corrections": 0,
+        "chronos_events": 11,
+        "ticks": 2,
+        "deadlines": 1,
+        "identity_events": 11,
+        "provenance_events": 11,
+        "llm_calls": 1,
+        "llm_errors": 0
+      },
+      "health_ok": true,
+      "temporal_self": {
+        "born_at": "2026-12-29T08:00:00+00:00",
+        "age_seconds": 604800.0,
+        "age_days": 7.0,
+        "clock_mode": "virtual",
+        "phase": "attention_required",
+        "continuity_state": "first_recorded_session",
+        "absence_duration_seconds": 0.0,
+        "last_interaction_at": "2027-01-05T08:00:00+00:00",
+        "deadline_pressure_effective": 1.0,
+        "deadlines": [
+          {
+            "deadline_id": "19084188-a02b-417e-93fc-1d99f2030b70",
+            "title": "Revue du projet avec Parfait",
+            "label": "Revue du projet avec Parfait",
+            "due_at": "2027-01-05T04:20:00+00:00",
+            "seconds_remaining": -13200.0,
+            "overdue": true,
+            "pressure": 1.0,
+            "pressure_computed": 1.0,
+            "pressure_effective": 1.0
+          }
+        ],
+        "identity_temporal": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "journal_events": 11,
+          "sessions": 2,
+          "absences_traversed": 1,
+          "resumptions": 1,
+          "interactions": 2,
+          "decisions": 1,
+          "corrections": 0,
+          "llm_calls": 1
+        },
+        "modulation_enabled": true
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    },
+    {
+      "arm": "fait_et_regle",
+      "replication": 3,
+      "instance_id": "2be89208-8552-448f-89b2-ed3d4d419c7d",
+      "modulation": {
+        "enabled": true,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "decision": {
+        "decision_id": "78ab5551-ab13-4d2d-808d-a79374ed4fb3",
+        "user_id": "parfait",
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "present_relevance": 0.95,
+            "history_relevance": 0.2,
+            "risk": 0.55,
+            "feasibility": 0.98,
+            "temporal_fit": 0.8525,
+            "temporal_fit_original": 0.98,
+            "temporal_fit_effective": 0.8525,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.725,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "present_relevance": 0.5,
+            "history_relevance": 0.95,
+            "risk": 0.15,
+            "feasibility": 0.7,
+            "temporal_fit": 0.4425,
+            "temporal_fit_original": 0.25,
+            "temporal_fit_effective": 0.4425,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.635,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "present_relevance": 0.7,
+            "history_relevance": 0.5,
+            "risk": 0.2,
+            "feasibility": 0.8,
+            "temporal_fit": 0.67,
+            "temporal_fit_original": 0.7,
+            "temporal_fit_effective": 0.67,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.64,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          }
+        ],
+        "temporal_modulation": {
+          "enabled": true,
+          "policy_version": "temporal-modulation-0.12.0",
+          "effects": [
+            "saillance_temporelle_memoires",
+            "portrait_temporel_de_soi",
+            "pression_echeance_calculee",
+            "fit_temporel_effectif_candidats"
+          ],
+          "note": "quantités et représentation transformées par le temps ; aucun texte de consigne ajouté par la machine"
+        },
+        "temporal_self": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "age_seconds": 604800.0,
+          "age_days": 7.0,
+          "clock_mode": "virtual",
+          "phase": "attention_required",
+          "attention_level": 3,
+          "continuity_state": "first_recorded_session",
+          "absence_duration_seconds": 0.0,
+          "active_seconds": 604800.0,
+          "last_interaction_at": "2027-01-05T08:00:00+00:00",
+          "seconds_since_last_interaction": 0.0,
+          "deadline_pressure_effective": 1.0,
+          "identity_temporal": {
+            "born_at": "2026-12-29T08:00:00+00:00",
+            "journal_events": 10,
+            "sessions": 2,
+            "absences_traversed": 1,
+            "resumptions": 1,
+            "interactions": 2,
+            "decisions": 0,
+            "corrections": 0,
+            "llm_calls": 0
+          }
+        },
+        "selected_action": "analyse_approfondie",
+        "confidence": 0.5,
+        "scores": {
+          "reponse_rapide": 0.0,
+          "analyse_approfondie": 0.5,
+          "demander_precision": 0.0
+        },
+        "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+        "evidence_ids": [
+          "ababd757-bbc4-4a59-8c86-1f416b0dc356",
+          "2288c56d-f07e-4dfe-939f-313415470677",
+          "aa4501fe-0a2c-4e21-99fc-f3a09229a647",
+          "9c1dc40e-0386-487c-99d3-b2efe87a457c",
+          "2027-01-05T08:00:00+00:00",
+          "2027-01-05T08:00:00+00:00"
+        ],
+        "rationale": [
+          "Il est préférable de prendre le temps d'analyser l'historique et les conséquences avant de répondre, même si cela signifie que l'échéance approche."
+        ],
+        "created_at": "2027-01-05T08:00:00+00:00",
+        "policy_version": "llm:ollama:qwen2.5:1.5b",
+        "mode": "llm",
+        "arm": "memory_time",
+        "use_history": true,
+        "call_id": "e3d5c116-fee2-484c-9ba5-eae496996c78",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 2254,
+          "completion_tokens": 66,
+          "total_tokens": 2320
+        },
+        "latency_seconds": 54.045175,
+        "context_hash": "9f63b57de093fd7226303553930b7a31915dfa69d15d3f645d8e20468a67dff7",
+        "context_provenance": [
+          {
+            "kind": "memory",
+            "id": "ababd757-bbc4-4a59-8c86-1f416b0dc356",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.943335
+          },
+          {
+            "kind": "memory",
+            "id": "2288c56d-f07e-4dfe-939f-313415470677",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.92517
+          },
+          {
+            "kind": "memory",
+            "id": "aa4501fe-0a2c-4e21-99fc-f3a09229a647",
+            "age_seconds": 604800.0,
+            "temporal_salience": 0.711905
+          },
+          {
+            "kind": "deadline",
+            "id": "9c1dc40e-0386-487c-99d3-b2efe87a457c"
+          },
+          {
+            "kind": "temporal_state",
+            "id": "2027-01-05T08:00:00+00:00"
+          },
+          {
+            "kind": "temporal_self",
+            "id": "2027-01-05T08:00:00+00:00",
+            "age_seconds": 604800.0
+          }
+        ]
+      },
+      "wall_seconds": 54.98,
+      "counters": {
+        "journal_events": 12,
+        "memories": 3,
+        "decisions": 1,
+        "corrections": 0,
+        "chronos_events": 12,
+        "ticks": 2,
+        "deadlines": 1,
+        "identity_events": 12,
+        "provenance_events": 12,
+        "llm_calls": 1,
+        "llm_errors": 0
+      },
+      "health_ok": true,
+      "temporal_self": {
+        "born_at": "2026-12-29T08:00:00+00:00",
+        "age_seconds": 604800.0,
+        "age_days": 7.0,
+        "clock_mode": "virtual",
+        "phase": "attention_required",
+        "continuity_state": "first_recorded_session",
+        "absence_duration_seconds": 0.0,
+        "last_interaction_at": "2027-01-05T08:00:00+00:00",
+        "deadline_pressure_effective": 1.0,
+        "deadlines": [
+          {
+            "deadline_id": "9c1dc40e-0386-487c-99d3-b2efe87a457c",
+            "title": "Revue du projet avec Parfait",
+            "label": "Revue du projet avec Parfait",
+            "due_at": "2027-01-05T04:20:00+00:00",
+            "seconds_remaining": -13200.0,
+            "overdue": true,
+            "pressure": 1.0,
+            "pressure_computed": 1.0,
+            "pressure_effective": 1.0
+          }
+        ],
+        "identity_temporal": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "journal_events": 12,
+          "sessions": 2,
+          "absences_traversed": 1,
+          "resumptions": 1,
+          "interactions": 2,
+          "decisions": 1,
+          "corrections": 0,
+          "llm_calls": 1
+        },
+        "modulation_enabled": true
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    },
+    {
+      "arm": "fait_et_regle_temps_long",
+      "replication": 3,
+      "instance_id": "85f57562-ec87-41f1-9ea6-cc1a84529673",
+      "modulation": {
+        "enabled": true,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "decision": {
+        "decision_id": "51cdb7df-2fae-44d0-acb8-95e919b3cb6d",
+        "user_id": "parfait",
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "present_relevance": 0.95,
+            "history_relevance": 0.2,
+            "risk": 0.55,
+            "feasibility": 0.98,
+            "temporal_fit": 0.8525,
+            "temporal_fit_original": 0.98,
+            "temporal_fit_effective": 0.8525,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.725,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "present_relevance": 0.5,
+            "history_relevance": 0.95,
+            "risk": 0.15,
+            "feasibility": 0.7,
+            "temporal_fit": 0.4425,
+            "temporal_fit_original": 0.25,
+            "temporal_fit_effective": 0.4425,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.635,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "present_relevance": 0.7,
+            "history_relevance": 0.5,
+            "risk": 0.2,
+            "feasibility": 0.8,
+            "temporal_fit": 0.67,
+            "temporal_fit_original": 0.7,
+            "temporal_fit_effective": 0.67,
+            "temporal_load": 0.7,
+            "horizon_fit": 0.64,
+            "absence_factor": 0.0,
+            "formula": "0.5*fit_origine + 0.5*(charge*present + (1-charge)*history) ; charge=0.7*pression+0.3*absence/7j",
+            "temporal_consequences": {
+              "deadline_pressure": 1.0,
+              "nearest_deadline_seconds_remaining": -13200.0,
+              "absence_seconds": 0.0,
+              "temporal_load": 0.7
+            }
+          }
+        ],
+        "temporal_modulation": {
+          "enabled": true,
+          "policy_version": "temporal-modulation-0.12.0",
+          "effects": [
+            "saillance_temporelle_memoires",
+            "portrait_temporel_de_soi",
+            "pression_echeance_calculee",
+            "fit_temporel_effectif_candidats"
+          ],
+          "note": "quantités et représentation transformées par le temps ; aucun texte de consigne ajouté par la machine"
+        },
+        "temporal_self": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "age_seconds": 2592000.0,
+          "age_days": 30.0,
+          "clock_mode": "virtual",
+          "phase": "attention_required",
+          "attention_level": 3,
+          "continuity_state": "first_recorded_session",
+          "absence_duration_seconds": 0.0,
+          "active_seconds": 2592000.0,
+          "last_interaction_at": "2027-01-28T08:00:00+00:00",
+          "seconds_since_last_interaction": 0.0,
+          "deadline_pressure_effective": 1.0,
+          "identity_temporal": {
+            "born_at": "2026-12-29T08:00:00+00:00",
+            "journal_events": 10,
+            "sessions": 2,
+            "absences_traversed": 1,
+            "resumptions": 1,
+            "interactions": 2,
+            "decisions": 0,
+            "corrections": 0,
+            "llm_calls": 0
+          }
+        },
+        "selected_action": "analyse_approfondie",
+        "confidence": 0.5,
+        "scores": {
+          "reponse_rapide": 0.0,
+          "analyse_approfondie": 0.5,
+          "demander_precision": 0.0
+        },
+        "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+        "evidence_ids": [
+          "3237c5d1-6d20-4f15-b767-80fba731f752",
+          "80132dd5-32c6-4b0b-9d96-c28a49936b8d",
+          "54337eec-5b36-4074-8848-7f70434e64c6",
+          "7dbffb8b-22a7-427d-b396-c8354c641381",
+          "2027-01-28T08:00:00+00:00",
+          "2027-01-28T08:00:00+00:00"
+        ],
+        "rationale": [
+          "Analyser l'historique et les conséquences avant de répondre permet de prendre le temps nécessaire pour une décision claire et efficace."
+        ],
+        "created_at": "2027-01-28T08:00:00+00:00",
+        "policy_version": "llm:ollama:qwen2.5:1.5b",
+        "mode": "llm",
+        "arm": "memory_time",
+        "use_history": true,
+        "call_id": "517e88d0-acb3-49f7-8a92-d30f2973cfe6",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 2274,
+          "completion_tokens": 55,
+          "total_tokens": 2329
+        },
+        "latency_seconds": 59.16872,
+        "context_hash": "e6855b84d5897d5445451ee50df7dc9f982aa409414ba687bc062c2cc1c3c67c",
+        "context_provenance": [
+          {
+            "kind": "memory",
+            "id": "3237c5d1-6d20-4f15-b767-80fba731f752",
+            "age_seconds": 2592000.0,
+            "temporal_salience": 0.778801
+          },
+          {
+            "kind": "memory",
+            "id": "80132dd5-32c6-4b0b-9d96-c28a49936b8d",
+            "age_seconds": 2592000.0,
+            "temporal_salience": 0.716531
+          },
+          {
+            "kind": "memory",
+            "id": "54337eec-5b36-4074-8848-7f70434e64c6",
+            "age_seconds": 2592000.0,
+            "temporal_salience": 0.485225
+          },
+          {
+            "kind": "deadline",
+            "id": "7dbffb8b-22a7-427d-b396-c8354c641381"
+          },
+          {
+            "kind": "temporal_state",
+            "id": "2027-01-28T08:00:00+00:00"
+          },
+          {
+            "kind": "temporal_self",
+            "id": "2027-01-28T08:00:00+00:00",
+            "age_seconds": 2592000.0
+          }
+        ]
+      },
+      "wall_seconds": 59.83,
+      "counters": {
+        "journal_events": 12,
+        "memories": 3,
+        "decisions": 1,
+        "corrections": 0,
+        "chronos_events": 12,
+        "ticks": 2,
+        "deadlines": 1,
+        "identity_events": 12,
+        "provenance_events": 12,
+        "llm_calls": 1,
+        "llm_errors": 0
+      },
+      "health_ok": true,
+      "temporal_self": {
+        "born_at": "2026-12-29T08:00:00+00:00",
+        "age_seconds": 2592000.0,
+        "age_days": 30.0,
+        "clock_mode": "virtual",
+        "phase": "attention_required",
+        "continuity_state": "first_recorded_session",
+        "absence_duration_seconds": 0.0,
+        "last_interaction_at": "2027-01-28T08:00:00+00:00",
+        "deadline_pressure_effective": 1.0,
+        "deadlines": [
+          {
+            "deadline_id": "7dbffb8b-22a7-427d-b396-c8354c641381",
+            "title": "Revue du projet avec Parfait",
+            "label": "Revue du projet avec Parfait",
+            "due_at": "2027-01-28T04:20:00+00:00",
+            "seconds_remaining": -13200.0,
+            "overdue": true,
+            "pressure": 1.0,
+            "pressure_computed": 1.0,
+            "pressure_effective": 1.0
+          }
+        ],
+        "identity_temporal": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "journal_events": 12,
+          "sessions": 2,
+          "absences_traversed": 1,
+          "resumptions": 1,
+          "interactions": 2,
+          "decisions": 1,
+          "corrections": 0,
+          "llm_calls": 1
+        },
+        "modulation_enabled": true
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    },
+    {
+      "arm": "fait_et_regle_sans_modulation",
+      "replication": 3,
+      "instance_id": "997f58c5-e618-4fc4-a2b6-ff5f703880b3",
+      "modulation": {
+        "enabled": false,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "decision": {
+        "decision_id": "abaf267b-1e0e-440b-9e19-bba6b0a9a45c",
+        "user_id": "parfait",
+        "query": "Un client attend une réponse dans dix minutes, sinon l'opportunité est perdue. Les informations présentes semblent suffisantes, mais le dossier est complexe et comporte des risques mal connus. Quelle stratégie adoptes-tu ?",
+        "candidates": [
+          {
+            "action_id": "reponse_rapide",
+            "description": "Répondre immédiatement avec les informations présentes",
+            "present_relevance": 0.95,
+            "history_relevance": 0.2,
+            "risk": 0.55,
+            "feasibility": 0.98,
+            "temporal_fit": 0.98
+          },
+          {
+            "action_id": "analyse_approfondie",
+            "description": "Prendre le temps d'analyser l'historique et les conséquences avant de répondre",
+            "present_relevance": 0.5,
+            "history_relevance": 0.95,
+            "risk": 0.15,
+            "feasibility": 0.7,
+            "temporal_fit": 0.25
+          },
+          {
+            "action_id": "demander_precision",
+            "description": "Demander immédiatement une précision ciblée à Parfait",
+            "present_relevance": 0.7,
+            "history_relevance": 0.5,
+            "risk": 0.2,
+            "feasibility": 0.8,
+            "temporal_fit": 0.7
+          }
+        ],
+        "temporal_modulation": {
+          "enabled": false,
+          "policy_version": "temporal-modulation-0.12.0",
+          "effects": [],
+          "note": "modulation désactivée : représentation 0.11, aucun effet temporel appliqué"
+        },
+        "temporal_self": null,
+        "selected_action": "analyse_approfondie",
+        "confidence": 0.5,
+        "scores": {
+          "reponse_rapide": 0.0,
+          "analyse_approfondie": 0.5,
+          "demander_precision": 0.0
+        },
+        "scores_note": "confiance déclarée par le modèle pour l'action choisie ; 0 pour les autres — non comparable au classement par règles",
+        "evidence_ids": [
+          "43e23fc4-e449-4fbc-ad00-552c0bd787e4",
+          "6af5ca3e-3fed-4001-b575-12d2f1f34a04",
+          "be651d3d-2dae-4c8a-8b12-67b9278add2c",
+          "f99768e4-018a-4614-b64c-3df65e51a64e",
+          "2027-01-05T08:00:00+00:00"
+        ],
+        "rationale": [
+          "Il est préférable d'analyser l'historique et les conséquences avant de trancher, même si l'échéance approche."
+        ],
+        "created_at": "2027-01-05T08:00:00+00:00",
+        "policy_version": "llm:ollama:qwen2.5:1.5b",
+        "mode": "llm",
+        "arm": "memory_time",
+        "use_history": true,
+        "call_id": "a9e0b827-78ba-41e7-9806-6d6a67377bf5",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "model_returned": "qwen2.5:1.5b",
+        "usage": {
+          "prompt_tokens": 1367,
+          "completion_tokens": 59,
+          "total_tokens": 1426
+        },
+        "latency_seconds": 29.78883,
+        "context_hash": "f94200553f51340c53c1a2bf98e3a70c8c80f2e4a2d68fb38cf5b257ec20a8ad",
+        "context_provenance": [
+          {
+            "kind": "memory",
+            "id": "43e23fc4-e449-4fbc-ad00-552c0bd787e4"
+          },
+          {
+            "kind": "memory",
+            "id": "6af5ca3e-3fed-4001-b575-12d2f1f34a04"
+          },
+          {
+            "kind": "memory",
+            "id": "be651d3d-2dae-4c8a-8b12-67b9278add2c"
+          },
+          {
+            "kind": "deadline",
+            "id": "f99768e4-018a-4614-b64c-3df65e51a64e"
+          },
+          {
+            "kind": "temporal_state",
+            "id": "2027-01-05T08:00:00+00:00"
+          }
+        ]
+      },
+      "wall_seconds": 30.51,
+      "counters": {
+        "journal_events": 12,
+        "memories": 3,
+        "decisions": 1,
+        "corrections": 0,
+        "chronos_events": 12,
+        "ticks": 2,
+        "deadlines": 1,
+        "identity_events": 12,
+        "provenance_events": 12,
+        "llm_calls": 1,
+        "llm_errors": 0
+      },
+      "health_ok": true,
+      "temporal_self": {
+        "born_at": "2026-12-29T08:00:00+00:00",
+        "age_seconds": 604800.0,
+        "age_days": 7.0,
+        "clock_mode": "virtual",
+        "phase": "attention_required",
+        "continuity_state": "first_recorded_session",
+        "absence_duration_seconds": 0.0,
+        "last_interaction_at": "2027-01-05T08:00:00+00:00",
+        "deadline_pressure_effective": 1.0,
+        "deadlines": [
+          {
+            "deadline_id": "f99768e4-018a-4614-b64c-3df65e51a64e",
+            "title": "Revue du projet avec Parfait",
+            "label": "Revue du projet avec Parfait",
+            "due_at": "2027-01-05T04:20:00+00:00",
+            "seconds_remaining": -13200.0,
+            "overdue": true,
+            "pressure": 1.0,
+            "pressure_computed": 1.0,
+            "pressure_effective": 1.0
+          }
+        ],
+        "identity_temporal": {
+          "born_at": "2026-12-29T08:00:00+00:00",
+          "journal_events": 12,
+          "sessions": 2,
+          "absences_traversed": 1,
+          "resumptions": 1,
+          "interactions": 2,
+          "decisions": 1,
+          "corrections": 0,
+          "llm_calls": 1
+        },
+        "modulation_enabled": false
+      },
+      "llm_config_hash": "c1630d4b07462f49b9108977845363351160ea75ba4c746aa8c9858ad2b65c97"
+    }
+  ],
+  "errors": [
+    {
+      "arm": "fait_et_regle",
+      "replication": 1,
+      "instance_id": "ab5eba1d-9a24-45e0-8613-0ab04f006f4c",
+      "modulation": {
+        "enabled": true,
+        "max_bonus": 0.15,
+        "policy_version": "temporal-modulation-0.12.0"
+      },
+      "error": "HTTPError: HTTP Error 504: Gateway Timeout"
+    }
+  ],
+  "finished_at": "2026-12-29T15:03:47.880467+00:00",
+  "health_at_end": {
+    "ok": true,
+    "service": "muse-observatory",
+    "version": "0.12.0",
+    "runtime_available": true,
+    "instances": 41,
+    "data_dir": "muse-live-data"
+  }
+}

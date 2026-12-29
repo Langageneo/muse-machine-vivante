@@ -10,7 +10,7 @@ histoires différentes.
 Modèle étudié jusqu'ici : Qwen2.5 1.5B via Ollama local, température 0,
 seed 42. Aucun modèle simulé n'entre dans la machine.
 
-## État des propositions (28 décembre 2026)
+## État des propositions (29 décembre 2026)
 
 | Proposition | État |
 |---|---|
@@ -18,9 +18,19 @@ seed 42. Aucun modèle simulé n'entre dans la machine.
 | Choix différents | Observés (gradient d'urgence, 3 paires fraîches) |
 | Confiance modulée par le contexte | Signal observé |
 | Références historiques spécifiques | Observées |
-| Effet causal du temps | Non démontré |
+| Effet de consigne (règle énoncée dans la mémoire) | Confirmé sur ce modèle et cette sonde (fait, règle et temps 1 : règle seule 3/3) |
+| Inférence depuis un fait vécu sans règle | Non soutenue ici (fait sans règle : 0/3, indiscernable du vierge) |
+| Effet causal du temps | Non démontré (30 jours contre 7 à contenu figé : aucun effet observé ; ablation de la modulation 0.12 : aucun effet observé) |
+| Comportement second étrange | Non observé dans cette expérience |
 | Évolution comportementale durable | À établir |
 | Reproductibilité scientifique | À établir (premières réplications stables) |
+
+Lecture au 29 décembre 2026 : l'effet mémoire observé jusqu'ici est
+confondu avec un effet de consigne. Le mécanisme temporel de MUSE 0.12
+(modulation, portrait de soi, saillance, snapshot) transforme la
+représentation présentée au modèle, de façon traçable ; il n'a pas
+encore montré d'effet propre sur le comportement mesuré. Mécanisme ≠
+comportement.
 
 ## Expériences
 
@@ -34,6 +44,13 @@ seed 42. Aucun modèle simulé n'entre dans la machine.
 3. [Gradient d'urgence 1](GRADIENT_URGENCE_1.md) — paires fraîches,
    10 minutes / 1 heure / 1 jour, choix divergents à tous les niveaux.
    Données : [gradient-urgence-1.json](data/gradient-urgence-1.json).
+4. [Fait, règle et temps 1](FAIT_REGLE_TEMPS_1.md) — 29 décembre 2026,
+   MUSE 0.12 : séparer effet de consigne, histoire vécue sans règle,
+   temps à contenu figé (30 j contre 7 j) et modulation temporelle
+   (ablation). 6 bras × 3 réplications fraîches. Résultat : la règle
+   seule suffit, le fait sans règle ne bascule pas, temps long et
+   ablation sans effet observé, aucun comportement étrange.
+   Données : [fait-regle-temps-1.json](data/fait-regle-temps-1.json).
 
 Les chemins locaux ont été neutralisés dans les données publiées ; aucun
 secret n'y figure.

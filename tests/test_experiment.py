@@ -121,7 +121,7 @@ class RegistryTests(unittest.TestCase):
         instance = self.registry.create_instance(
             "Instance A", start_at=START, config={"seed": 1})
         self.assertEqual(instance["life_state"], "created")
-        self.assertFalse(instance["modulation"]["enabled"])  # OFF par défaut
+        self.assertTrue(instance["modulation"]["enabled"])  # 0.12 : ON par défaut (nouvelles instances)
         self.assertEqual(instance["modulation"]["policy_version"], POLICY_VERSION)
         self.assertEqual(instance["clock"]["now_iso"], START)
         self.assertTrue(Path(instance["dir"]).is_dir())

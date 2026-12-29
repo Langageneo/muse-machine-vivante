@@ -1,5 +1,5 @@
 "use strict";
-/* MUSE 0.11 — Observatoire. Vanilla JS, zéro CDN, zéro build.
+/* MUSE 0.12 — Observatoire. Vanilla JS, zéro CDN, zéro build.
    Règle d'or : données réelles de l'API uniquement. Un champ absent ou
    null s'affiche « — » ; une section en erreur ne casse jamais la page. */
 
@@ -47,6 +47,21 @@ function fmtDate(value) {
     day: "2-digit", month: "short", year: "numeric",
     hour: "2-digit", minute: "2-digit",
   });
+}
+function fmtDuration(seconds) {
+  if (seconds === null || seconds === undefined ||
+      typeof seconds !== "number" || !Number.isFinite(seconds)) return "—";
+  const abs = Math.abs(seconds);
+  if (abs < 120) return fmtNum(seconds, 0) + " s";
+  if (abs < 7200) return fmtNum(seconds / 60, 1) + " min";
+  if (abs < 172800) return fmtNum(seconds / 3600, 1) + " h";
+  return fmtNum(seconds / 86400, 2) + " jours";
+}
+function pressureBar(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+  const pct = Math.max(0, Math.min(100, value * 100));
+  return '<span class="score-bar"><span class="score-fill" style="display:block;width:' +
+    pct + '%"></span></span> ' + esc(fmtNum(value, 3));
 }
 function shortHash(value) {
   if (!value) return "—";
@@ -309,12 +324,95 @@ function renderOverview(state) {
   renderRecent(state.recent_events || []);
   renderIdentity(state);
   renderEngines(state);
+  renderTemporalSelf(state);
+  renderSelfSnapshot(state);
   updateHeaderBadges(state);
+}
+function renderTemporalSelf(state) {
+  const el = $("temporal-self");
+  if (!el) return;
+  const ts = state.temporal_self || {};
+  const mod = state.modulation || {};
+  const ident = ts.identity_temporal || {};
+  if (!Object.keys(ts).length) {
+    el.innerHTML = emptyState("Portrait temporel indisponible pour cette instance.");
+    return;
+  }
+  const deadlines = Array.isArray(ts.deadlines) ? ts.deadlines : [];
+  el.innerHTML = kvHtml([
+    ["Modulation temporelle", mod.enabled
+      ? badge("ACTIVE — le temps agit", "warn") : badge("coupée (ablation / ancienne instance)", "ok")],
+    ["Version de politique", esc(dash(mod.policy_version))],
+    ["Née le", esc(fmtDate(ts.born_at))],
+    ["Âge", esc(fmtDuration(ts.age_seconds)) +
+      (ts.age_days != null ? " (" + esc(fmtNum(ts.age_days, 3)) + " jours)" : "")],
+    ["Horloge", esc(dash(ts.clock_mode))],
+    ["Phase", esc(dash(ts.phase))],
+    ["Continuité", esc(dash(ts.continuity_state))],
+    ["Absence en cours / dernière", esc(fmtDuration(ts.absence_duration_seconds))],
+    ["Dernière interaction", esc(fmtDate(ts.last_interaction_at))],
+    ["Pression d'échéance effective", pressureBar(ts.deadline_pressure_effective)],
+    ["Sessions", esc(fmtNum(ident.sessions))],
+    ["Absences traversées", esc(fmtNum(ident.absences_traversed))],
+    ["Reprises", esc(fmtNum(ident.resumptions))],
+    ["Interactions / décisions / corrections",
+      esc(fmtNum(ident.interactions)) + " / " + esc(fmtNum(ident.decisions)) +
+      " / " + esc(fmtNum(ident.corrections))],
+    ["Événements journalisés", esc(fmtNum(ident.journal_events))],
+  ]) + (deadlines.length
+    ? "<h3>Échéances — pression calculée</h3>" + deadlines.map((d) =>
+        '<div class="memory-item"><div class="memory-head"><span>' +
+        esc(dash(d.title || d.label)) + '</span><span class="hint">due ' +
+        esc(fmtDate(d.due_at)) + " · reste " + esc(fmtDuration(d.seconds_remaining)) +
+        (d.overdue ? " · " + badge("dépassée", "bad") : "") +
+        '</span></div><p>Pression effective ' + pressureBar(d.pressure_effective) +
+        ' <span class="hint">(TDI ' + esc(fmtNum(d.pressure, 3)) +
+        " · calculée " + esc(fmtNum(d.pressure_computed, 3)) + ")</span></p></div>"
+      ).join("")
+    : '<p class="hint">Aucune échéance : pression temporelle nulle pour le moment.</p>');
+}
+function renderSelfSnapshot(state) {
+  const el = $("self-snapshot-detail");
+  if (!el) return;
+  const payload = state.self_snapshot_latest;
+  if (!payload || !payload.snapshot) {
+    el.innerHTML = '<p class="hint">Aucun snapshot de soi journalisé pour le moment. ' +
+      "Il est pris automatiquement avant chaque question/décision quand le temps causal est actif, " +
+      "ou à la demande ci-dessus.</p>";
+    return;
+  }
+  const snap = payload.snapshot;
+  const delta = payload.delta || {};
+  const top = Array.isArray(snap.top_memories_by_salience)
+    ? snap.top_memories_by_salience : [];
+  el.innerHTML = "<h3>Dernier snapshot de soi — " + esc(fmtDate(snap.taken_at)) +
+    ' <span class="mono">' + esc(shortHash(snap.snapshot_hash)) + "</span></h3>" +
+    kvHtml([
+      ["Horloge", esc(dash(snap.clock && snap.clock.mode)) + " · âge " +
+        esc(fmtDuration(snap.clock && snap.clock.age_seconds))],
+      ["Phase / continuité", esc(dash(snap.state && snap.state.phase)) + " / " +
+        esc(dash(snap.state && snap.state.continuity_state))],
+      ["Absence", esc(fmtDuration(snap.state && snap.state.absence_duration_seconds))],
+      ["Pression d'échéance", pressureBar(snap.state && snap.state.deadline_pressure_effective)],
+      ["Delta vs précédent", delta.elapsed_seconds != null
+        ? esc(fmtDuration(delta.elapsed_seconds)) + " écoulés · phase " +
+          esc(dash(delta.phase_before)) + " → " + esc(dash(delta.phase_now)) +
+          " · pression Δ " + esc(fmtNum(delta.deadline_pressure_delta, 3))
+        : "premier snapshot"],
+      ["Compteurs", esc(fmtValue(snap.counters))],
+    ]) + (top.length
+      ? "<h3>Mémoires principales par saillance</h3>" + top.map((m) =>
+          '<div class="memory-item"><span>' + badge(m.kind || "mémoire") +
+          '</span> <span class="hint">âge ' + esc(fmtNum(m.age_days, 2)) +
+          " j · importance " + esc(fmtNum(m.importance)) + "</span><p>Saillance " +
+          pressureBar(m.salience) + "</p></div>").join("")
+      : "");
 }
 function modulationChip(state) {
   const mod = state.modulation || (state.instance && state.instance.modulation) || {};
   return '<span class="chip"><span class="dot ' + (mod.enabled ? "dot-on" : "") +
-    '"></span>Modulation ' + (mod.enabled ? "activée" : "désactivée") + "</span>";
+    '"></span>Temps causal ' + (mod.enabled ? "ACTIF" : "coupé") +
+    (mod.policy_version ? " · " + esc(mod.policy_version) : "") + "</span>";
 }
 function updateHeaderBadges(state) {
   const inst = state.instance || {};
@@ -385,10 +483,15 @@ function renderIdentity(state) {
 function renderEngines(state) {
   const engines = state.engines || {};
   const mod = state.modulation || (state.instance && state.instance.modulation) || {};
+  const ts = state.temporal_self || {};
   $("modulation-state").innerHTML = kvHtml([
-    ["État", mod.enabled ? badge("activée", "warn") : badge("désactivée", "ok")],
+    ["État", mod.enabled ? badge("ACTIVE — le temps agit", "warn")
+      : badge("coupée — représentation 0.11", "ok")],
     ["Version de politique", esc(dash(mod.policy_version))],
-    ["Bonus maximal", esc(fmtNum(mod.max_bonus, 3))],
+    ["Bonus maximal (classement par règles)", esc(fmtNum(mod.max_bonus, 3))],
+    ["Âge de l'instance", esc(fmtDuration(ts.age_seconds))],
+    ["Pression d'échéance effective", pressureBar(ts.deadline_pressure_effective)],
+    ["Effets quand active", "portrait temporel de soi · âge et saillance des mémoires · pression calculée · temporal_fit effectif des candidats — quantités journalisées, aucun texte de consigne ajouté"],
   ]);
   $("engines-grid").innerHTML = ENGINE_DEFS.map(([key, title, role]) => {
     const data = engines[key];
@@ -541,8 +644,14 @@ async function loadMemory() {
       ? memories.map((m) =>
           '<div class="memory-item"><div class="memory-head"><span>' +
           badge(m.kind || "mémoire") + '</span><span class="hint">' +
-          esc(fmtDate(m.created_at || m.occurred_at)) + " · importance " + esc(fmtNum(m.importance)) +
+          esc(fmtDate(m.recorded_at || m.created_at || m.occurred_at)) + " · importance " + esc(fmtNum(m.importance)) +
+          (m.age_seconds != null ? " · âge " + esc(fmtDuration(m.age_seconds)) : "") +
           "</span></div><p>" + esc(dash(m.content)) + "</p>" +
+          (m.temporal_salience && typeof m.temporal_salience.salience === "number"
+            ? "<p>Saillance temporelle " + pressureBar(m.temporal_salience.salience) +
+              ' <span class="hint">(tau ' + esc(fmtNum(m.temporal_salience.tau_days, 0)) +
+              " j · âge " + esc(fmtNum(m.temporal_salience.age_days, 2)) + " j)</span></p>"
+            : "") +
           (m.provenance ? '<p class="hint">Provenance : ' + esc(m.provenance) + "</p>" : "") +
           "</div>").join("")
       : emptyState("Aucune mémoire pour le moment. Mémorisez un fait depuis la vue d'ensemble.");
@@ -560,7 +669,23 @@ async function loadMemory() {
             '%"></span></span><span class="score-value">' + esc(fmtNum(v, 3)) +
             "</span></div>").join("");
           const rationale = Array.isArray(d.rationale) ? d.rationale : [];
-          const mod = d.modulation || {};
+          const mod = d.modulation || d.temporal_modulation || {};
+          const candRows = (Array.isArray(d.candidates) ? d.candidates : [])
+            .filter((c) => c && c.temporal_fit_effective != null)
+            .map((c) => "<tr><td>" + esc(c.action_id) + "</td><td>" +
+              esc(fmtNum(c.temporal_fit_original, 3)) + "</td><td><strong>" +
+              esc(fmtNum(c.temporal_fit_effective, 3)) + "</strong></td><td>" +
+              esc(fmtNum(c.temporal_consequences &&
+                c.temporal_consequences.deadline_pressure, 3)) +
+              "</td><td>" + esc(fmtDuration(c.temporal_consequences &&
+                c.temporal_consequences.nearest_deadline_seconds_remaining)) +
+              "</td></tr>").join("");
+          const fitTable = candRows
+            ? '<div class="table-wrap"><table><thead><tr><th>Candidat</th>' +
+              "<th>temporal_fit origine</th><th>effectif (temps réel de l'instance)</th>" +
+              "<th>Pression</th><th>Échéance proche</th></tr></thead><tbody>" +
+              candRows + "</tbody></table></div>"
+            : "";
           return '<div class="decision"><div class="decision-head">' +
             '<span class="decision-query">' + esc(dash(d.query)) + "</span>" +
             '<span class="hint">' + esc(fmtDate(d.created_at)) + "</span></div>" +
@@ -568,6 +693,10 @@ async function loadMemory() {
             "</strong> · confiance " + esc(fmtNum(d.confidence, 3)) +
             (d.policy_version ? " · politique " + esc(d.policy_version) : "") + "</p>" +
             (bars || '<p class="hint">Scores non fournis pour cette décision.</p>') +
+            fitTable +
+            (Array.isArray(mod.effects) && mod.effects.length
+              ? '<p class="hint">Effets temporels journalisés : ' +
+                esc(mod.effects.join(", ")) + "</p>" : "") +
             (rationale.length ? '<ul class="rationale">' +
               rationale.map((r) => "<li>" + esc(fmtValue(r)) + "</li>").join("") + "</ul>" : "") +
             '<p class="hint">Preuves : ' +
@@ -676,7 +805,7 @@ async function loadAbRuns() {
   }
 }
 
-/* ---------------- Porte des IA (0.11) ---------------- */
+/* ---------------- Porte des IA (0.12) ---------------- */
 let llmProviders = [];
 
 function llmFormConfig() {
@@ -1097,6 +1226,14 @@ function bindActions() {
     }, "Temps avancé.");
   });
 
+  const snapBtn = $("self-snapshot-btn");
+  if (snapBtn) snapBtn.addEventListener("click", async (e) => {
+    if (!requireInstance()) return;
+    await runAction(e.currentTarget, async () => {
+      await api(instancePath("/self-snapshot"), { method: "POST", body: {} });
+      await loadState(false);
+    }, "Snapshot de soi journalisé.");
+  });
   $("tick-btn").addEventListener("click", async (e) => {
     if (!requireInstance()) return;
     await runAction(e.currentTarget, async () => {
