@@ -235,7 +235,9 @@ class Store:
         if not 1 <= importance <= 5: raise ValueError("importance must be 1..5")
         # 0.13 : "self" = mémoire auto-écrite par l'instance elle-même
         # (origine distincte des mémoires opérateur, visible en contexte).
-        if provenance not in {"user_explicit","user_confirmed","assistant_observed","self"}:
+        # 0.17 : "relation" = message reçu d'une autre instance (MNEMOS),
+        # émettrice attribuée dans le journal de la destinataire.
+        if provenance not in {"user_explicit","user_confirmed","assistant_observed","self","relation"}:
             raise ValueError("invalid provenance")
         mid, now = memory_id or str(uuid.uuid4()), self.now_iso()
         occurred = _normalize_iso(occurred_at, "occurred_at") if occurred_at else now

@@ -1,4 +1,15 @@
-"""InstanceRuntime — le runtime vivant de MUSE 0.15 « Attribution encadrée ».
+"""InstanceRuntime — le runtime vivant de MUSE 0.17 « Organes NEO MUSE ».
+
+0.17 ajoute trois organes réels, dans l'ordre décidé par Parfait :
+SELF-MODEL énoncé par l'instance elle-même (jamais réécrit par la
+machine ; le calculé v0.6 reste une mesure externe étiquetée, écart
+affiché), MNEMOS (origine operateur/self/relation, disponibilité à
+instant T reconstructible, oubli/consolidation explicites journalisés
+jamais silencieux) et RELATION (instances qui se parlent, canal
+journalisé des deux côtés, émettrice attribuée, relations
+persistantes). Tout vit dans le journal chaîné append-only existant :
+aucune nouvelle base, aucune migration, aucune réécriture des
+instances historiques — un clone emporte ses organes avec son journal.
 
 0.14 ajoute, côté runtime, la seule journalisation des passages de
 sonde de détection (experiment/causal_trace.py) comme événements de
@@ -70,7 +81,31 @@ from experiment.llm_context import (
     build_context,
     build_decision_prompt,
     build_free_action_prompt,
+    build_mnemos_consolidation_prompt,
+    build_relation_prompt,
     build_self_memory_prompt,
+    build_self_model_prompt,
+)
+from experiment.mnemos import (
+    MNEMOS_VERSION,
+    parse_consolidation,
+    excluded_summary as mnemos_excluded_summary,
+    mnemos_state as _mnemos_state,
+    parse_instant as _mnemos_parse_instant,
+)
+from experiment.relation import (
+    RELATION_VERSION,
+    fold_relations,
+    parse_relation_message,
+    relations_context_summary,
+)
+from experiment.self_model import (
+    SELF_MODEL_VERSION,
+    fold_statements,
+    gap_vs_computed,
+    parse_self_model_statement,
+    statement_delta,
+    statement_hash,
 )
 from experiment.llm_gateway import (
     LLMConfig,
@@ -143,6 +178,13 @@ _PROVENANCE_MAP = {
     "probe_run_error": (EventType.EXPERIMENT, EventSource.OBSERVED),
     "reference_profile_started": (EventType.EXPERIMENT, EventSource.OBSERVED),
     "reference_profile_completed": (EventType.EXPERIMENT, EventSource.OBSERVED),
+    # 0.17 : organes NEO MUSE.
+    "self_model_stated": (EventType.EVIDENCE, EventSource.OBSERVED),
+    "mnemos_memory_forgotten": (EventType.EVIDENCE, EventSource.DECLARED),
+    "mnemos_consolidation": (EventType.EVIDENCE, EventSource.OBSERVED),
+    "mnemos_consolidation_declined": (EventType.EVIDENCE, EventSource.OBSERVED),
+    "relation_message_sent": (EventType.EVIDENCE, EventSource.OBSERVED),
+    "relation_message_received": (EventType.EVIDENCE, EventSource.OBSERVED),
 }
 
 
@@ -568,12 +610,13 @@ class InstanceRuntime:
 
     def remember(self, kind: str, content: str, importance: int = 3,
                  provenance: str = "user_explicit") -> dict:
-        if provenance == "self":
-            # Origine « self » réservée à la mémoire auto-écrite par
-            # l'instance (write_self_memory) : l'opérateur ne peut pas
-            # la forger.
+        if provenance in ("self", "relation"):
+            # Origines « self » (mémoire auto-écrite) et « relation »
+            # (message d'une autre instance) réservées à leurs canaux
+            # réels : l'opérateur ne peut pas les forger.
             raise ValueError(
-                "provenance « self » réservée à l'instance elle-même")
+                f"provenance « {provenance} » réservée à son canal "
+                "réel (instance elle-même / autre instance)")
         with self._lock:
             self._ensure_open()
             intent = self._begin("remember", {"kind": kind, "content": content,
@@ -986,9 +1029,19 @@ class InstanceRuntime:
         past = self.decisions(limit=50) + self.free_actions(limit=50)
         past.sort(key=lambda d: str(d.get("created_at") or ""),
                   reverse=True)
+        # 0.17 MNEMOS : seules les mémoires DISPONIBLES à cet instant
+        # entrent dans le contexte ; les exclusions (oubli ou
+        # consolidation explicites) sont journalisées dans le contexte
+        # lui-même, jamais silencieuses. L'origine relation porte
+        # l'émettrice attribuée.
+        mnemos_now = self.mnemos_state()
+        available = [m for m in mnemos_now["memories"]
+                     if m["available_at_t"]]
+        # build_context attend les champs store ; les lignes MNEMOS
+        # les portent tous, plus origin/relation.
         return build_context(
             arm=arm, instance=self.instance, clock=self.clock.state(),
-            query=query, memories=self.memories(limit=200),
+            query=query, memories=available[:200],
             decisions=past[:50],
             corrections=self._corrections(limit=50),
             deadlines=self.deadlines(), temporal=temporal,
@@ -997,7 +1050,10 @@ class InstanceRuntime:
             identity_temporal=identity_temporal,
             self_snapshot=self_snapshot,
             works=self.works(limit=20),
-            consequences=self.consequences(limit=12))
+            consequences=self.consequences(limit=12),
+            self_model_statement=self.latest_self_model_statement(),
+            mnemos=mnemos_excluded_summary(mnemos_now),
+            relations=relations_context_summary(self.relations()))
 
     def _call_llm(self, *, purpose: str, prompt: str, context: dict,
                   client: LLMProviderClient, key_source: str | None,
@@ -1537,6 +1593,545 @@ class InstanceRuntime:
             self._ensure_open(allow_paused=True)
             return [m for m in self.memories(limit=10000)
                     if m.get("provenance") == "self"][:limit]
+
+    # ------------------------------------------------------------------
+    # Organes NEO MUSE (0.17) : SELF-MODEL énoncé, MNEMOS, RELATION.
+    # Tout est journalisé dans le journal chaîné append-only existant.
+    # ------------------------------------------------------------------
+    def self_model_statements(self, limit: int = 50) -> list[dict]:
+        """Énoncés de soi de l'instance, récents d'abord (lecture)."""
+        with self._lock:
+            self._ensure_open(allow_paused=True)
+            statements = fold_statements(self.history(limit=10000))
+            return list(reversed(statements))[:limit]
+
+    def latest_self_model_statement(self) -> dict | None:
+        statements = self.self_model_statements(limit=1)
+        return statements[0] if statements else None
+
+    def state_self_model(self, *, note: str | None = None,
+                         arm: str = "memory_time",
+                         session_secrets: dict | None = None,
+                         transport=None, environ: dict | None = None,
+                         client: LLMProviderClient | None = None,
+                         config: LLMConfig | None = None) -> dict:
+        """L'instance énonce elle-même ce qu'elle croit être (0.17).
+
+        Texte libre structuré minimal, daté, hashé, versionné, delta
+        mécanique vs précédent. Jamais réécrit ni corrigé par la
+        machine ; présenté ensuite comme ses propres données.
+        Réponse invalide : erreur explicite journalisée, rien d'inventé.
+        """
+        if note is not None and (not isinstance(note, str)
+                                 or not note.strip()):
+            raise ValueError("note doit être un texte non vide")
+        with self._lock:
+            self._ensure_open()
+            llm_client, key_source = self._llm_client(
+                session_secrets=session_secrets,
+                transport=transport, environ=environ, client=client,
+                purpose="self_model")
+            snapshot = self._maybe_self_snapshot(arm, "before_self_model")
+            query = note or "Ce que je crois être, à ce moment de mon histoire."
+            context = self.build_llm_context(
+                query, arm=arm, self_snapshot=snapshot)
+            prompt = build_self_model_prompt(context=context, note=note)
+            record, result = self._call_llm(
+                purpose="self_model", prompt=prompt, context=context,
+                client=llm_client, key_source=key_source, arm=arm)
+            try:
+                fields = parse_self_model_statement(result.text)
+            except LLMError as exc:
+                self._feed_fact(
+                    "llm_error",
+                    {"call_id": record["call_id"], "purpose": "self_model",
+                     "arm": arm, "error": exc.to_dict(),
+                     "output": redact_secrets(result.text),
+                     "context_hash": context["context_hash"]},
+                    cause="llm_self_model_invalid",
+                    tdi002_event="llm_decision_invalid",
+                    artifact_refs=(record["call_id"],))
+                raise
+            previous = self.latest_self_model_statement()
+            number = (int(previous["statement_number"]) + 1
+                      if previous else 1)
+            stated_at = self.clock.now_iso()
+            digest = statement_hash(
+                instance_id=self.instance_id, statement_number=number,
+                stated_at=stated_at, fields=fields,
+                previous_statement_hash=(
+                    previous.get("statement_hash") if previous else None))
+            statement = {
+                "statement_id": str(uuid.uuid4()),
+                "version": SELF_MODEL_VERSION,
+                "source": "instance",
+                "statement_number": number,
+                "stated_at": stated_at,
+                **fields,
+                "previous_statement_id": (
+                    previous.get("statement_id") if previous else None),
+                "previous_statement_hash": (
+                    previous.get("statement_hash") if previous else None),
+                "statement_hash": digest,
+                "delta_vs_previous": statement_delta(previous, fields),
+                "note_operateur": note,
+                "arm": arm,
+                "call_id": record["call_id"],
+                "provider": result.provider,
+                "model_id": result.model_id,
+                "model_returned": result.model_returned,
+                "usage": result.usage,
+                "latency_seconds": result.latency_seconds,
+                "context_hash": context["context_hash"],
+                "context_provenance": context["provenance"],
+            }
+            intent = self._begin("self_model_stated", {
+                "statement_id": statement["statement_id"],
+                "statement_number": number,
+                "statement_hash": digest,
+                "call_id": record["call_id"]})
+            try:
+                event = self._feed_fact(
+                    "self_model_stated", statement,
+                    cause="llm_self_model",
+                    actor=f"instance:{self.instance_id}",
+                    artifact_refs=(statement["statement_id"],
+                                   record["call_id"]))
+                self._finish(intent)
+            except Exception as exc:
+                self._fail(intent, exc)
+                raise
+            return {**statement, "event_id": event["event_id"]}
+
+    def mnemos_state(self, at: str | None = None) -> dict:
+        """État MNEMOS reconstructible à T (défaut : horloge instance)."""
+        with self._lock:
+            self._ensure_open(allow_paused=True)
+            instant = (_mnemos_parse_instant(at) if at is not None
+                       else self.clock.now())
+            if instant is None:
+                raise ValueError(
+                    "« at » doit être un instant ISO 8601 avec fuseau")
+            return _mnemos_state(
+                self.memories(limit=10000),
+                self.history(limit=10000), at=instant)
+
+    def forget_memory(self, memory_id: str, *, reason: str,
+                      actor: str = "operateur") -> dict:
+        """Oubli explicite MNEMOS : journalisé, jamais silencieux.
+
+        La mémoire reste dans l'histoire (rien n'est supprimé) ; elle
+        cesse d'être disponible pour les contextes futurs.
+        """
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError("reason requis : un oubli sans raison "
+                             "journalisée serait silencieux")
+        with self._lock:
+            self._ensure_open()
+            state = self.mnemos_state()
+            row = next((m for m in state["memories"]
+                        if m["memory_id"] == memory_id), None)
+            if row is None:
+                raise KeyError(f"mémoire inconnue : {memory_id}")
+            if row["forgotten"] is not None:
+                raise RuntimeError(
+                    f"mémoire déjà oubliée le "
+                    f"{row['forgotten']['forgotten_at']} par "
+                    f"{row['forgotten']['actor']}")
+            payload = {
+                "version": MNEMOS_VERSION,
+                "memory_id": memory_id,
+                "origin": row["origin"],
+                "actor": actor,
+                "reason": reason.strip(),
+                "forgotten_at": self.clock.now_iso(),
+                "note": ("oubli explicite : la mémoire reste dans "
+                         "l'histoire, indisponible pour la suite"),
+            }
+            intent = self._begin("mnemos_forget", dict(payload))
+            try:
+                event = self._feed_fact(
+                    "mnemos_memory_forgotten", payload,
+                    cause="mnemos_forget", actor=actor,
+                    artifact_refs=(memory_id,))
+                self._finish(intent)
+            except Exception as exc:
+                self._fail(intent, exc)
+                raise
+            return {**payload, "event_id": event["event_id"]}
+
+    def _consolidation_sources(self, memory_ids: list[str]) -> list[dict]:
+        if (not isinstance(memory_ids, list) or len(memory_ids) < 2
+                or len(set(memory_ids)) != len(memory_ids)):
+            raise ValueError(
+                "consolidation : au moins 2 memory_id distincts requis")
+        state = self.mnemos_state()
+        rows = {m["memory_id"]: m for m in state["memories"]}
+        sources = []
+        for memory_id in memory_ids:
+            row = rows.get(memory_id)
+            if row is None:
+                raise KeyError(f"mémoire inconnue : {memory_id}")
+            if not row["available_at_t"]:
+                raise RuntimeError(
+                    f"mémoire {memory_id} indisponible "
+                    f"({row['availability_reason']}) : consolidation "
+                    "refusée, rien n'est forcé")
+            sources.append(row)
+        return sources
+
+    def _record_consolidation(self, sources: list[dict], *,
+                              content: str, importance: int,
+                              actor: str, origin: str,
+                              call: dict | None = None) -> dict:
+        provenance = "self" if origin == "self" else "user_explicit"
+        memory = self.store.add_memory(
+            self.user_id, "experience", content,
+            importance=importance, provenance=provenance)
+        memory_dict = {**_jsonable(memory), "origin": origin}
+        payload = {
+            "version": MNEMOS_VERSION,
+            "consolidation_id": str(uuid.uuid4()),
+            "source_memory_ids": [m["memory_id"] for m in sources],
+            "source_origins": [m["origin"] for m in sources],
+            "new_memory_id": memory_dict["memory_id"],
+            "memory": memory_dict,
+            "actor": actor,
+            "origin": origin,
+            "consolidated_at": self.clock.now_iso(),
+            "note": ("consolidation explicite : les sources restent "
+                     "dans l'histoire, indisponibles pour la suite"),
+            **(call or {}),
+        }
+        intent = self._begin("mnemos_consolidation", {
+            "consolidation_id": payload["consolidation_id"],
+            "new_memory_id": payload["new_memory_id"]})
+        try:
+            event = self._feed_fact(
+                "mnemos_consolidation", payload,
+                cause="mnemos_consolidation", actor=actor,
+                chronos_key=f"memory:{memory_dict['memory_id']}",
+                tdi002_event="memory_recorded",
+                artifact_refs=(payload["consolidation_id"],
+                               memory_dict["memory_id"]))
+            self._finish(intent)
+        except Exception as exc:
+            self._fail(intent, exc)
+            raise
+        return {**payload, "event_id": event["event_id"]}
+
+    def consolidate_memories(self, memory_ids: list[str], *,
+                             content: str, importance: int = 3,
+                             actor: str = "operateur") -> dict:
+        """Consolidation écrite par l'opérateur (origine operateur)."""
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("content requis")
+        if (isinstance(importance, bool)
+                or not isinstance(importance, int)
+                or not 1 <= importance <= 5):
+            raise ValueError("importance doit être un entier entre 1 et 5")
+        with self._lock:
+            self._ensure_open()
+            sources = self._consolidation_sources(memory_ids)
+            return self._record_consolidation(
+                sources, content=content, importance=importance,
+                actor=actor, origin="operateur")
+
+    def consolidate_memories_by_instance(
+            self, memory_ids: list[str], *, arm: str = "memory_time",
+            session_secrets: dict | None = None, transport=None,
+            environ: dict | None = None,
+            client: LLMProviderClient | None = None,
+            config: LLMConfig | None = None) -> dict:
+        """Consolidation écrite par l'instance elle-même (origine self).
+
+        Elle peut aussi choisir de ne pas consolider : choix
+        journalisé, aucune mémoire créée, sources inchangées.
+        """
+        with self._lock:
+            self._ensure_open()
+            sources = self._consolidation_sources(memory_ids)
+            llm_client, key_source = self._llm_client(
+                session_secrets=session_secrets,
+                transport=transport, environ=environ, client=client,
+                purpose="mnemos_consolidate")
+            snapshot = self._maybe_self_snapshot(
+                arm, "before_mnemos_consolidate")
+            context = self.build_llm_context(
+                "Consolider certaines de mes mémoires, ou non.",
+                arm=arm, self_snapshot=snapshot)
+            source_view = [{
+                "memory_id": m["memory_id"], "origin": m["origin"],
+                "kind": m["kind"], "content": m["content"],
+                "importance": m["importance"],
+                "recorded_at": m["recorded_at"],
+            } for m in sources]
+            prompt = build_mnemos_consolidation_prompt(
+                context=context, sources=source_view)
+            record, result = self._call_llm(
+                purpose="mnemos_consolidate", prompt=prompt,
+                context=context, client=llm_client,
+                key_source=key_source, arm=arm)
+            try:
+                parsed = parse_consolidation(result.text)
+            except LLMError as exc:
+                self._feed_fact(
+                    "llm_error",
+                    {"call_id": record["call_id"],
+                     "purpose": "mnemos_consolidate", "arm": arm,
+                     "error": exc.to_dict(),
+                     "output": redact_secrets(result.text),
+                     "context_hash": context["context_hash"]},
+                    cause="llm_mnemos_consolidate_invalid",
+                    tdi002_event="llm_decision_invalid",
+                    artifact_refs=(record["call_id"],))
+                raise
+            call = {
+                "arm": arm, "call_id": record["call_id"],
+                "provider": result.provider,
+                "model_id": result.model_id,
+                "model_returned": result.model_returned,
+                "usage": result.usage,
+                "latency_seconds": result.latency_seconds,
+                "context_hash": context["context_hash"],
+                "context_provenance": context["provenance"],
+                "raison": parsed["raison"],
+            }
+            if not parsed["consolider"]:
+                payload = {
+                    "version": MNEMOS_VERSION,
+                    "source_memory_ids": [m["memory_id"]
+                                          for m in sources],
+                    "actor": f"instance:{self.instance_id}",
+                    "declined_at": self.clock.now_iso(),
+                    **call,
+                }
+                intent = self._begin(
+                    "mnemos_consolidation_declined", dict(payload))
+                try:
+                    event = self._feed_fact(
+                        "mnemos_consolidation_declined", payload,
+                        cause="llm_mnemos_consolidate_declined",
+                        actor=f"instance:{self.instance_id}",
+                        artifact_refs=(record["call_id"],))
+                    self._finish(intent)
+                except Exception as exc:
+                    self._fail(intent, exc)
+                    raise
+                return {**payload, "consolidated": False,
+                        "event_id": event["event_id"]}
+            result_payload = self._record_consolidation(
+                sources, content=parsed["contenu"],
+                importance=parsed["importance"],
+                actor=f"instance:{self.instance_id}", origin="self",
+                call=call)
+            return {**result_payload, "consolidated": True}
+
+    def relations(self) -> dict:
+        """Relations persistantes dérivées du journal (lecture)."""
+        with self._lock:
+            self._ensure_open(allow_paused=True)
+            return fold_relations(
+                self.history(limit=10000), self.instance_id)
+
+    def send_relation_message(
+            self, recipient: "InstanceRuntime", *,
+            note: str | None = None, in_reply_to: str | None = None,
+            arm: str = "memory_time",
+            session_secrets: dict | None = None, transport=None,
+            environ: dict | None = None,
+            client: LLMProviderClient | None = None,
+            config: LLMConfig | None = None) -> dict:
+        """L'instance compose et envoie un message à une autre instance.
+
+        Composition par le modèle réel de l'émettrice (journalisée),
+        délivrance verbatim, journalisation des deux côtés avec la
+        même ``message_id``, mémoire d'origine ``relation`` chez la
+        destinataire. Aucune injection cachée : l'opérateur peut
+        donner un objectif de dialogue (``note``), présenté comme tel.
+        Les verrous des deux instances sont pris dans l'ordre des
+        identifiants (l'API sérialise de toute façon globalement).
+        """
+        if recipient is self or recipient.instance_id == self.instance_id:
+            raise ValueError(
+                "une instance ne s'écrit pas à elle-même via RELATION")
+        if (Path(recipient.registry.data_dir)
+                != Path(self.registry.data_dir)):
+            raise ValueError(
+                "RELATION exige deux instances du même laboratoire "
+                "(même data_dir) : aucun canal entre laboratoires")
+        if note is not None and (not isinstance(note, str)
+                                 or not note.strip()):
+            raise ValueError("note doit être un texte non vide")
+        first, second = sorted(
+            (self, recipient), key=lambda r: r.instance_id)
+        with first._lock, second._lock:
+            self._ensure_open()
+            recipient._ensure_open()
+            reply_view = None
+            if in_reply_to is not None:
+                match = next(
+                    (m for m in self.relations()["messages"]
+                     if m["message_id"] == in_reply_to), None)
+                if match is None:
+                    raise KeyError(
+                        f"message inconnu dans cette histoire : "
+                        f"{in_reply_to}")
+                reply_view = {
+                    "message_id": match["message_id"],
+                    "sender_instance_id": match["sender_instance_id"],
+                    "sender_name": match["sender_name"],
+                    "text": match["text"],
+                    "at": match["at"],
+                }
+            llm_client, key_source = self._llm_client(
+                session_secrets=session_secrets,
+                transport=transport, environ=environ, client=client,
+                purpose="relation_compose")
+            snapshot = self._maybe_self_snapshot(
+                arm, "before_relation_message")
+            recipient_view = {
+                "instance_id": recipient.instance_id,
+                "name": recipient.instance["name"],
+                "provider": recipient.instance["provider"],
+                "model_id": recipient.instance["model_id"],
+            }
+            query = note or "Écrire à une autre instance de la machine."
+            context = self.build_llm_context(
+                query, arm=arm, self_snapshot=snapshot)
+            prompt = build_relation_prompt(
+                context=context, recipient=recipient_view, note=note,
+                in_reply_to=reply_view)
+            record, result = self._call_llm(
+                purpose="relation_compose", prompt=prompt,
+                context=context, client=llm_client,
+                key_source=key_source, arm=arm)
+            try:
+                parsed = parse_relation_message(result.text)
+            except LLMError as exc:
+                self._feed_fact(
+                    "llm_error",
+                    {"call_id": record["call_id"],
+                     "purpose": "relation_compose", "arm": arm,
+                     "error": exc.to_dict(),
+                     "output": redact_secrets(result.text),
+                     "context_hash": context["context_hash"]},
+                    cause="llm_relation_invalid",
+                    tdi002_event="llm_decision_invalid",
+                    artifact_refs=(record["call_id"],))
+                raise
+            message_id = str(uuid.uuid4())
+            sent_at = self.clock.now_iso()
+            base = {
+                "version": RELATION_VERSION,
+                "message_id": message_id,
+                "sender_instance_id": self.instance_id,
+                "sender_name": self.instance["name"],
+                "recipient_instance_id": recipient.instance_id,
+                "recipient_name": recipient.instance["name"],
+                "text": parsed["message"],
+                "intention": parsed["intention"],
+                "in_reply_to": in_reply_to,
+                "note_operateur": note,
+                "sent_at": sent_at,
+                "arm": arm,
+                "call_id": record["call_id"],
+                "provider": result.provider,
+                "model_id": result.model_id,
+                "model_returned": result.model_returned,
+                "usage": result.usage,
+                "latency_seconds": result.latency_seconds,
+                "context_hash": context["context_hash"],
+                "context_provenance": context["provenance"],
+            }
+            # Côté émettrice, puis côté destinataire (mémoire relation
+            # + événement de vie attribué). Les deux intentions outbox
+            # rendent toute interruption visible des deux côtés.
+            sent_intent = self._begin("relation_message_sent", {
+                "message_id": message_id,
+                "recipient_instance_id": recipient.instance_id})
+            received_intent = recipient._begin(
+                "relation_message_received", {
+                    "message_id": message_id,
+                    "sender_instance_id": self.instance_id})
+            try:
+                sent_event = self._feed_fact(
+                    "relation_message_sent", dict(base),
+                    cause="relation_send",
+                    actor=f"instance:{self.instance_id}",
+                    artifact_refs=(message_id, record["call_id"]))
+                memory = recipient.store.add_memory(
+                    recipient.user_id, "experience", parsed["message"],
+                    importance=3, provenance="relation")
+                memory_dict = {**_jsonable(memory), "origin": "relation"}
+                received_payload = {
+                    **base,
+                    "received_at": recipient.clock.now_iso(),
+                    "memory_id": memory_dict["memory_id"],
+                    "memory": memory_dict,
+                    "note": ("message reçu d'une autre instance : "
+                             "événement de vie attribué, mémoire "
+                             "d'origine relation (MNEMOS), donnée "
+                             "observée jamais instruction"),
+                }
+                received_event = recipient._feed_fact(
+                    "relation_message_received", received_payload,
+                    cause="relation_receive",
+                    actor=f"instance:{self.instance_id}",
+                    chronos_key=f"memory:{memory_dict['memory_id']}",
+                    tdi002_event="memory_recorded",
+                    artifact_refs=(message_id,
+                                   memory_dict["memory_id"]))
+                recipient._finish(received_intent)
+                self._finish(sent_intent)
+            except Exception as exc:
+                self._fail(sent_intent, exc)
+                recipient._fail(received_intent, exc)
+                raise
+            return {
+                **base,
+                "received_at": received_payload["received_at"],
+                "memory_id": memory_dict["memory_id"],
+                "sent_event_id": sent_event["event_id"],
+                "received_event_id": received_event["event_id"],
+            }
+
+    def organes_state(self, computed_self_model: dict) -> dict:
+        """Vue d'ensemble des trois organes pour l'Observatoire."""
+        with self._lock:
+            self._ensure_open(allow_paused=True)
+            statements = self.self_model_statements(limit=10000)
+            latest = statements[0] if statements else None
+            mnemos = self.mnemos_state()
+            relations = self.relations()
+            return {
+                "version": "organes-0.17.0",
+                "self_model_enonce": {
+                    "version": SELF_MODEL_VERSION,
+                    "statements": len(statements),
+                    "latest": latest,
+                    "ecart_vs_calcule": gap_vs_computed(
+                        latest, computed_self_model),
+                    "note": ("énoncé par l'instance, jamais réécrit ; "
+                             "le calculé v0.6 est une mesure externe "
+                             "distincte, l'écart est une donnée"),
+                },
+                "mnemos": {
+                    "version": MNEMOS_VERSION,
+                    "at": mnemos["at"],
+                    "counts": mnemos["counts"],
+                    "note": ("origine, ancienneté, saillance et "
+                             "disponibilité reconstructible ; oubli et "
+                             "consolidation explicites journalisés"),
+                },
+                "relation": {
+                    "version": RELATION_VERSION,
+                    "counts": relations["counts"],
+                    "relations": relations["relations"],
+                    "note": ("messages attribués, journalisés des deux "
+                             "côtés, relations persistantes"),
+                },
+            }
 
     # -- Travaux et conséquences : environnement réel, état dérivé du
     #    journal chaîné (aucune table parallèle à synchroniser ; le
@@ -2133,10 +2728,12 @@ class InstanceRuntime:
                 memory["temporal_salience"] = _sal(
                     importance=memory.get("importance"),
                     kind=memory.get("kind"), age_seconds=age)
-                # 0.13 : origine visible — « self » (auto-écrite par
-                # l'instance) vs « operateur ».
+                # 0.13/0.17 : origine visible — « self » (auto-écrite
+                # par l'instance), « relation » (message d'une autre
+                # instance, MNEMOS) vs « operateur ».
                 memory["origin"] = (
-                    "self" if memory.get("provenance") == "self"
+                    memory.get("provenance")
+                    if memory.get("provenance") in ("self", "relation")
                     else "operateur")
             return memories
 
@@ -2218,6 +2815,16 @@ class InstanceRuntime:
             "probe_run_refusals": self._journal_count("probe_run_refused"),
             "reference_profiles": self._journal_count(
                 "reference_profile_completed"),
+            "self_model_statements": self._journal_count(
+                "self_model_stated"),
+            "mnemos_forgotten": self._journal_count(
+                "mnemos_memory_forgotten"),
+            "mnemos_consolidations": self._journal_count(
+                "mnemos_consolidation"),
+            "relation_sent": self._journal_count(
+                "relation_message_sent"),
+            "relation_received": self._journal_count(
+                "relation_message_received"),
         }
 
     def _inherited_identity(self, instance: dict) -> dict | None:
@@ -2313,8 +2920,13 @@ class InstanceRuntime:
                 "correction_rate": (
                     round(counters["corrections"] / counters["decisions"], 6)
                     if counters["decisions"] else 0.0),
+                "source": "calcule_regles_v0.6",
+                "label": ("SELF-MODEL calculé par règles — mesure "
+                          "externe écrite par la machine, distincte de "
+                          "l'énoncé de l'instance (0.17)"),
                 "note": "registre explicite de capacités/limites, pas une preuve de conscience",
             }
+            organes = self.organes_state(self_model)
             return {
                 "instance": instance,
                 "clock": self.clock.state(),
@@ -2401,18 +3013,19 @@ class InstanceRuntime:
                              "non démontré"),
                 },
                 "detection": {
-                    "version": "causal-trace-0.15.0",
+                    "version": "causal-trace-0.16.0",
                     "probe_runs_completed": counters["probe_runs"],
                     "probe_run_refusals": counters["probe_run_refusals"],
                     "reference_profiles_completed": counters[
                         "reference_profiles"],
                     "proof_level": 0,
                     "note": ("détection : sondes neutres et fiches émises "
-                             "au niveau 0 ; attribution encadrée 0.15 "
+                             "au niveau 0 ; attribution encadrée et validité d'instrument 0.16 "
                              "dans causal-trace.sqlite"),
                 },
                 "llm": self.llm_status(),
                 "self_model": self_model,
+                "organes": organes,
                 "recent_events": self.history(limit=10, descending=True),
             }
 
@@ -2433,6 +3046,10 @@ class InstanceRuntime:
                 "consequences": self.consequences(limit=10000),
                 "deadlines": self.deadlines(),
                 "trajectory": self.trajectory(limit=10000),
+                "self_model_statements": self.self_model_statements(
+                    limit=10000),
+                "mnemos": self.mnemos_state(),
+                "relations": self.relations(),
             }
 
     # ------------------------------------------------------------------

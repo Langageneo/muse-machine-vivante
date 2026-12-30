@@ -1,4 +1,4 @@
-"""Registre des instances MUSE 0.15 (``registry.sqlite``).
+"""Registre des instances MUSE 0.17 (``registry.sqlite``).
 
 Une instance n'est pas un modèle : c'est un individu expérimental défini par
 un modèle figé, une configuration hashée, une horloge et un répertoire de

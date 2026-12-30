@@ -136,8 +136,15 @@ class DetectionFlowTests(CausalTraceTestCase):
             probe_run_id=run["run_id"],
             reference_profile_id=profile["reference_profile_id"])
         self.assertEqual(card["proof_level"], 0)
+        # 0.16 : modèle de test sans entrée au registre = non
+        # mesuré ; non_observe est interdit, la concordance vaut
+        # je_ne_sais_pas quant à la transformation.
         self.assertIn(card["conclusion"],
-                      ("indetermine", "non_observe"))
+                      ("indetermine", "je_ne_sais_pas"))
+        self.assertEqual(card["instrument_validity"]["status"],
+                         "non_mesure")
+        self.assertEqual(card["verdicts"]["C"]["verdict"],
+                         "inconnue")
         self.assertTrue(card["uncertainty"].strip())
         self.assertFalse(card["retroactive"])
         self.assertEqual(card["origin_attribution"], "non_attribuee")
@@ -346,7 +353,7 @@ class ApiCausalTests(unittest.TestCase):
                 status, health = handle(
                     "GET", "/api/health", {}, None, ctx)
                 self.assertEqual(status, 200)
-                self.assertEqual(health["version"], "0.15.0")
+                self.assertEqual(health["version"], "0.17.0")
                 status, probes = handle(
                     "GET", "/api/causal/probes", {}, None, ctx)
                 self.assertEqual(status, 200)
@@ -476,7 +483,7 @@ class ApiCausalTests(unittest.TestCase):
             encoding="utf-8")
         js = (root / "app/static/app.js").read_text(encoding="utf-8")
         self.assertIn('data-tab="trajectoires"', html)
-        self.assertIn("Trajectoires — détection et Attribution encadrée", html)
+        self.assertIn("Trajectoires — détection, validité des instruments, attribution", html)
         self.assertIn("Une transformation observée", html)
         self.assertIn("/api/causal/probes", js)
         self.assertIn("/trajectory?limit=200", js)

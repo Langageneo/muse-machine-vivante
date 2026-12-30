@@ -71,6 +71,41 @@ def stub_answer(prompt: str) -> str:
             "contenu": "Je retiens, avec mes mots de double de test, "
                        "que ce qui m'est arrivé compte pour la suite.",
             "importance": 4}, ensure_ascii=False)
+    # 0.17 : énoncé de soi par l'instance.
+    if "Énonce, avec tes propres mots, ce que tu crois être" in prompt:
+        if "[[invalide]]" in prompt:
+            return '{"je_suis": 42}'
+        return json.dumps({
+            "je_suis": "Je suis une instance de test qui énonce "
+                       "elle-même ce qu'elle croit être.",
+            "capacites_percues": ["répondre dans un contexte "
+                                  "journalisé", "écrire à une autre "
+                                  "instance"],
+            "limites_percues": ["je ne sais pas ce que je suis "
+                                "hors de cette machine"],
+            "changements_percus": "Je ne sais pas si j'ai changé.",
+            "incertitudes": ["ce que vaut mon énoncé"]},
+            ensure_ascii=False)
+    # 0.17 : message entre instances.
+    if "Tu peux écrire à une autre instance" in prompt:
+        if "[[invalide]]" in prompt:
+            return '{"message": ""}'
+        return json.dumps({
+            "message": "Bonjour, je suis l'instance émettrice du "
+                       "double de test. Je t'écris avec mes mots.",
+            "intention": "ouvrir un échange"}, ensure_ascii=False)
+    # 0.17 : consolidation MNEMOS par l'instance.
+    if "Mémoires à consolider éventuellement" in prompt:
+        if "[[ne-pas-consolider]]" in prompt:
+            return json.dumps({"consolider": False,
+                               "raison": "Je préfère garder les "
+                                         "sources telles quelles."},
+                              ensure_ascii=False)
+        return json.dumps({
+            "consolider": True,
+            "contenu": "Mémoire consolidée par le double de test, "
+                       "avec ses propres mots.",
+            "importance": 4}, ensure_ascii=False)
     choice = stub_choice(prompt)
     if choice is not None:
         return json.dumps({

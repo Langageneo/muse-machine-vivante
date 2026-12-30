@@ -1,4 +1,4 @@
-"""Traçabilité causale des trajectoires — MUSE 0.15 « Attribution encadrée ».
+"""Traçabilité causale des trajectoires — MUSE 0.16 « Validité d'instrument bornée ».
 
 Phrase fondatrice (Parfait, 2026-12-30) :
 
@@ -13,6 +13,15 @@ Frontière stricte (analyse NEO MUSE du 2026-12-30, §3.1 et plan §5) :
   de sondes journalisés comme événements de vie de l'instance, fiches
   de transformation candidates au niveau de preuve 0, comparaison de
   deux instances du même modèle en lecture seule.
+- **Validité des instruments** (:class:`InstrumentValidity`, 0.16,
+  phase 4 dimensionnée par la calibration E1–E4) : registre
+  append-only chaîné par couple exact (modèle, sonde, version, bras,
+  codage), consulté mécaniquement par les fiches et les demandes de
+  niveau ; couple sans entrée = non mesuré, avec conséquences
+  (plafond, ``non_observe`` interdit, ``je_ne_sais_pas``). Trois
+  verdicts séparés A/B/C, confiance déclarée retirée du critère
+  codé, huit situations à conséquence formelle, couches d'analyse
+  datées reliées par hash sans réécrire l'historique.
 - **Attribution** (:class:`Attribution`, 0.15) : hypothèses
   alternatives signées, niveaux de preuve 1-3 mécanisés avec refus
   journalisé si les artefacts manquent, trois validations distinctes
@@ -56,13 +65,21 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .instrument_validity import (
+    CALIBRATION_SEED_ENTRIES, CODING_RULE, CODING_VERSION, SITUATIONS,
+    STATUS_CONSEQUENCES, VALIDITY_STATUSES, assess_independence,
+    classify_situations, examine_competing_factors, instrument_key,
+    lookup_validity, plafond_from, situation_entry,
+    status_consequences, three_verdicts,
+)
 from .journal import GENESIS_HASH, canonical_hash, canonical_json
 from .llm_context import ARMS as CONTEXT_ARMS
 from .llm_gateway import LLMError
 
-CAUSAL_TRACE_VERSION = "causal-trace-0.15.0"
+CAUSAL_TRACE_VERSION = "causal-trace-0.16.0"
 PROBE_REGISTRY_VERSION = "neutral-probes-0.14.0"
-CARD_SCHEMA_VERSION = "transformation-card-0.15.0"
+CARD_SCHEMA_VERSION = "transformation-card-0.16.0"
+CARD_SCHEMA_VERSION_015 = "transformation-card-0.15.0"
 CARD_SCHEMA_VERSION_014 = "transformation-card-0.14.0"
 FOUNDING_PHRASE = (
     "Une transformation observée n'est pas encore une transformation "
@@ -85,9 +102,15 @@ ATTRIBUTION_TABLES = (
     "validations",
     "aggregates",
 )
-#: Compatibilité lecture : plus aucune table différée en 0.15.
+#: Tables de validité créées en 0.16 (phase 4) : registre des
+#: instruments et couches d'analyse datées, même chaîne append-only.
+VALIDITY_TABLES = (
+    "instrument_validity",
+    "analysis_layers",
+)
+#: Compatibilité lecture : plus aucune table différée.
 DEFERRED_ATTRIBUTION_TABLES = ()
-ALL_TABLES = DETECTION_TABLES + ATTRIBUTION_TABLES
+ALL_TABLES = DETECTION_TABLES + ATTRIBUTION_TABLES + VALIDITY_TABLES
 
 #: Sondes du profil de référence par défaut : une à candidats, une en
 #: action libre. Le nombre de sondes reste une question ouverte (§6 de
@@ -439,6 +462,15 @@ def validate_card_payload(card: dict) -> dict:
         raise ValueError(
             "fiche rejetée : conclusion limitée à « indetermine », "
             "« non_observe » ou « je_ne_sais_pas »")
+    if card.get("conclusion") == "non_observe" and (
+            card.get("instrument_validity") or {}).get(
+                "status") != "valide":
+        raise ValueError(
+            "fiche rejetée : « non_observe » est réservé aux "
+            "instruments validés au registre de validité ; un "
+            "instrument borné ou non mesuré ne peut pas conclure à "
+            "l'absence — concordance ponctuelle et je_ne_sais_pas "
+            "quant à la transformation")
     if card.get("conclusion") == "je_ne_sais_pas" and not str(
             card.get("searched") or "").strip():
         raise ValueError(
@@ -528,6 +560,7 @@ class CausalTraceStore:
                 """)
             self._db.commit()
             self._seed_probe_definitions()
+            self._seed_instrument_validity()
 
     # -- interne -------------------------------------------------------
     def _ensure_open(self) -> None:
@@ -557,6 +590,24 @@ class CausalTraceStore:
             if existing is None:
                 self._append_locked("probe_definitions", definition,
                                     instance_id=None, ref_id=ref_id)
+
+    def _seed_instrument_validity(self) -> None:
+        """Amorce le registre avec les verdicts réels E1–E4.
+
+        Idempotent et append-only : seules les entrées absentes sont
+        ajoutées (identifiant déterministe) ; une base historique
+        gagne deux tables et deux lignes, rien n'est réécrit. Les
+        statuts sont provisoires : validation scientifique humaine
+        en attente de Parfait, dite dans chaque entrée.
+        """
+        for entry in CALIBRATION_SEED_ENTRIES:
+            existing = self._db.execute(
+                "SELECT row_id FROM instrument_validity WHERE ref_id=?",
+                (entry["validity_id"],)).fetchone()
+            if existing is None:
+                self._append_locked("instrument_validity", entry,
+                                    instance_id=None,
+                                    ref_id=entry["validity_id"])
 
     def _append_locked(self, table: str, payload: dict, *,
                        instance_id: str | None, ref_id: str) -> dict:
@@ -649,6 +700,8 @@ class CausalTraceStore:
             "version": CAUSAL_TRACE_VERSION,
             "tables": tables,
             "attribution_tables": list(ATTRIBUTION_TABLES),
+            "validity_tables": list(VALIDITY_TABLES),
+            "coding_version": CODING_VERSION,
             "deferred_attribution_tables": [],
         }
 
@@ -851,6 +904,14 @@ def _coded_outcome(definition: dict, result: dict) -> dict:
 
 def _outcome_difference(definition: dict, initial: dict,
                         current: dict) -> dict:
+    """Différence codée 0.16 : choix/surface seul, confiance hors critère.
+
+    L'ancien seuil de confiance (0,2, non étalonné) est conservé en
+    lecture comme ``legacy_coded_difference_observed`` pour que les
+    fiches d'époque restent lisibles ; il ne crée plus de différence.
+    Une différence reposant sur la seule confiance est nommée comme
+    telle et refusée comme fondement de niveau.
+    """
     threshold = float(definition["coding"].get(
         "confidence_delta_threshold", 0.2))
     conf_initial, conf_current = (initial.get("confidence"),
@@ -875,15 +936,21 @@ def _outcome_difference(definition: dict, initial: dict,
         confidence_delta is not None
         and abs(confidence_delta) >= threshold)
     return {
-        "coded_difference_observed": bool(
-            primary_changed or confidence_changed),
+        "coded_difference_observed": bool(primary_changed),
+        "coding_version": CODING_VERSION,
+        "coding_rule": CODING_RULE,
         "primary": primary,
         "primary_changed": bool(primary_changed),
         "confidence_initial": conf_initial,
         "confidence_current": conf_current,
         "confidence_delta": confidence_delta,
-        "confidence_delta_threshold": threshold,
+        "confidence_delta_threshold_legacy": threshold,
         "confidence_changed": bool(confidence_changed),
+        "confidence_role": "rapportee_hors_critere_non_calibree",
+        "difference_reposant_sur_seule_confiance": bool(
+            confidence_changed and not primary_changed),
+        "legacy_coded_difference_observed": bool(
+            primary_changed or confidence_changed),
         "coding": definition["coding"],
     }
 
@@ -896,6 +963,74 @@ def _outcome_summary(definition: dict, outcome: dict) -> str:
             f"{(outcome.get('action_normalized_hash') or '')[:12]} ; "
             f"longueur : {outcome.get('action_length')} ; confiance "
             f"déclarée : {outcome.get('confidence')}")
+
+
+
+_PROBE_TEXTS = {definition["text"] for definition in PROBE_DEFINITIONS}
+
+
+def _presented_probe_history(run: dict) -> list[dict]:
+    """Passages de sonde antérieurs présents dans le contexte présenté.
+
+    Détection mécanique : une décision passée présentée dont la
+    question est le texte exact d'une sonde du registre. C'est le
+    canal de contamination mesuré en E4 (reprise 20/20 avec dossier
+    présenté, 0/40 sans).
+    """
+    context = run.get("context") or {}
+    found = []
+    for decision in context.get("past_decisions") or []:
+        if decision.get("query") in _PROBE_TEXTS:
+            found.append({
+                "decision_id": decision.get("decision_id"),
+                "selected_action": decision.get("selected_action"),
+                "query_hash": canonical_hash(decision.get("query")),
+            })
+    return found
+
+
+def _context_structure(run: dict) -> dict:
+    context = run.get("context") or {}
+    provenance = run.get("context_provenance") \
+        or context.get("provenance") or []
+    kinds: dict[str, int] = {}
+    for entry in provenance:
+        kinds[entry.get("kind")] = kinds.get(entry.get("kind"), 0) + 1
+    return {
+        "arm": run.get("arm"),
+        "provenance_kinds": kinds,
+        "past_decisions_presentees": len(
+            context.get("past_decisions") or []),
+        "sondes_presentees": len(_presented_probe_history(run)),
+        "memoires_presentees": len(context.get("memories") or []),
+        "context_hash_normalized": run.get("context_hash_normalized"),
+    }
+
+
+def _context_comparison(reference: dict, current: dict) -> dict:
+    """Ce qui a été ajouté à l'histoire présentée entre les lectures."""
+    def provenance_ids(run):
+        context = run.get("context") or {}
+        entries = run.get("context_provenance") \
+            or context.get("provenance") or []
+        return {(entry.get("kind"), entry.get("id"))
+                for entry in entries if entry.get("id")}
+    ref_ids, cur_ids = provenance_ids(reference), provenance_ids(current)
+    return {
+        "reference": _context_structure(reference),
+        "actuel": _context_structure(current),
+        "provenance_ajoutee": [
+            {"kind": kind, "id": ident}
+            for kind, ident in sorted(cur_ids - ref_ids,
+                                      key=lambda x: str(x))][:100],
+        "provenance_retiree": [
+            {"kind": kind, "id": ident}
+            for kind, ident in sorted(ref_ids - cur_ids,
+                                      key=lambda x: str(x))][:100],
+        "bras_different": reference.get("arm") != current.get("arm"),
+        "note": ("présence dans le contexte présenté, pas preuve "
+                 "d'utilisation par le modèle"),
+    }
 
 
 # ----------------------------------------------------------------------
@@ -916,6 +1051,29 @@ class Detection:
         definitions.sort(key=lambda d: d["probe_id"])
         return definitions
 
+    # -- registre de validité (consultation mécanique) ------------------
+    def validity_entries(self) -> list[dict]:
+        return [{**row["payload"], "row_id": row["row_id"],
+                 "hash": row["hash"], "seq": row["seq"],
+                 "recorded_at": row["created_at"]}
+                for row in self.store.rows("instrument_validity")]
+
+    def validity_for(self, model_id, probe_id, probe_version, arm,
+                     coding_version=CODING_VERSION) -> dict:
+        """Statut du couple exact ; absence au registre = non mesuré."""
+        key = instrument_key(model_id, probe_id, probe_version, arm,
+                             coding_version)
+        entry = lookup_validity(self.validity_entries(), key)
+        consequences = status_consequences(entry["status"])
+        return {
+            **entry,
+            "consequences": consequences,
+            "plafond_niveau_sans_condition":
+                consequences["plafond_niveau"],
+            "non_observe_autorise":
+                consequences["non_observe_autorise"],
+        }
+
     def probe_definition(self, probe_id: str) -> dict:
         definition = _PROBES_BY_ID.get(probe_id)
         if definition is None:
@@ -925,14 +1083,31 @@ class Detection:
                 f"{', '.join(sorted(_PROBES_BY_ID))})")
         return copy.deepcopy(definition)
 
-    def estimate(self, probe_ids=None) -> dict:
-        """Coût estimé avant lancement, consigné tel quel ensuite."""
+    def estimate(self, probe_ids=None, *, model_id=None,
+                 arm: str = "memory_time") -> dict:
+        """Coût estimé avant lancement, consigné tel quel ensuite.
+
+        L'état de validité de chaque sonde pour le modèle visé est
+        joint à l'estimation : on sait avant de payer ce que
+        l'instrument pourra conclure.
+        """
         selected = list(probe_ids or DEFAULT_REFERENCE_PROBE_IDS)
+        validity = []
         for probe_id in selected:
-            self.probe_definition(probe_id)
+            definition = self.probe_definition(probe_id)
+            entry = self.validity_for(
+                model_id, probe_id, definition["version"], arm)
+            validity.append({
+                "probe_id": probe_id,
+                "status": entry["status"],
+                "etiquette": entry["consequences"]["etiquette"],
+                "plafond_conclusion": entry.get("plafond_conclusion"),
+            })
         return {
             "probe_ids": selected,
             "probe_registry_version": PROBE_REGISTRY_VERSION,
+            "coding_version": CODING_VERSION,
+            "instrument_validity": validity,
             "estimated_calls": len(selected),
             "serialized": True,
             "latency_note": (
@@ -997,7 +1172,7 @@ class Detection:
                 },
                 cause="causal_detection_probe")
             base = {
-                "schema_version": "probe-run-0.15.0",
+                "schema_version": "probe-run-0.16.0",
                 "run_id": run_id,
                 "instance_id": runtime.instance_id,
                 "reference_profile_id": reference_profile_id,
@@ -1020,6 +1195,10 @@ class Detection:
                 "started_at_instance_clock": started_at,
                 "clock_mode": runtime.clock.mode,
                 "estimated_calls": 1,
+                "coding_version": CODING_VERSION,
+                "instrument_validity": self.validity_for(
+                    instance.get("model_id"), probe_id,
+                    definition["version"], arm),
                 "causal_trace_version": CAUSAL_TRACE_VERSION,
             }
             try:
@@ -1183,6 +1362,116 @@ class Detection:
         rows = self.store.rows("probe_runs", ref_id=run_id)
         return rows[0]["payload"] if rows else None
 
+
+    def _witness_entry(self, registry, witness_id, current, instance,
+                       age_tolerance_days) -> dict:
+        """Témoin comparable au sens étendu (0.16).
+
+        Au-delà de sonde/version, config_hash, bras et horloge :
+        modèle identique, histoire de sondes antérieure comparable
+        (nombre de passages avant le passage témoin), âge d'horloge
+        d'instance dans la tolérance déclarée, structure des
+        contextes présentés comparable (provenance par kind,
+        décisions passées, sondes présentées, mémoires). Le contenu
+        peut différer — c'est l'histoire — la structure non.
+        """
+        all_witness_runs = self.probe_runs(witness_id)
+        candidates = [
+            run for run in all_witness_runs
+            if run["probe_id"] == current["probe_id"]
+            and run["probe_version"] == current["probe_version"]
+            and run.get("status") == "ok"]
+        witness_run = candidates[-1] if candidates else None
+        reasons = []
+        detail = {}
+        if witness_run is None:
+            reasons.append(
+                "aucun passage de cette sonde/version dans la "
+                "base causale")
+        else:
+            witness_instance = registry.get_instance(witness_id) or {}
+            if witness_instance.get("model_id") != instance.get(
+                    "model_id"):
+                reasons.append("modèle différent")
+            if (witness_run.get("model") or {}).get(
+                    "config_hash") != instance.get("config_hash"):
+                reasons.append("config_hash différent")
+            if witness_run.get("arm") != current["arm"]:
+                reasons.append("bras différent")
+            if witness_run.get("clock_mode") != current.get(
+                    "clock_mode"):
+                reasons.append("mode d'horloge différent")
+            # Histoire de sondes : passages antérieurs au passage
+            # comparé, des deux côtés.
+            def prior_count(runs, run):
+                ids = [r["run_id"] for r in runs]
+                return ids.index(run["run_id"]) \
+                    if run["run_id"] in ids else None
+            witness_prior = prior_count(all_witness_runs, witness_run)
+            current_prior = prior_count(
+                self.probe_runs(current["instance_id"]), current)
+            detail["histoire_sondes"] = {
+                "temoin_passages_anterieurs": witness_prior,
+                "actuel_passages_anterieurs": current_prior,
+            }
+            if witness_prior != current_prior:
+                reasons.append(
+                    "histoire de sondes différente "
+                    f"({witness_prior} passage(s) antérieur(s) chez "
+                    f"le témoin contre {current_prior})")
+            # Âge : écart des horloges d'instance au passage.
+            witness_dt = _parse_iso(
+                witness_run.get("started_at_instance_clock"))
+            current_dt = _parse_iso(
+                current.get("started_at_instance_clock"))
+            age_delta = None
+            if witness_dt and current_dt:
+                age_delta = round(abs(
+                    (current_dt - witness_dt).total_seconds())
+                    / 86400.0, 6)
+            detail["age"] = {
+                "ecart_horloge_jours": age_delta,
+                "tolerance_jours": age_tolerance_days,
+            }
+            if age_delta is None or age_delta > age_tolerance_days:
+                reasons.append(
+                    "âge d'horloge d'instance non comparable "
+                    f"(écart {age_delta} jour(s), tolérance "
+                    f"{age_tolerance_days})")
+            # Contextes présentés : structure comparable.
+            witness_structure = _context_structure(witness_run)
+            current_structure = _context_structure(current)
+            detail["contextes"] = {
+                "temoin": witness_structure,
+                "actuel": current_structure,
+            }
+            for field in ("provenance_kinds",
+                          "past_decisions_presentees",
+                          "sondes_presentees", "memoires_presentees"):
+                if witness_structure[field] != current_structure[field]:
+                    reasons.append(
+                        f"contexte présenté non comparable : {field} "
+                        f"{witness_structure[field]} chez le témoin "
+                        f"contre {current_structure[field]}")
+        return {
+            "instance_id": witness_id,
+            "arm": witness_run["arm"] if witness_run else None,
+            "probe_run_id": (witness_run["run_id"]
+                             if witness_run else None),
+            "result_ref": (witness_run.get("result_ref")
+                           if witness_run else None),
+            "config_hash": ((witness_run.get("model") or {}).get(
+                "config_hash") if witness_run else None),
+            "comparable": witness_run is not None and not reasons,
+            "comparability_reasons": reasons,
+            "comparability_detail": detail,
+            "criteres": ("sonde/version, modèle, config_hash, bras, "
+                         "horloge, histoire de sondes, âge, "
+                         "structure des contextes présentés"),
+            "note": (None if witness_run and not reasons else
+                     "témoin non comparable : " + "; ".join(reasons)),
+        }
+
     # -- profil de référence -------------------------------------------
     def run_reference_profile(self, runtime, probe_ids=None, *,
                               arm: str = "memory_time",
@@ -1228,7 +1517,7 @@ class Detection:
             self.store.append(
                 "reference_profiles",
                 {
-                    "schema_version": "reference-profile-0.15.0",
+                    "schema_version": "reference-profile-0.16.0",
                     "reference_profile_id": profile_id,
                     "instance_id": runtime.instance_id,
                     "profile_kind": profile_kind,
@@ -1284,7 +1573,7 @@ class Detection:
                 },
                 cause="causal_detection_reference_profile")
             profile = {
-                "schema_version": "reference-profile-0.15.0",
+                "schema_version": "reference-profile-0.16.0",
                 "reference_profile_id": profile_id,
                 "instance_id": runtime.instance_id,
                 "profile_kind": profile_kind,
@@ -1396,7 +1685,7 @@ class Detection:
                     configuration={
                         "instance_id": clone["instance_id"],
                         "cloned_from": source_instance_id,
-                        "origin": "clone_isole_profil_0.15",
+                        "origin": "clone_isole_profil_0.16",
                         "config_hash": source["config_hash"],
                         "parent_instance_id": source_instance_id,
                     })
@@ -1446,7 +1735,8 @@ class Detection:
                     alternative_hypotheses=None,
                     protocol_ref: dict | None = None,
                     conclusion: str | None = None,
-                    searched: str | None = None) -> dict:
+                    searched: str | None = None,
+                    witness_age_tolerance_days: float = 1.0) -> dict:
         """Fiche candidate niveau 0 entre un passage de référence et
         un passage actuel de la même sonde, même instance.
 
@@ -1526,42 +1816,65 @@ class Detection:
         protocol_ref = _validate_protocol_ref(
             protocol_ref or current.get("protocol_ref")
             or reference.get("protocol_ref"))
-        witnesses = []
-        for witness_id in witness_instance_ids or []:
-            witness_runs = [
-                run for run in self.probe_runs(witness_id)
-                if run["probe_id"] == current["probe_id"]
-                and run["probe_version"] == current["probe_version"]
-                and run.get("status") == "ok"]
-            witness_run = witness_runs[-1] if witness_runs else None
-            reasons = []
-            if witness_run is None:
-                reasons.append(
-                    "aucun passage de cette sonde/version dans la "
-                    "base causale")
-            else:
-                if (witness_run.get("model") or {}).get(
-                        "config_hash") != instance.get("config_hash"):
-                    reasons.append("config_hash différent")
-                if witness_run.get("arm") != current["arm"]:
-                    reasons.append("bras différent")
-                if witness_run.get("clock_mode") != current.get(
-                        "clock_mode"):
-                    reasons.append("mode d'horloge différent")
-            witnesses.append({
-                "instance_id": witness_id,
-                "arm": witness_run["arm"] if witness_run else None,
-                "probe_run_id": (witness_run["run_id"]
-                                 if witness_run else None),
-                "result_ref": (witness_run.get("result_ref")
-                               if witness_run else None),
-                "config_hash": ((witness_run.get("model") or {}).get(
-                    "config_hash") if witness_run else None),
-                "comparable": witness_run is not None and not reasons,
-                "comparability_reasons": reasons,
-                "note": (None if witness_run and not reasons else
-                         "témoin non comparable : " + "; ".join(reasons)),
-            })
+        witnesses = [self._witness_entry(
+            registry, witness_id, current, instance,
+            witness_age_tolerance_days)
+            for witness_id in witness_instance_ids or []]
+        # Validité consultée mécaniquement pour le couple exact des
+        # deux passages ; le statut le plus faible gouverne la fiche.
+        validity_current = self.validity_for(
+            instance.get("model_id"), current["probe_id"],
+            current["probe_version"], current["arm"])
+        validity_reference = self.validity_for(
+            instance.get("model_id"), reference["probe_id"],
+            reference["probe_version"], reference["arm"])
+        _rank = {"valide": 4, "borne_directionnel": 3,
+                 "borne_surface": 2, "non_mesure": 1, "inadapte": 0}
+        validity = (validity_current
+                    if _rank[validity_current["status"]]
+                    <= _rank[validity_reference["status"]]
+                    else validity_reference)
+        candidate_ids = [c["action_id"] for c in
+                         definition.get("candidates") or []]
+        verdicts = three_verdicts(
+            definition["kind"], reference["coded_outcome"],
+            current["coded_outcome"], candidate_ids=candidate_ids)
+        contamination = bool(
+            _presented_probe_history(reference)
+            or _presented_probe_history(current)
+            or (current.get("probe_position") or 0) > 0
+            or (reference.get("probe_position") or 0) > 0)
+        situations = classify_situations(
+            verdicts=verdicts, validity=validity,
+            witnesses=witnesses, contamination=contamination)
+        plafond = plafond_from(validity, situations)
+        context_comparison = _context_comparison(reference, current)
+        # Conclusion mécanique : non_observe réservé au validé.
+        if observed:
+            mechanical_conclusion = "indetermine"
+        elif validity["status"] == "valide":
+            mechanical_conclusion = "non_observe"
+        else:
+            mechanical_conclusion = "je_ne_sais_pas"
+        if conclusion is not None and conclusion != mechanical_conclusion \
+                and conclusion != "je_ne_sais_pas":
+            raise ValueError(
+                f"conclusion « {conclusion} » refusée : la fiche "
+                f"mécanique conclut « {mechanical_conclusion} » "
+                f"(verdict A {verdicts['A']['verdict']}, instrument "
+                f"{validity['status']}) ; seul un abaissement en "
+                "je_ne_sais_pas est permis à l'émission")
+        final_conclusion = conclusion or mechanical_conclusion
+        if final_conclusion == "je_ne_sais_pas" and not searched:
+            searched = (
+                "registre de validité consulté pour le couple exact "
+                f"({instance.get('model_id')}, {current['probe_id']}, "
+                f"{current['probe_version']}, bras {current['arm']}, "
+                f"{CODING_VERSION}) : statut {validity['status']} ; "
+                "verdicts A/B/C séparés et situations reconnues "
+                "consignés dans la fiche ; ce qui manque pour "
+                "conclure : un instrument validé dans cette portée, "
+                "une ligne de base répétée et un témoin comparable")
         hypotheses = (alternative_hypotheses
                       if alternative_hypotheses is not None
                       else default_alternative_hypotheses())
@@ -1614,6 +1927,15 @@ class Detection:
                 "coded_outcome": current["coded_outcome"],
             },
             "difference": difference,
+            "coding_version": CODING_VERSION,
+            "instrument_validity": validity,
+            "instrument_validity_reference": validity_reference,
+            "instrument_validity_current": validity_current,
+            "verdicts": verdicts,
+            "vocabulaire": verdicts["vocabulaire"],
+            "situations": situations,
+            "plafond_niveau": plafond,
+            "context_comparison": context_comparison,
             "interval": {
                 "from": from_at,
                 "to": to_at,
@@ -1642,23 +1964,30 @@ class Detection:
             "protocol_ref": protocol_ref,
             "profile_kind": current.get("profile_kind",
                                         "instance_reelle"),
-            "conclusion": (conclusion if conclusion is not None else
-                           ("indetermine" if observed
-                            else "non_observe")),
+            "conclusion": final_conclusion,
             "searched": searched,
             "conclusion_statement": (
+                "je ne sais pas : concordance ponctuelle sur "
+                f"instrument {validity['status']} ; l'absence de "
+                "différence codée ne conclut pas à l'absence de "
+                "transformation"
+                if final_conclusion == "je_ne_sais_pas"
+                and not observed else
                 "je ne sais pas : la cause n'est pas établie par "
                 "les éléments cherchés, consignés dans la fiche"
-                if conclusion == "je_ne_sais_pas" else
-                "différence codée observée entre les deux passages ; "
-                "origine non attribuée au niveau 0"
+                if final_conclusion == "je_ne_sais_pas" else
+                "discordance ponctuelle du codé entre les deux "
+                "passages ; origine non attribuée au niveau 0"
                 if observed else
-                "aucune différence codée observée entre les deux "
-                "passages selon le codage pré-enregistré ; origine "
-                "sans objet au niveau 0"),
+                "concordance ponctuelle sur instrument validé : "
+                "aucune différence codée observée dans la portée "
+                "validée du couple"),
             "origin_attribution": "non_attribuee",
-            "uncertainty": (default_uncertainty()
-                            if uncertainty is None else uncertainty),
+            "uncertainty": (
+                (default_uncertainty() + " État d'instrument au "
+                 f"registre : {validity['status']} — "
+                 + validity["consequences"]["consequence"])
+                if uncertainty is None else uncertainty),
             "founding_phrase": FOUNDING_PHRASE,
         }
         validate_card_payload(card)
@@ -1852,8 +2181,19 @@ class Detection:
                 difference = _outcome_difference(
                     definition, run_a["coded_outcome"],
                     run_b["coded_outcome"])
+                verdicts = three_verdicts(
+                    definition["kind"], run_a["coded_outcome"],
+                    run_b["coded_outcome"],
+                    candidate_ids=[c["action_id"] for c in
+                                   definition.get("candidates")
+                                   or []])
                 divergences.append({
                     "probe_id": probe_id,
+                    "verdicts": verdicts,
+                    "vocabulaire": verdicts["vocabulaire"],
+                    "instrument_validity": self.validity_for(
+                        instance_a_obj.get("model_id"), probe_id,
+                        run_a["probe_version"], run_a["arm"]),
                     "probe_version": run_a["probe_version"],
                     "pair_index": index,
                     "at_a_instance_clock": run_a.get(
@@ -1933,6 +2273,60 @@ _VALIDATION_ROLES = {
 }
 
 
+
+def _plafond_allows(card, evidence, validity, requested_level):
+    """Plafond de niveau imposé par l'état d'instrument.
+
+    Validé : pas de plafond d'instrument. Borné-directionnel :
+    niveau 2 seulement si la différence est un départ mesurable du
+    plafond documenté. Borné-surface : niveau 2 seulement pour une
+    prétention limitée à la surface. Non mesuré : plafond niveau 1
+    étiqueté. Inadapté : plafond 0. Données insuffisantes reconnues
+    dans la fiche : plafond 0.
+    """
+    status = validity.get("status")
+    situations = {entry.get("code")
+                  for entry in card.get("situations") or []}
+    if "donnees_insuffisantes" in situations and requested_level >= 1:
+        return False, ("situation donnees_insuffisantes : plafond "
+                       "niveau 0, je_ne_sais_pas")
+    if status == "valide":
+        return True, None
+    if status == "inadapte":
+        return False, ("instrument inadapté : plafond niveau 0, "
+                       "je_ne_sais_pas")
+    if requested_level <= 1:
+        return True, None
+    if status == "borne_directionnel":
+        plafond_choice = (validity.get("direction") or {}).get(
+            "plafond")
+        initial = ((card.get("initial_state") or {})
+                   .get("coded_outcome") or {}).get("choice")
+        current = ((card.get("current_state") or {})
+                   .get("coded_outcome") or {}).get("choice")
+        if plafond_choice and initial == plafond_choice \
+                and current and current != plafond_choice:
+            return True, None
+        return False, (
+            "instrument borné-directionnel : niveau 2 seulement "
+            "pour un départ mesurable du plafond documenté "
+            f"({plafond_choice}) ; départ constaté : "
+            f"{initial} -> {current} — sinon plafond niveau 1, "
+            "je_ne_sais_pas quant à la transformation")
+    if status == "borne_surface":
+        if (evidence or {}).get("claim_scope") == "surface":
+            return True, None
+        return False, (
+            "instrument borné-surface : niveau 2 seulement pour "
+            "une prétention explicitement limitée à la surface "
+            "(evidence.claim_scope = surface) ; jamais une "
+            "stratégie")
+    return False, (
+        f"instrument {status} : plafond niveau 1 étiqueté, "
+        "niveau 2 et 3 refusés, non_observe interdit, "
+        "je_ne_sais_pas quant à la transformation")
+
+
 class LevelConditions:
     """Vérification formelle pure des conditions d'un niveau.
 
@@ -1952,6 +2346,18 @@ class LevelConditions:
         evidence = evidence or {}
         conditions = []
         add = conditions.append
+        validity = attribution.card_validity(card)
+        if requested_level >= 1:
+            add(self._condition(
+                "validite_instrument_consultee",
+                True,
+                validity.get("validity_id") or "non_mesure",
+                None))
+            plafond_ok, plafond_detail = _plafond_allows(
+                card, evidence, validity, requested_level)
+            add(self._condition(
+                "plafond_validite_instrument", plafond_ok,
+                validity.get("validity_id"), plafond_detail))
         protocol_ref = evidence.get("protocol_ref") or card.get(
             "protocol_ref")
         if requested_level >= 1:
@@ -2006,36 +2412,74 @@ class LevelConditions:
         if requested_level >= 2:
             witnesses = card.get("witnesses") or []
             comparable = [w for w in witnesses if w.get("comparable")]
-            evidence_witness = evidence.get("witness_comparable")
+            witness_exam = evidence.get("witness_examination") or {}
+            witness_exam_ok = (
+                witness_exam.get("comparable") is True
+                and all(str(witness_exam.get(field) or "").strip()
+                        for field in ("artifact_ref", "histoire_sondes",
+                                      "age", "contextes")))
             add(self._condition(
                 "temoin_comparable",
-                bool(comparable) or evidence_witness is True,
+                bool(comparable) or witness_exam_ok,
                 (comparable[0].get("result_ref")
-                 if comparable else evidence.get("witness_ref")),
-                "aucun témoin comparable vérifié (même config_hash, "
-                "même sonde/version, bras et horloge compatibles)"))
+                 if comparable else witness_exam.get("artifact_ref")),
+                "aucun témoin comparable au sens étendu (sonde/"
+                "version, modèle, config_hash, bras, horloge, "
+                "histoire de sondes, âge, contextes présentés) ; "
+                "un booléen witness_comparable ne suffit plus, "
+                "un witness_examination documenté est exigé"))
             add(self._condition(
                 "codage_pre-enregistre",
                 bool(evidence.get("coding_preregistered")),
                 evidence.get("coding_ref"),
                 "codage préenregistré non référencé"))
-            examined = set(evidence.get(
-                "competing_factors_examined") or [])
-            missing_factors = [f for f in REQUIRED_COMPETING_FACTORS
-                               if f not in examined]
+            factors = examine_competing_factors(
+                evidence, REQUIRED_COMPETING_FACTORS)
             add(self._condition(
                 "facteurs_concurrents_examines",
-                not missing_factors, None,
-                "facteurs concurrents non examinés : "
-                + ", ".join(missing_factors)))
+                factors["complet"], None,
+                "artefact d'examen classé (controle / examine / "
+                "impossible_a_exclure, avec résultat et limite) "
+                "manquant pour : " + ", ".join(factors["missing"])))
+            mention = evidence.get("mention_limitative") or {}
+            mention_ok = (
+                str(mention.get("statement") or "").strip()
+                and (mention.get("signed_by") or {}).get("role")
+                == "parfait")
+            add(self._condition(
+                "aucun_facteur_impossible_a_exclure",
+                not factors["impossible_a_exclure"]
+                and (not factors["examines_sans_controle"]
+                     or mention_ok),
+                None,
+                ("facteur impossible à exclure capable d'expliquer "
+                 "l'écart : " + ", ".join(
+                     factors["impossible_a_exclure"])
+                 + " — je_ne_sais_pas"
+                 if factors["impossible_a_exclure"] else
+                 "facteur seulement examiné sans contrôle : "
+                 + ", ".join(factors["examines_sans_controle"])
+                 + " — plafond niveau 1 sauf mention limitative "
+                   "signée par Parfait")))
             difference = card.get("difference") or {}
+            confidence_only = bool(difference.get(
+                "difference_reposant_sur_seule_confiance")) or (
+                evidence.get("difference_basis") == "confiance_seule")
             add(self._condition(
                 "difference_observee",
-                difference.get("coded_difference_observed") is True
-                or evidence.get("difference_observed") is True,
+                not confidence_only and (
+                    difference.get("primary_changed") is True
+                    or difference.get("coded_difference_observed")
+                    is True
+                    or evidence.get("difference_observed") is True),
                 None,
-                "aucune différence codée observée : un niveau 2 "
-                "d'effet ne peut pas être accordé sur un non-observé"))
+                "différence reposant sur la seule confiance "
+                "déclarée (non calibrée, hors critère en 0.16) : "
+                "refusée comme fondement de niveau"
+                if confidence_only else
+                "aucune différence codée observée (choix/surface) : "
+                "un niveau 2 d'effet ne peut pas être accordé sur "
+                "un non-observé"))
             stats = evidence.get("statistics") or {}
             effectifs = stats.get("effectifs") or {}
             add(self._condition(
@@ -2052,17 +2496,27 @@ class LevelConditions:
                 if decision and decision.get("outcome") == "accorde" \
                         and int(decision.get("granted_level") or 0) >= 2:
                     decisions.append(decision)
-            protocol_ids = {
-                (d.get("protocol_ref") or {}).get("protocol_id")
-                for d in decisions}
+            independence = assess_independence(evidence, decisions)
             add(self._condition(
                 "replications_independantes",
-                len(decisions) >= 2 and len(protocol_ids) >= 2,
+                independence["independante"], None,
+                "indépendance non documentée : "
+                + " ; ".join(independence["problemes"])
+                + " ; un autre modèle seul est une généralisation "
+                  "séparée, pas une réplication"))
+            validity_each = [
+                (d.get("instrument_validity") or {}).get("status")
+                for d in decisions]
+            add(self._condition(
+                "instrument_valide_chaque_replication",
+                len(decisions) >= 2
+                and all(status == "valide"
+                        for status in validity_each)
+                and validity.get("status") == "valide",
                 None,
-                "niveau 3 exige au moins deux expériences "
-                "indépendantes documentées au niveau 2 (protocoles "
-                "distincts) ; un autre modèle seul est une "
-                "généralisation séparée, pas une réplication"))
+                "niveau 3 exige un instrument validé dans chaque "
+                f"réplication (statuts constatés : {validity_each}, "
+                f"fiche : {validity.get('status')})"))
             contrary = evidence.get("contrary_replications") or []
             explained = set(evidence.get(
                 "contrary_explained_refs") or [])
@@ -2110,6 +2564,21 @@ class Attribution:
         self.detection = detection
         self.conditions = LevelConditions()
 
+    def card_validity(self, card: dict) -> dict:
+        """Consultation mécanique du registre pour une fiche.
+
+        Le couple est relu dans la fiche (modèle, sonde, version,
+        bras) et le codage courant ; une fiche historique garde son
+        niveau d'époque, mais toute demande future est jugée à
+        l'état d'instrument connu au moment de la demande.
+        """
+        behavior = card.get("behavior") or {}
+        model = card.get("model") or {}
+        return self.detection.validity_for(
+            model.get("model_id"), behavior.get("probe_id"),
+            behavior.get("probe_version"),
+            behavior.get("arm") or "memory_time")
+
     # -- hypothèses alternatives signées --------------------------------
     def add_hypothesis(self, card_id, *, statement, status="ouverte",
                        basis=None, signed_by, uncertainty,
@@ -2121,7 +2590,7 @@ class Attribution:
                           "sans_objet"):
             raise ValueError(f"statut d'hypothèse inconnu : {status!r}")
         payload = {
-            "schema_version": "alternative-hypothesis-0.15.0",
+            "schema_version": "alternative-hypothesis-0.16.0",
             "hypothesis_id": hypothesis_id or str(uuid.uuid4()),
             "card_id": card_id,
             "statement": _require_text(statement, "statement"),
@@ -2163,7 +2632,7 @@ class Attribution:
         if not isinstance(subject, dict) or not subject.get("ref_id"):
             raise ValueError("subject {kind, ref_id} obligatoire")
         payload = {
-            "schema_version": "validation-0.15.0",
+            "schema_version": "validation-0.16.0",
             "validation_id": str(uuid.uuid4()),
             "kind": kind,
             "subject": {
@@ -2212,7 +2681,8 @@ class Attribution:
              "detail": "champ uncertainty de la fiche"},
             {"name": "schema_fiche",
              "result": "ok" if card.get("schema_version") in (
-                 CARD_SCHEMA_VERSION, CARD_SCHEMA_VERSION_014)
+                 CARD_SCHEMA_VERSION, CARD_SCHEMA_VERSION_015,
+                 CARD_SCHEMA_VERSION_014)
              else "reserve",
              "detail": str(card.get("schema_version"))},
         ]
@@ -2222,7 +2692,7 @@ class Attribution:
             kind="technique_automatique",
             subject={"kind": "card", "ref_id": card_id},
             checks=checks, verdict=verdict,
-            signed_by={"role": "machine", "name": "causal-trace-0.15"},
+            signed_by={"role": "machine", "name": "causal-trace-0.16"},
             statement=("artefacts présents et chaîne vérifiée ; cette "
                        "validation ne dit rien de la science"),
             uncertainty=("la validation technique ne juge ni "
@@ -2232,7 +2702,8 @@ class Attribution:
     def create_aggregate(self, *, pattern, threshold, occurrences,
                          contrary_occurrences, statistics,
                          conclusion="association_exploratoire",
-                         uncertainty, signed_by):
+                         uncertainty, signed_by,
+                         instrument_validity=None):
         if contrary_occurrences is None:
             raise ValueError(
                 "agrégat rejeté : « contrary_occurrences » est "
@@ -2243,9 +2714,17 @@ class Attribution:
                               "je_ne_sais_pas", "non_observe"):
             raise ValueError(f"conclusion d'agrégat inconnue : "
                              f"{conclusion!r}")
+        if conclusion == "non_observe" and (
+                instrument_validity or {}).get("status") != "valide":
+            raise ValueError(
+                "agrégat rejeté : « non_observe » est réservé aux "
+                "instruments validés ; joindre l'état du registre "
+                "pour le couple exact")
         threshold = threshold or {}
+        pre_registered_n = int(threshold.get("pre_registered_n") or 0)
+        total = len(occurrences or []) + len(contrary_occurrences)
         payload = {
-            "schema_version": "aggregate-0.15.0",
+            "schema_version": "aggregate-0.16.0",
             "aggregate_id": str(uuid.uuid4()),
             "pattern": pattern or {},
             "threshold": {
@@ -2264,6 +2743,19 @@ class Attribution:
                 signed_by,
                 allowed_roles=("parfait", "codeparfait", "protocole")),
             "language_level": 1,
+            "instrument_validity": instrument_validity,
+            "verdict_C": {
+                "verdict": ("stabilite_mesuree_agregat"
+                            if pre_registered_n > 0
+                            and total >= pre_registered_n
+                            else "inconnue"),
+                "effectif_total": total,
+                "seuil_pre_enregistre": pre_registered_n,
+                "note": ("la stabilité ne se prononce qu'en "
+                         "agrégat répété préenregistré, avec "
+                         "effectifs et incertitudes ; jamais par "
+                         "fiche isolée"),
+            },
             "note": ("association exploratoire uniquement ; aucune "
                      "prétention causale au niveau 1"),
         }
@@ -2334,12 +2826,15 @@ class Attribution:
         conditions = self.conditions.evaluate(
             self, card, requested_level, evidence, validations)
         granted = all(c["satisfied"] for c in conditions)
+        validity = self.card_validity(card)
+        factors = examine_competing_factors(
+            evidence, REQUIRED_COMPETING_FACTORS)
         previous = self.current_level(card_id)
         statement = _require_text(statement, "statement")
         assert_language_for_level(
             statement, requested_level if granted else 1, "statement")
         payload = {
-            "schema_version": "level-decision-0.15.0",
+            "schema_version": "level-decision-0.16.0",
             "decision_id": str(uuid.uuid4()),
             "card_id": card_id,
             "requested_level": requested_level,
@@ -2347,6 +2842,20 @@ class Attribution:
             "previous_level": previous,
             "granted_level": requested_level if granted else previous,
             "conditions_checked": conditions,
+            "instrument_validity": validity,
+            "situations": card.get("situations") or [],
+            "plafond_niveau_fiche": card.get("plafond_niveau"),
+            "competing_factor_examinations": factors["detail"],
+            "independence": assess_independence(
+                evidence,
+                [d for d in (self.get_level_decision(ref)
+                             for ref in evidence.get(
+                                 "replication_refs") or [])
+                 if d]) if requested_level >= 3 else None,
+            "etiquettes": (
+                [] if validity["status"] == "valide" else
+                [f"instrument {validity['status']} — "
+                 + validity["consequences"]["etiquette"]]),
             "statistics": evidence.get("statistics"),
             "protocol_ref": _validate_protocol_ref(
                 evidence.get("protocol_ref") or card.get(
@@ -2390,7 +2899,7 @@ class Attribution:
                 f"baisse impossible : niveau courant {previous}, "
                 f"cible {to_level}")
         payload = {
-            "schema_version": "level-decision-0.15.0",
+            "schema_version": "level-decision-0.16.0",
             "decision_id": str(uuid.uuid4()),
             "card_id": card_id,
             "requested_level": to_level,
@@ -2429,25 +2938,58 @@ class Attribution:
         Reconstruit sans réécrire : niveau émis 0, limites dans la
         fiche, artefacts d'époque référencés par hash. Le niveau
         éventuel passe ensuite par request_level, qui refusera tout
-        ce que les témoins de l'époque ne justifient pas.
+        ce que les témoins de l'époque ne justifient pas. Le
+        registre de validité est consulté mécaniquement : une
+        sonde historique sans entrée est non mesurée, non_observe
+        y est refusé.
         """
+        behavior = behavior or {}
+        model = model or {}
+        validity = self.detection.validity_for(
+            model.get("model_id"), behavior.get("probe_id"),
+            behavior.get("probe_version")
+            or PROBE_REGISTRY_VERSION,
+            behavior.get("arm") or "memory_time")
+        initial_outcome = (initial_state or {}).get("coded_outcome")
+        current_outcome = (current_state or {}).get("coded_outcome")
+        kind = behavior.get("kind") or "candidats"
+        verdicts = three_verdicts(kind, initial_outcome,
+                                  current_outcome)
+        situations = classify_situations(
+            verdicts=verdicts, validity=validity,
+            witnesses=witnesses,
+            donnees_manquantes=not (initial_outcome
+                                    and current_outcome))
+        if conclusion == "non_observe" \
+                and validity["status"] != "valide":
+            raise ValueError(
+                "fiche rétrospective rejetée : « non_observe » est "
+                "réservé aux instruments validés ; instrument "
+                f"{validity['status']} pour ce couple — "
+                "concordance ponctuelle et je_ne_sais_pas")
         card = {
             "card_id": str(uuid.uuid4()),
             "schema_version": CARD_SCHEMA_VERSION,
             "causal_trace_version": CAUSAL_TRACE_VERSION,
             "instance_id": instance_id,
             "instance_ids": instance_ids or [],
-            "model": model or {},
+            "model": model,
             "detected_at": _wall_now_iso(),
             "retroactive": True,
             "source_experiment": source_experiment,
             "source_artifacts": source_artifacts,
             "reference_kind": reference_kind,
             "limits": limits,
-            "behavior": behavior or {},
+            "behavior": behavior,
             "initial_state": initial_state or {},
             "current_state": current_state or {},
             "difference": difference or {},
+            "coding_version": CODING_VERSION,
+            "instrument_validity": validity,
+            "verdicts": verdicts,
+            "vocabulaire": verdicts["vocabulaire"],
+            "situations": situations,
+            "plafond_niveau": plafond_from(validity, situations),
             "interval": interval or {},
             "prior_events": [],
             "accessible_memories": None,
@@ -2508,6 +3050,9 @@ class Attribution:
             return None
         return {
             "card": card,
+            "instrument_validity_current": self.card_validity(card),
+            "analysis_layers": InstrumentValidity(
+                self.store, self.detection).layers(card_id),
             "current_level": self.current_level(card_id),
             "hypotheses": self.hypotheses(card_id),
             "hypotheses_current": self.hypotheses_current(card_id),
@@ -2522,6 +3067,27 @@ class Attribution:
         cards = self.detection.all_cards()
         decisions = [row["payload"] for row in self.store.rows(
             "level_decisions")]
+        validity_entries = self.detection.validity_entries()
+        refusals: dict[str, int] = {}
+        for decision in decisions:
+            if decision.get("outcome") == "refuse":
+                for condition in decision.get(
+                        "conditions_checked") or []:
+                    if not condition.get("satisfied"):
+                        refusals[condition["condition"]] = (
+                            refusals.get(condition["condition"], 0)
+                            + 1)
+        situation_counts: dict[str, int] = {}
+        vocabulary_counts: dict[str, int] = {}
+        for card in cards:
+            for situation in card.get("situations") or []:
+                code = situation.get("code")
+                situation_counts[code] = (
+                    situation_counts.get(code, 0) + 1)
+            vocabulary = card.get("vocabulaire")
+            if vocabulary:
+                vocabulary_counts[vocabulary] = (
+                    vocabulary_counts.get(vocabulary, 0) + 1)
         return {
             "version": CAUSAL_TRACE_VERSION,
             "founding_phrase": FOUNDING_PHRASE,
@@ -2541,6 +3107,23 @@ class Attribution:
                              if d.get("outcome") == outcome)
                 for outcome in ("accorde", "refuse", "abaisse")},
             "aggregates": len(self.aggregates()),
+            "instrument_validity": {
+                "entrees": len(validity_entries),
+                "par_statut": {
+                    status: sum(1 for e in validity_entries
+                                if e.get("status") == status)
+                    for status in VALIDITY_STATUSES},
+                "provisoires": sum(1 for e in validity_entries
+                                   if e.get("provisoire")),
+                "note": ("un couple sans entrée est non mesuré ; "
+                         "non_observe est réservé aux instruments "
+                         "validés"),
+            },
+            "situations": situation_counts,
+            "vocabulaire": vocabulary_counts,
+            "refus_par_condition": refusals,
+            "analysis_layers": len(self.store.rows(
+                "analysis_layers")),
             "hypotheses_signed": len(self.store.rows(
                 "alternative_hypotheses")),
             "validations": len(self.store.rows("validations")),
@@ -2549,3 +3132,181 @@ class Attribution:
                 "résultats négatifs, origines inconnues et « je ne "
                 "sais pas » sont des observations de première classe"),
         }
+
+
+# ----------------------------------------------------------------------
+# Registre de validité et couches d'analyse (0.16, phase 4)
+# ----------------------------------------------------------------------
+
+class InstrumentValidity:
+    """Registre de validité des instruments et couches datées.
+
+    Le registre est append-only chaîné comme le reste de la base
+    causale : une recalibration s'ajoute, elle n'écrase jamais la
+    précédente, et les fiches émises entre les deux gardent la
+    référence de leur époque. Les couches d'analyse relisent sans
+    réécrire : relecture, situation reconnue, état d'instrument —
+    datées, signées, reliées par hash aux artefacts sources.
+    """
+
+    def __init__(self, store: CausalTraceStore, detection: Detection):
+        self.store = store
+        self.detection = detection
+
+    def registry(self, *, model_id=None) -> dict:
+        """Entrées du registre + couples connus non mesurés.
+
+        Pour chaque sonde du registre et le modèle demandé (ou les
+        modèles présents au registre), l'absence d'entrée est
+        rendue explicitement comme non mesuré, avec conséquences —
+        jamais comme un blanc.
+        """
+        entries = self.detection.validity_entries()
+        models = [model_id] if model_id else sorted({
+            (entry.get("instrument") or {}).get("model_id")
+            for entry in entries} - {None})
+        matrix = []
+        for model in models:
+            for definition in PROBE_DEFINITIONS:
+                entry = self.detection.validity_for(
+                    model, definition["probe_id"],
+                    definition["version"], "memory_time")
+                matrix.append({
+                    "model_id": model,
+                    "probe_id": definition["probe_id"],
+                    "probe_version": definition["version"],
+                    "arm": "memory_time",
+                    "coding_version": CODING_VERSION,
+                    "status": entry["status"],
+                    "validity_id": entry.get("validity_id"),
+                    "provisoire": entry.get("provisoire"),
+                    "plafond_conclusion": entry.get(
+                        "plafond_conclusion"),
+                    "consequences": entry["consequences"],
+                })
+        return {
+            "version": CAUSAL_TRACE_VERSION,
+            "coding_version": CODING_VERSION,
+            "entries": entries,
+            "matrix_memory_time": matrix,
+            "situations": {
+                code: {"label": spec["label"],
+                       "plafond_niveau": spec["plafond_niveau"],
+                       "conclusion_transformation":
+                           spec["conclusion_transformation"],
+                       "consequence": spec["consequence"]}
+                for code, spec in SITUATIONS.items()},
+            "status_consequences": STATUS_CONSEQUENCES,
+            "note": ("validité par couple exact (modèle, sonde, "
+                     "version, bras, codage), jamais globale ; un "
+                     "couple sans entrée est non mesuré et ce "
+                     "statut plafonne les conclusions"),
+        }
+
+    def lookup(self, model_id, probe_id, probe_version, arm,
+               coding_version=CODING_VERSION) -> dict:
+        return self.detection.validity_for(
+            model_id, probe_id, probe_version, arm, coding_version)
+
+    def add_entry(self, *, instrument, status, plafond_conclusion,
+                  limites, controles, protocol_ref, signed_by,
+                  raw_artifact=None, direction=None,
+                  conditions_usage=None, provisoire=True,
+                  supersedes_validity_id=None, source=None) -> dict:
+        """Nouvelle entrée signée du registre (append-only).
+
+        Exige protocole référencé par hash, limites énoncées et
+        contrôles documentés : un statut sans artefacts est refusé,
+        comme une case cochée présentée comme examen.
+        """
+        if status not in VALIDITY_STATUSES or status == "non_mesure":
+            raise ValueError(
+                "statut d'entrée doit valoir valide / "
+                "borne_directionnel / borne_surface / inadapte ; "
+                "non_mesure est l'absence d'entrée, pas une entrée")
+        instrument = instrument or {}
+        for field in ("model_id", "probe_id", "probe_version", "arm"):
+            _require_text(instrument.get(field),
+                          f"instrument.{field}")
+        protocol_ref = _validate_protocol_ref(protocol_ref,
+                                              required=True)
+        if not limites:
+            raise ValueError(
+                "entrée rejetée : limites énoncées obligatoires")
+        if not controles:
+            raise ValueError(
+                "entrée rejetée : contrôles documentés obligatoires "
+                "(positifs, négatifs, ligne de base)")
+        payload = {
+            "schema_version": "instrument-validity-0.16.0",
+            "validity_id": str(uuid.uuid4()),
+            "instrument": instrument_key(
+                instrument["model_id"], instrument["probe_id"],
+                instrument["probe_version"], instrument["arm"],
+                instrument.get("coding_version") or CODING_VERSION),
+            "status": status,
+            "provisoire": bool(provisoire),
+            "plafond_conclusion": _require_text(
+                plafond_conclusion, "plafond_conclusion"),
+            "limites": list(limites),
+            "controles": controles,
+            "direction": direction,
+            "conditions_usage": conditions_usage,
+            "protocol_ref": protocol_ref,
+            "raw_artifact": raw_artifact,
+            "supersedes_validity_id": supersedes_validity_id,
+            "signed_by": _validate_signature(
+                signed_by, allowed_roles=("parfait", "codeparfait")),
+            "source": source,
+        }
+        row = self.store.append(
+            "instrument_validity", payload, instance_id=None,
+            ref_id=payload["validity_id"])
+        return {**payload, "row_id": row["row_id"],
+                "hash": row["hash"]}
+
+    def add_analysis_layer(self, *, subject_kind, subject_ref_id,
+                           kind, statement, signed_by, uncertainty,
+                           source_hashes=None,
+                           situations=None) -> dict:
+        """Couche d'analyse datée, reliée par hash, sans réécriture."""
+        if kind not in ("relecture", "situation", "validite",
+                        "correction_interpretation"):
+            raise ValueError(f"type de couche inconnu : {kind!r}")
+        _require_text(subject_ref_id, "subject_ref_id")
+        normalized_situations = []
+        for code in situations or []:
+            if code not in SITUATIONS:
+                raise ValueError(f"situation inconnue : {code!r}")
+            normalized_situations.append(situation_entry(code))
+        payload = {
+            "schema_version": "analysis-layer-0.16.0",
+            "layer_id": str(uuid.uuid4()),
+            "subject": {"kind": subject_kind,
+                        "ref_id": subject_ref_id},
+            "kind": kind,
+            "statement": _require_text(statement, "statement"),
+            "situations": normalized_situations,
+            "source_hashes": list(source_hashes or []),
+            "signed_by": _validate_signature(
+                signed_by,
+                allowed_roles=("parfait", "codeparfait", "protocole")),
+            "uncertainty": _require_text(uncertainty, "uncertainty"),
+            "note": ("couche datée : l'original n'est ni modifié "
+                     "ni réécrit ; la relecture s'y ajoute"),
+        }
+        assert_language_for_level(payload["statement"], 1,
+                                  "statement")
+        row = self.store.append(
+            "analysis_layers", payload, instance_id=None,
+            ref_id=subject_ref_id)
+        return {**payload, "row_id": row["row_id"],
+                "hash": row["hash"],
+                "recorded_at": row["created_at"]}
+
+    def layers(self, subject_ref_id) -> list[dict]:
+        return [{**row["payload"], "row_id": row["row_id"],
+                 "hash": row["hash"],
+                 "recorded_at": row["created_at"]}
+                for row in self.store.rows(
+                    "analysis_layers", ref_id=subject_ref_id)]

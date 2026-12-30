@@ -1,4 +1,4 @@
-"""Génération et vérification du MANIFEST.json de MUSE 0.15.
+"""Génération et vérification du MANIFEST.json de MUSE 0.17.
 
 Le manifeste couvre 100 % des fichiers livrés (code, docs, tests, seed),
 hors données runtime (data/, bases SQLite/WAL/SHM, caches) et hors lui-même.
@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = ROOT / "MANIFEST.json"
-VERSION = "0.15.0"
+VERSION = "0.17.0"
 
 EXCLUDED_DIRS = {"data", "__pycache__", ".git", ".venv", "venv"}
 EXCLUDED_SUFFIXES = (".sqlite", ".sqlite-wal", ".sqlite-shm", ".db", ".pyc", ".bak", ".b64")
@@ -57,7 +57,7 @@ def build_manifest() -> dict:
     return {
         "project": "MUSE",
         "version": VERSION,
-        "title": "MUSE 0.15 « Attribution encadrée » — Machine vivante & Observatoire",
+        "title": "MUSE 0.17 « Organes NEO MUSE » — Machine vivante & Observatoire",
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "coverage": "100% des fichiers livrés hors données runtime et hors MANIFEST.json lui-même",
         "file_count": len(files),

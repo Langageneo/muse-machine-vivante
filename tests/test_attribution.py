@@ -14,8 +14,8 @@ from pathlib import Path
 
 from app.api import AppContext, handle
 from experiment.causal_trace import (
-    Attribution, CausalTraceStore, Detection, validate_card_payload,
-    verify_journal_readonly,
+    Attribution, CausalTraceStore, Detection, InstrumentValidity,
+    validate_card_payload, verify_journal_readonly,
 )
 from experiment.registry import InstanceRegistry
 from integration.runtime import InstanceRuntime
@@ -33,6 +33,14 @@ STATS = {
 }
 FACTORS = ["consigne_explicite", "plafond_plancher_sonde",
            "instabilite_ligne_de_base", "contamination_sonde"]
+# 0.16 : artefact d'examen classé par facteur, la liste de noms
+# attestée ne suffit plus.
+FACTOR_EXAMS = {
+    factor: {"classification": "controle",
+             "artifact_ref": f"artefact-test-{factor}",
+             "result": "contrôlé dans le dispositif de test",
+             "limit": "double de test, aucune portée réelle"}
+    for factor in FACTORS}
 CODEPARFAIT = {"role": "codeparfait", "name": "Codeparfait"}
 PARFAIT = {"role": "parfait", "name": "Parfait"}
 
@@ -68,6 +76,11 @@ class AttributionTestCase(unittest.TestCase):
             other_runtime = InstanceRuntime(
                 self.registry, other["instance_id"])
             self.addCleanup(other_runtime.close)
+            # Comparabilité étendue 0.16 : même histoire de sondes
+            # et même structure de contexte que l'instance fichée.
+            self.detection.run_reference_profile(
+                other_runtime, client=make_stub_client(),
+                protocol_ref=PROTOCOL, activated_by="test")
             self.detection.run_probe(
                 other_runtime, "neutre-dossier-candidats",
                 client=make_stub_client(), protocol_ref=PROTOCOL)
@@ -166,13 +179,27 @@ class LevelTests(AttributionTestCase):
         _, card = self.make_card(witness=True)
         self.assertTrue(card["witnesses"][0]["comparable"],
                         card["witnesses"])
+        # 0.16 : sans instrument validé au registre, le niveau 2
+        # est refusé ; l'entrée validée ci-dessous est un artefact
+        # de test dans une base temporaire, pas un verdict réel.
+        InstrumentValidity(self.store, self.detection).add_entry(
+            instrument={"model_id": "modele-test-local",
+                        "probe_id": "neutre-dossier-candidats",
+                        "probe_version": "neutral-probes-0.14.0",
+                        "arm": "memory_time"},
+            status="valide",
+            plafond_conclusion="portée de test uniquement",
+            limites=["double de test, aucune portée réelle"],
+            controles={"E1": "test", "E2": "test", "E3": "test"},
+            protocol_ref=PROTOCOL, signed_by=PARFAIT,
+            provisoire=False, source="test unitaire")
         ids = self.three_validations(card["card_id"])
         decision = self.attribution.request_level(
             card["card_id"], requested_level=2,
             evidence={"protocol_ref": PROTOCOL, "statistics": STATS,
                       "coding_preregistered": True,
                       "coding_ref": "codage-hash",
-                      "competing_factors_examined": FACTORS,
+                      "competing_factor_examinations": FACTOR_EXAMS,
                       # Différence groupe/témoin déclarée mesurée
                       # dans ce test de mécanique (double déterministe).
                       "difference_observed": True},
