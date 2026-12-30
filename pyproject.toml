@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "muse-observatoire"
-version = "0.18.0"
-description = "MUSE 0.17 « Organes NEO MUSE » — Machine vivante & Observatoire : SELF-MODEL énoncé par l'instance, MNEMOS, RELATION ; infrastructure expérimentale d'instance d'IA inscrite dans le temps"
+version = "0.19.0"
+description = "MUSE 0.19 « Réparations NEO MUSE » — Machine vivante & Observatoire : SELF-MODEL énoncé par l'instance, MNEMOS, RELATION ; infrastructure expérimentale d'instance d'IA inscrite dans le temps"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Projet de recherche personnel — QAfrica-Intelligence" }
@@ -25,6 +25,7 @@ packages = [
   "scripts",
   "tests",
   "tools",
+  "transversal",
 ]
 
 [tool.muse]

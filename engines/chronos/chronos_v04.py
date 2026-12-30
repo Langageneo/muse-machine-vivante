@@ -2,6 +2,14 @@
 
 Cette version analyse l'historique des cycles v0.3. Elle ne prétend pas apprendre
 un modèle neuronal : les indicateurs et la règle de priorité sont explicites.
+
+0.19 : alimentation réelle — le runtime persiste un profil
+(``snapshot_if_changed``) aux points de cycle ``tick()`` et
+``advance_time()`` quand la trajectoire a changé. Avant 0.19,
+``trajectory_profiles`` contenait 0 ligne dans tout le laboratoire
+(calcul à la demande seulement) ; cet historique vide n'est pas
+rétro-rempli. Le bonus historique n'entre toujours dans aucune
+décision : il est calculé et affiché, pas appliqué.
 """
 from __future__ import annotations
 
@@ -152,6 +160,46 @@ class TrajectoryEngine:
             )
             self._db.commit()
         return {"profile": profile, "profile_digest": digest}
+
+    def snapshot_if_changed(self, now: str | datetime | None = None) -> dict[str, Any]:
+        """Persiste le profil seulement si la trajectoire a changé.
+
+        Déduplication par ``trajectory_digest`` du dernier profil
+        persisté : un tick sans nouveau cycle ne crée pas de ligne.
+        Retourne {persisted, profile, profile_digest}.
+        """
+        profile = self.profile(now)
+        digest = _digest(profile)
+        with self._lock:
+            row = self._db.execute(
+                "SELECT profile_json FROM trajectory_profiles "
+                "ORDER BY id DESC LIMIT 1").fetchone()
+            if row is not None:
+                last = json.loads(row[0])
+                if (last.get("trajectory_digest")
+                        == profile["trajectory_digest"]
+                        and last.get("sample_size")
+                        == profile["sample_size"]):
+                    return {"persisted": False, "profile": profile,
+                            "profile_digest": digest,
+                            "reason": "trajectoire inchangée"}
+            payload = json.dumps(profile, ensure_ascii=False,
+                                 sort_keys=True, separators=(",", ":"),
+                                 allow_nan=False)
+            self._db.execute(
+                "INSERT INTO trajectory_profiles"
+                "(computed_at,profile_digest,profile_json) VALUES(?,?,?)",
+                (profile["computed_at"], digest, payload))
+            self._db.commit()
+        return {"persisted": True, "profile": profile,
+                "profile_digest": digest}
+
+    def persisted_count(self) -> int:
+        self._ensure_open()
+        with self._lock:
+            return int(self._db.execute(
+                "SELECT COUNT(*) FROM trajectory_profiles"
+            ).fetchone()[0])
 
     def profile_history(self, limit: int = 100) -> list[dict[str, Any]]:
         self._ensure_open()

@@ -93,6 +93,7 @@ from experiment.mnemos import (
     mnemos_state as _mnemos_state,
     parse_instant as _mnemos_parse_instant,
 )
+from experiment.relation_exchange import analyze_exchange
 from experiment.relation import (
     RELATION_VERSION,
     fold_relations,
@@ -130,95 +131,14 @@ from experiment.self_snapshot import (
 )
 from provenance.ledger import ProvenanceLedger
 from provenance.schemas import EventSource, EventType, ProvenanceEvent
-
-DB_FILES = (
-    "cognition.sqlite", "chronos.sqlite", "tdi001.sqlite",
-    "identity.sqlite", "provenance.sqlite", "experiment.sqlite",
+from integration.runtime_works_read import WorksReadMixin
+from integration.runtime_read import RuntimeReadMixin
+from integration.runtime_support import (  # noqa: F401 (réexport 0.19)
+    DB_FILES, _PROVENANCE_MAP, _REAL_LEASE_SECONDS,
+    _VIRTUAL_LEASE_SECONDS, _accepts, _jsonable, _parse_instant,
 )
-# En temps virtuel, un saut d'horloge contrôlé ne doit pas faire expirer le
-# lease TDI-002 : l'interruption y est tracée par life_state + journal.
-_VIRTUAL_LEASE_SECONDS = 10 * 365.25 * 86400
-_REAL_LEASE_SECONDS = 90.0
 
-# Mapping honnête vers l'enum provenance 0.8 ; le type fin vit dans le payload.
-_PROVENANCE_MAP = {
-    "genesis": (EventType.ORIGIN, EventSource.DECLARED),
-    "clone": (EventType.REPRODUCTION, EventSource.IMPORTED),
-    "restored_from_snapshot": (EventType.REPRODUCTION, EventSource.IMPORTED),
-    "restored": (EventType.EVOLUTION, EventSource.OBSERVED),
-    "interaction": (EventType.EVIDENCE, EventSource.DECLARED),
-    "memory_recorded": (EventType.EVIDENCE, EventSource.DECLARED),
-    "decision": (EventType.EXPERIMENT, EventSource.OBSERVED),
-    "correction": (EventType.EXPERIMENT, EventSource.DECLARED),
-    "deadline_registered": (EventType.EVIDENCE, EventSource.DECLARED),
-    "time_advanced": (EventType.EVIDENCE, EventSource.OBSERVED),
-    "absence_detected": (EventType.EVIDENCE, EventSource.OBSERVED),
-    "resumed_after_absence": (EventType.EVOLUTION, EventSource.OBSERVED),
-    "engine_toggled": (EventType.EVOLUTION, EventSource.DECLARED),
-    "paused": (EventType.EVOLUTION, EventSource.DECLARED),
-    "resumed": (EventType.EVOLUTION, EventSource.DECLARED),
-    "snapshot_created": (EventType.EVIDENCE, EventSource.OBSERVED),
-    "divergence_detected": (EventType.EVIDENCE, EventSource.OBSERVED),
-    "tick": (EventType.EVIDENCE, EventSource.OBSERVED),
-    "llm_call": (EventType.EXPERIMENT, EventSource.OBSERVED),
-    "llm_error": (EventType.EXPERIMENT, EventSource.OBSERVED),
-    "rule_ranking": (EventType.EVIDENCE, EventSource.OBSERVED),
-    "self_snapshot": (EventType.EVIDENCE, EventSource.OBSERVED),
-    "free_action": (EventType.EXPERIMENT, EventSource.OBSERVED),
-    "self_memory_recorded": (EventType.EVIDENCE, EventSource.OBSERVED),
-    "self_memory_declined": (EventType.EVIDENCE, EventSource.OBSERVED),
-    "work_created": (EventType.EVIDENCE, EventSource.DECLARED),
-    "work_delivered": (EventType.EVIDENCE, EventSource.OBSERVED),
-    "work_consequence": (EventType.EVIDENCE, EventSource.OBSERVED),
-    "work_accepted": (EventType.EVIDENCE, EventSource.OBSERVED),
-    # 0.14 : passages de sonde de détection, événements de vie visibles.
-    "probe_run_started": (EventType.EXPERIMENT, EventSource.OBSERVED),
-    "probe_run_completed": (EventType.EXPERIMENT, EventSource.OBSERVED),
-    "probe_run_refused": (EventType.EXPERIMENT, EventSource.OBSERVED),
-    "probe_run_error": (EventType.EXPERIMENT, EventSource.OBSERVED),
-    "reference_profile_started": (EventType.EXPERIMENT, EventSource.OBSERVED),
-    "reference_profile_completed": (EventType.EXPERIMENT, EventSource.OBSERVED),
-    # 0.17 : organes NEO MUSE.
-    "self_model_stated": (EventType.EVIDENCE, EventSource.OBSERVED),
-    "mnemos_memory_forgotten": (EventType.EVIDENCE, EventSource.DECLARED),
-    "mnemos_consolidation": (EventType.EVIDENCE, EventSource.OBSERVED),
-    "mnemos_consolidation_declined": (EventType.EVIDENCE, EventSource.OBSERVED),
-    "relation_message_sent": (EventType.EVIDENCE, EventSource.OBSERVED),
-    "relation_message_received": (EventType.EVIDENCE, EventSource.OBSERVED),
-}
-
-
-def _jsonable(value):
-    if is_dataclass(value) and not isinstance(value, type):
-        return _jsonable(asdict(value))
-    if isinstance(value, dict):
-        return {str(k): _jsonable(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_jsonable(v) for v in value]
-    if isinstance(value, (str, int, float, bool)) or value is None:
-        return value
-    return str(value)
-
-
-def _accepts(callable_obj, name: str) -> bool:
-    try:
-        params = inspect.signature(callable_obj).parameters
-    except (TypeError, ValueError):
-        return False
-    return name in params or any(
-        p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()
-    )
-
-
-def _parse_instant(value: str | datetime) -> datetime:
-    if isinstance(value, str):
-        value = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    if not isinstance(value, datetime) or value.tzinfo is None:
-        raise ValueError("instant ISO 8601 avec fuseau horaire requis")
-    return value.astimezone(timezone.utc)
-
-
-class InstanceRuntime:
+class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
     """Une instance vivante : moteurs ouverts, horloge, journal, outbox."""
 
     def __init__(self, registry: InstanceRegistry, instance_id: str):
@@ -251,6 +171,7 @@ class InstanceRuntime:
         self.chronos_journal = None
         self.chronos_runtime = None
         self.trajectory_engine = None
+        self._trajectory_persist_error = None
         self.identity = None
         self.provenance = None
         try:
@@ -1933,11 +1854,40 @@ class InstanceRuntime:
             return {**result_payload, "consolidated": True}
 
     def relations(self) -> dict:
-        """Relations persistantes dérivées du journal (lecture)."""
+        """Relations persistantes dérivées du journal (lecture).
+
+        0.19 : pour chaque message reçu, la première production
+        propre ultérieure (free_action/decision) est classée
+        recopie/distinct/ambigu vs le message reçu
+        (experiment/relation_exchange.py, seuils déclarés).
+        """
         with self._lock:
             self._ensure_open(allow_paused=True)
-            return fold_relations(
-                self.history(limit=10000), self.instance_id)
+            events = self.history(limit=10000)
+            folded = fold_relations(events, self.instance_id)
+            productions = []
+            for event in events:
+                if event.get("type") in ("free_action", "decision"):
+                    payload = event.get("payload") or {}
+                    inner = (payload.get("free_action")
+                             or payload.get("decision") or payload)
+                    text = " ".join(str(inner.get(k) or "") for k in
+                                    ("action", "justification",
+                                     "consequence_attendue"))
+                    if text.strip():
+                        productions.append(
+                            (event.get("revision"), text))
+            for message in folded["messages"]:
+                if message["direction"] != "recu":
+                    continue
+                later = [t for rev, t in productions
+                         if rev is not None
+                         and message["journal_revision"] is not None
+                         and rev > message["journal_revision"]]
+                message["exchange_analysis"] = (
+                    analyze_exchange(message.get("text") or "", later[0])
+                    if later else None)
+            return folded
 
     def send_relation_message(
             self, recipient: "InstanceRuntime", *,
@@ -2141,84 +2091,6 @@ class InstanceRuntime:
     # -- Travaux et conséquences : environnement réel, état dérivé du
     #    journal chaîné (aucune table parallèle à synchroniser ; le
     #    clone copie le journal, donc les travaux aussi). --------------
-    def _works_fold(self) -> tuple[dict, list[dict]]:
-        works: dict[str, dict] = {}
-        consequences: list[dict] = []
-        for event in self.history(limit=10000):
-            payload = event.get("payload") or {}
-            kind = event.get("type")
-            if kind == "work_created":
-                work = dict(payload["work"])
-                work.setdefault("deliveries", [])
-                work.setdefault("consequences", [])
-                works[work["work_id"]] = work
-            elif kind == "work_delivered":
-                delivery = payload["delivery"]
-                work = works.get(delivery["work_id"])
-                if work is not None:
-                    work["state"] = "livre"
-                    work["attempts"] = delivery["attempt"]
-                    work["last_delivery_at"] = delivery["delivered_at"]
-                    work["deliveries"].append(delivery)
-            elif kind == "work_consequence":
-                consequence = payload["consequence"]
-                consequences.append(consequence)
-                work = works.get(consequence["work_id"])
-                if work is not None:
-                    work["state"] = "a_refaire"
-                    work["cycle_started_at"] = consequence["constat_at"]
-                    work["consequences"].append(consequence)
-            elif kind == "work_accepted":
-                work = works.get(payload["work_id"])
-                if work is not None:
-                    work["state"] = "termine"
-                    work["completed_at"] = payload["accepted_at"]
-        return works, consequences
-
-    def _work_view(self, work: dict) -> dict:
-        view = json.loads(json.dumps(work, ensure_ascii=False))
-        now = self.clock.now()
-        created = _parse_instant(view["created_at"])
-        view["age_seconds"] = round(
-            max(0.0, (now - created).total_seconds()), 3)
-        if view.get("due_at"):
-            due = _parse_instant(view["due_at"])
-            remaining = (due - now).total_seconds()
-            view["seconds_remaining"] = round(remaining, 3)
-            view["overdue"] = bool(
-                remaining < 0 and view["state"] != "termine")
-            from experiment.modulation import deadline_pressure as _dp
-            view["pressure"] = _dp(
-                seconds_remaining=remaining, overdue=view["overdue"])
-        else:
-            view["seconds_remaining"] = None
-            view["overdue"] = False
-            view["pressure"] = 0.0
-        return view
-
-    def works(self, limit: int = 100) -> list[dict]:
-        """Travaux de l'instance, état réel, récents d'abord."""
-        with self._lock:
-            self._ensure_open(allow_paused=True)
-            works, _ = self._works_fold()
-            ordered = sorted(works.values(),
-                             key=lambda w: w["created_at"], reverse=True)
-            return [self._work_view(w) for w in ordered[:limit]]
-
-    def get_work(self, work_id: str) -> dict | None:
-        with self._lock:
-            self._ensure_open(allow_paused=True)
-            works, _ = self._works_fold()
-            work = works.get(work_id)
-            return self._work_view(work) if work else None
-
-    def consequences(self, limit: int = 50) -> list[dict]:
-        """Conséquences vécues, récentes d'abord (faits, pas règles)."""
-        with self._lock:
-            self._ensure_open(allow_paused=True)
-            _, consequences = self._works_fold()
-            return list(reversed(consequences))[:limit]
-
     def create_work(self, title: str, objective: str, *,
                     due_at: str | None = None, importance: int = 3,
                     actor: str = "operateur") -> dict:
@@ -2557,7 +2429,10 @@ class InstanceRuntime:
                         cause="advance_time", parent_id=event["event_id"],
                         chronos_type="start")
                 self._finish(intent)
+                trajectory_persisted = (
+                    self._persist_trajectory_profile("advance_time"))
                 return {
+                    "trajectory_persisted": trajectory_persisted,
                     "clock": self.clock.state(),
                     "absence": absence,
                     "chronos": {k: step.get(k) for k in (
@@ -2595,6 +2470,12 @@ class InstanceRuntime:
                  "heartbeat_error": heartbeat_error},
                 cause="explicit_tick",
                 tdi002_event="tick" if heartbeat_error is None else None)
+            trajectory_persisted = self._persist_trajectory_profile(
+                "tick")
+            try:
+                mnemos_counts = self.mnemos_state()["counts"]
+            except Exception as exc:
+                mnemos_counts = {"error": f"{type(exc).__name__}: {exc}"}
             return {
                 "phase": step.get("phase"),
                 "attention_level": step.get("attention_level"),
@@ -2602,6 +2483,8 @@ class InstanceRuntime:
                 "state_digest": step.get("state_digest"),
                 "heartbeat_error": heartbeat_error,
                 "trajectory_profile": self._trajectory_profile(),
+                "trajectory_persisted": trajectory_persisted,
+                "mnemos_counts": mnemos_counts,
             }
 
     def set_modulation(self, enabled: bool, max_bonus: float | None = None) -> dict:
@@ -2684,213 +2567,6 @@ class InstanceRuntime:
     # ------------------------------------------------------------------
     # Lectures
     # ------------------------------------------------------------------
-    def history(self, limit: int = 100, offset: int = 0,
-                event_type: str | None = None,
-                descending: bool = False) -> list[dict]:
-        """Historique fusionné de la lignée (ancêtres puis instance)."""
-        with self._lock:
-            self._ensure_open(allow_paused=True)
-            events: list[dict] = []
-            for instance_id in self._lineage_ids():
-                events += self.journal.list_events(
-                    instance_id, limit=10000, event_type=event_type)
-            if descending:
-                events.reverse()
-            return events[offset:offset + limit]
-
-    def memories(self, limit: int = 50) -> list[dict]:
-        with self._lock:
-            self._ensure_open(allow_paused=True)
-            if hasattr(self.store, "list_memories"):
-                try:
-                    rows = self.store.list_memories(self.user_id, limit=limit)
-                except TypeError:
-                    rows = self.store.list_memories(self.user_id)
-                memories = [_jsonable(r) for r in rows][:limit]
-            else:
-                memories = [_jsonable(m) for m in
-                            self.store.memories_for(self.user_id, "",
-                                                    limit=limit)]
-            # 0.12 : âge et saillance calculés à la lecture (représentation
-            # traçable, rien n'est réécrit en base). Appliqués au contexte
-            # du modèle uniquement si la modulation est activée.
-            from experiment.modulation import memory_salience as _sal
-            now = self.clock.now()
-            for memory in memories:
-                recorded = memory.get("recorded_at") or memory.get(
-                    "created_at")
-                age = None
-                if recorded:
-                    try:
-                        recorded_dt = datetime.fromisoformat(
-                            str(recorded).replace("Z", "+00:00"))
-                        age = max(0.0, (now - recorded_dt).total_seconds())
-                    except ValueError:
-                        age = None
-                memory["age_seconds"] = age
-                memory["age_days"] = (round(age / 86400.0, 6)
-                                      if age is not None else None)
-                memory["temporal_salience"] = _sal(
-                    importance=memory.get("importance"),
-                    kind=memory.get("kind"), age_seconds=age)
-                # 0.13/0.17 : origine visible — « self » (auto-écrite
-                # par l'instance), « relation » (message d'une autre
-                # instance, MNEMOS) vs « operateur ».
-                memory["origin"] = (
-                    memory.get("provenance")
-                    if memory.get("provenance") in ("self", "relation")
-                    else "operateur")
-            return memories
-
-    def decisions(self, limit: int = 50) -> list[dict]:
-        with self._lock:
-            self._ensure_open(allow_paused=True)
-            events = self.history(limit=limit, event_type="decision",
-                                  descending=True)
-            return [e["payload"]["decision"] for e in events]
-
-    def deadlines(self) -> list[dict]:
-        with self._lock:
-            self._ensure_open(allow_paused=True)
-            snapshot = self.temporal.snapshot()
-            return [{
-                "deadline_id": d["deadline_id"],
-                "title": d.get("label"),
-                "label": d.get("label"),
-                "due_at": d["due_at"],
-                "seconds_remaining": d["seconds_remaining"],
-                "overdue": d["overdue"],
-                "pressure": d["pressure"],
-            } for d in snapshot.get("anticipated_events", [])]
-
-    def _trajectory_profile(self) -> dict | None:
-        if self.trajectory_engine is None:
-            return None
-        try:
-            return _jsonable(self.trajectory_engine.profile(self.clock.now()))
-        except Exception:
-            return None
-
-    def trajectory(self, limit: int = 500) -> dict:
-        """Ticks paginés (plafond 10000), sessions, profil de trajectoire."""
-        limit = max(1, min(10000, int(limit)))
-        with self._lock:
-            self._ensure_open(allow_paused=True)
-            ticks = _jsonable(self.chronos_runtime.history(limit=limit))
-            tdi = self.temporal.snapshot()
-            return {
-                "ticks": ticks,
-                "sessions": [{
-                    "session_id": tdi.get("session_id"),
-                    "continuity_state": tdi.get("continuity_state"),
-                    "session_gap_seconds": tdi.get("session_gap_seconds"),
-                    "active_seconds": tdi.get("active_time_total_seconds"),
-                }],
-                "profile": self._trajectory_profile(),
-                "retention": (
-                    "ticks append-only, lecture paginée par limit (max 10000) ; "
-                    "aucun tick automatique en mode virtuel"),
-            }
-
-    def _counters(self) -> dict:
-        return {
-            "journal_events": self._journal_count(),
-            "memories": len(self.memories(limit=10000)),
-            "decisions": self._journal_count("decision"),
-            "corrections": self._journal_count("correction"),
-            "chronos_events": len(self.chronos_journal.all_events()),
-            "ticks": (self.chronos_runtime.count()
-                      if hasattr(self.chronos_runtime, "count")
-                      else len(self.chronos_runtime.history(limit=10000))),
-            "deadlines": len(self.deadlines()),
-            "identity_events": len(self.identity.get_history(self.instance_id)),
-            "provenance_events": self.provenance.count(),
-            "llm_calls": self._journal_count("llm_call"),
-            "llm_errors": self._journal_count("llm_error"),
-            "free_actions": self._journal_count("free_action"),
-            "self_memories": self._journal_count("self_memory_recorded"),
-            "self_memory_declined": self._journal_count(
-                "self_memory_declined"),
-            "works": len(self.works(limit=10000)),
-            "works_open": sum(
-                1 for w in self.works(limit=10000)
-                if w["state"] != "termine"),
-            "consequences": self._journal_count("work_consequence"),
-            "probe_runs": self._journal_count("probe_run_completed"),
-            "probe_run_refusals": self._journal_count("probe_run_refused"),
-            "reference_profiles": self._journal_count(
-                "reference_profile_completed"),
-            "self_model_statements": self._journal_count(
-                "self_model_stated"),
-            "mnemos_forgotten": self._journal_count(
-                "mnemos_memory_forgotten"),
-            "mnemos_consolidations": self._journal_count(
-                "mnemos_consolidation"),
-            "relation_sent": self._journal_count(
-                "relation_message_sent"),
-            "relation_received": self._journal_count(
-                "relation_message_received"),
-        }
-
-    def _inherited_identity(self, instance: dict) -> dict | None:
-        parent_id = instance.get("parent_instance_id")
-        if not parent_id or parent_id == self.instance_id:
-            return None
-        try:
-            parent = self.identity.get_identity(parent_id)
-            history = self.identity.get_history(parent_id)
-        except KeyError:
-            return None
-        return {
-            "instance_id": parent_id,
-            "model_id": parent.model_id,
-            "created_at": parent.created_at,
-            "events": len(history),
-            "chain_valid": self.identity.verify_chain(parent_id),
-            "note": ("chaîne du parent copiée telle quelle, jamais réécrite ; "
-                     "l'identité propre du clone est distincte"),
-        }
-
-    def _temporal_self_state(self, tdi002: dict | None = None) -> dict:
-        """Portrait temporel calculé (lecture seule, rien n'est journalisé)."""
-        from experiment.modulation import deadline_pressure as _dp
-        tdi002 = tdi002 if tdi002 is not None else self.temporal.snapshot()
-        born = self.instance.get("created_at")
-        age = None
-        if born:
-            try:
-                born_dt = datetime.fromisoformat(
-                    str(born).replace("Z", "+00:00"))
-                age = max(0.0, (self.clock.now() - born_dt).total_seconds())
-            except ValueError:
-                age = None
-        deadlines = []
-        for d in self.deadlines():
-            computed = _dp(seconds_remaining=d.get("seconds_remaining"),
-                           overdue=bool(d.get("overdue")))
-            deadlines.append({**d, "pressure_computed": computed,
-                              "pressure_effective": max(
-                                  float(d.get("pressure") or 0.0), computed)})
-        pressures = [d["pressure_effective"] for d in deadlines]
-        return {
-            "born_at": born,
-            "age_seconds": age,
-            "age_days": round(age / 86400.0, 6) if age is not None else None,
-            "clock_mode": self.clock.mode,
-            "phase": (self._last_chronos_step or {}).get("phase"),
-            "continuity_state": tdi002.get("continuity_state"),
-            "absence_duration_seconds": tdi002.get(
-                "absence_duration_seconds"),
-            "last_interaction_at": tdi002.get("last_interaction_at"),
-            "deadline_pressure_effective": (
-                max(pressures) if pressures else
-                float(tdi002.get("temporal_pressure") or 0.0)),
-            "deadlines": deadlines,
-            "identity_temporal": self._identity_temporal_counts(),
-            "modulation_enabled": bool(
-                self.instance["modulation"].get("enabled")),
-        }
-
     def state(self) -> dict:
         with self._lock:
             self._ensure_open(allow_paused=True)
@@ -2955,6 +2631,7 @@ class InstanceRuntime:
                         "ticks": counters["ticks"],
                         "events": counters["chronos_events"],
                         "profile": profile,
+                        "v04": self._chronos_v04_status(),
                         "last_tick": last_tick,
                     },
                     "tdi002": {

@@ -456,7 +456,7 @@ class CompatibilityAndApiTest(unittest.TestCase):
                 self.assertTrue(payload["lecture_seule"])
                 self.assertEqual(payload["totals"]["instances"], 2)
                 status, health = handle("GET", "/api/health", {}, None, ctx)
-                self.assertEqual(health["version"], "0.18.0")
+                self.assertEqual(health["version"], "0.19.0")
                 self.assertIn("organes", health)
                 # Validations.
                 status, _ = handle(

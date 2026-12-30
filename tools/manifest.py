@@ -1,4 +1,4 @@
-"""Génération et vérification du MANIFEST.json de MUSE 0.18.
+"""Génération et vérification du MANIFEST.json de MUSE 0.19.
 
 Le manifeste couvre 100 % des fichiers livrés (code, docs, tests, seed),
 hors données runtime (data/, bases SQLite/WAL/SHM, caches) et hors lui-même.
@@ -17,11 +17,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = ROOT / "MANIFEST.json"
-VERSION = "0.18.0"
+VERSION = "0.19.0"
 
 EXCLUDED_DIRS = {"__pycache__", ".git", ".venv", "venv"}
 EXCLUDED_SUFFIXES = (".sqlite", ".sqlite-wal", ".sqlite-shm", ".db", ".pyc", ".bak", ".b64")
-EXCLUDED_NAMES = {"MANIFEST.json", ".DS_Store"}
+EXCLUDED_NAMES = {"MANIFEST.json", "MANIFEST.sig.json", ".DS_Store"}  # signature détachée hors couverture (circulaire sinon)
 
 
 def _is_delivered(path: Path) -> bool:
@@ -61,7 +61,7 @@ def build_manifest() -> dict:
     return {
         "project": "MUSE",
         "version": VERSION,
-        "title": "MUSE 0.18 « Infrastructure transversale » — Machine vivante & Observatoire",
+        "title": "MUSE 0.19 « Réparations NEO MUSE » — Machine vivante & Observatoire",
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "coverage": "100% des fichiers livrés hors données runtime et hors MANIFEST.json lui-même",
         "file_count": len(files),
