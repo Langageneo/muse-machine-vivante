@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MUSE — Observatoire</title>
-<meta name="description" content="Observatoire local de MUSE 0.15 — Attribution encadrée : sondes neutres, profil de référence réel ou clone isolé, fiches de transformation, niveaux de preuve signés, refus journalisés, je ne sais pas, trajectoires comparées.">
+<meta name="description" content="Observatoire local de MUSE 0.17 — Organes NEO MUSE : SELF-MODEL énoncé par l'instance, MNEMOS, RELATION ; registre de validité bornée, fiches de transformation, niveaux signés, je ne sais pas.">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <div>
         <p class="brand-name">MUSE <span class="brand-sub">— Observatoire</span></p>
-        <p class="brand-org">QAfrica-Intelligence · version 0.15 — Attribution encadrée</p>
+        <p class="brand-org">QAfrica-Intelligence · version 0.17 — Organes NEO MUSE</p>
       </div>
     </div>
     <div class="topbar-status">
@@ -81,6 +81,7 @@
     <button type="button" role="tab" class="tab" data-tab="memory" aria-selected="false">Mémoire &amp; décisions</button>
     <button type="button" role="tab" class="tab" data-tab="llm" aria-selected="false">Porte des IA</button>
     <button type="button" role="tab" class="tab" data-tab="autonomy" aria-selected="false">Autonomie</button>
+    <button type="button" role="tab" class="tab" data-tab="organes" aria-selected="false">Organes NEO MUSE</button>
     <button type="button" role="tab" class="tab" data-tab="trajectoires" aria-selected="false">Trajectoires</button>
     <button type="button" role="tab" class="tab" data-tab="ab" aria-selected="false">Expérience A/B</button>
     <button type="button" role="tab" class="tab" data-tab="engines" aria-selected="false">Moteurs</button>
@@ -550,10 +551,75 @@
   </section>
 
 
+
+  <!-- ======================= Organes NEO MUSE (0.17) ======================= -->
+  <section id="tab-organes" class="tab-panel" hidden>
+    <article class="card">
+      <h2>Organes NEO MUSE — SELF-MODEL énoncé, MNEMOS, RELATION</h2>
+      <p class="hint">Trois organes réels (0.17), dans l'ordre décidé : l'instance énonce
+         elle-même ce qu'elle croit être (jamais réécrit par la machine ; le SELF-MODEL
+         calculé v0.6 reste une mesure externe étiquetée, l'écart est affiché) ; MNEMOS
+         gouverne la mémoire (origine opérateur / self / relation, disponibilité à un
+         instant reconstructible, oubli et consolidation explicites journalisés, jamais
+         silencieux) ; RELATION permet aux instances de se parler (messages attribués,
+         journalisés des deux côtés). Données réelles uniquement.</p>
+      <div id="organes-overview"></div>
+    </article>
+
+    <div class="grid-2">
+      <article class="card">
+        <h2>SELF-MODEL énoncé par l'instance</h2>
+        <p class="hint">Texte libre structuré minimal, daté, hashé, versionné, delta
+           mécanique vs précédent. « Je ne sais pas » et « rien n'a changé » sont des
+           réponses complètes ; rien n'est suggéré ni corrigé.</p>
+        <form id="self-model-form">
+          <label for="selfmodel-note">Note de dialogue (optionnel, pas une consigne de contenu)</label>
+          <textarea id="selfmodel-note" rows="2" maxlength="4000"></textarea>
+          <button type="submit" class="btn btn-primary">Demander son énoncé de soi</button>
+        </form>
+        <div id="self-model-result" class="mini-list"></div>
+        <h3>Dernier énoncé &amp; écart vs calculé v0.6</h3>
+        <div id="self-model-latest"></div>
+        <h3>Énoncés journalisés</h3>
+        <div id="self-model-list"></div>
+      </article>
+
+      <article class="card">
+        <h2>RELATION — écrire à une autre instance</h2>
+        <p class="hint">L'instance compose elle-même son message ; il est délivré tel quel,
+           attribué, journalisé dans les deux histoires, et devient une mémoire d'origine
+           « relation » chez la destinataire. Aucune injection cachée.</p>
+        <form id="relation-form">
+          <label for="rel-recipient">Instance destinataire</label>
+          <select id="rel-recipient"></select>
+          <label for="rel-note">Objectif de dialogue (optionnel)</label>
+          <textarea id="rel-note" rows="2" maxlength="4000"></textarea>
+          <button type="submit" class="btn btn-primary">Laisser l'instance écrire</button>
+        </form>
+        <div id="relation-result" class="mini-list"></div>
+        <h3>Relations persistantes</h3>
+        <div id="relations-list"></div>
+        <h3>Messages (attribués, verbatim)</h3>
+        <div id="relation-messages"></div>
+      </article>
+    </div>
+
+    <article class="card">
+      <h2>MNEMOS — mémoire gouvernée et traçable</h2>
+      <p class="hint">Origine, ancienneté, saillance et disponibilité à l'instant de
+         l'horloge de l'instance. Oublier ou consolider ne supprime jamais l'histoire :
+         la mémoire cesse d'être disponible pour les contextes futurs, avec acteur et
+         raison journalisés. Reconstruction à un instant passé via l'API
+         (<code>GET …/mnemos?at=…</code>).</p>
+      <div id="mnemos-counts"></div>
+      <div id="mnemos-list"></div>
+    </article>
+  </section>
+
   <!-- ======================= Trajectoires (détection + attribution encadrée) ======================= -->
   <section id="tab-trajectoires" class="tab-panel" hidden>
     <article class="card">
-      <h2>Trajectoires — détection et Attribution encadrée</h2>
+      <h2>Trajectoires — détection, validité des instruments, attribution</h2>
       <p class="guardrail" role="note">
         « Une transformation observée n'est pas encore une transformation
         expliquée. Une transformation expliquée n'est pas encore une
@@ -575,6 +641,23 @@
           <div id="traj-identity-current"></div>
         </div>
       </div>
+    </article>
+
+    <article class="card">
+      <h2>Registre de validité des instruments</h2>
+      <p class="hint">Validité par couple exact (modèle, sonde,
+         version, bras, codage), jamais globale. Calibration E1–E4 du
+         30 décembre 2026 : aucun instrument validé — dossier
+         <strong>borné-directionnel</strong> (plafond prudence),
+         atelier <strong>borné-surface</strong>. Un couple sans
+         entrée est <strong>non mesuré</strong> et plafonne les
+         conclusions : <em>non observé</em> est réservé aux
+         instruments validés, la confiance déclarée est hors critère
+         (non calibrée), la stabilité ne se prononce qu'en agrégat.
+         Statuts provisoires, validation scientifique de Parfait en
+         attente.</p>
+      <div id="causal-validity"></div>
+      <div id="causal-validity-matrix"></div>
     </article>
 
     <article class="card">
@@ -711,7 +794,7 @@
   </section>
 
   <footer class="footer">
-    <p>MUSE 0.15 · Observatoire local — les clés ne quittent jamais cette machine ; seuls les appels LLM que vous lancez partent vers le provider choisi.
+    <p>MUSE 0.17 · Observatoire local — les clés ne quittent jamais cette machine ; seuls les appels LLM que vous lancez partent vers le provider choisi.
        Instrument expérimental : trajectoire ≠ conscience.</p>
   </footer>
 </main>

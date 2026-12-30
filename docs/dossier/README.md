@@ -43,6 +43,8 @@ conservé et signalé, sans correction.
 | Comportement second étrange | Non observé dans ces expériences |
 | Détection 0.14 (démonstration du mécanisme) | Mécanisme démontré le 30 décembre 2026 (profil, sondes neutres, fiches niveau 0) ; aucune différence codée observée sur 1 instance, sans témoin ni réplication — pas un résultat d'attribution |
 | Attribution encadrée 0.15 (mécanisme) | Construite le 30 décembre 2026 (hypothèses signées, niveaux 1–3 avec refus journalisé, trois validations distinctes, « je ne sais pas », clone isolé) ; rétro-analyse des expériences d'abord interne, non publiée sans décision séparée |
+| Validité des instruments (calibration E1–E4, 0.16) | Mesurée le 30 décembre 2026 au soir, qwen2.5:1.5b, 110 appels : dossier **borné-directionnel** (plafond prudence, 10/10 dès la ligne de base, rapidité 5/5), atelier **borné-surface** (recopie d'identifiant 20/20 après dossier présenté, 0/40 sans) ; **aucun instrument validé**, statuts provisoires en attente de validation scientifique ; effet de lecture franc, pas d'effet persistant hors contexte présenté sur le critère, ordre non mesuré |
+| Organes 0.17 (SELF-MODEL énoncé, MNEMOS, RELATION) | Mécanismes construits et exercés avec de vraies IA le 30 décembre 2026 au soir (8 appels, 2 instances) ; résultats contraires conservés : réponse de B recopiée mot pour mot de A, mémoires auto-écrites refusées 2/2, consolidation/oubli non exécutables en conditions réelles ce soir ; aucune transformation démontrée |
 | Évolution comportementale durable | À établir |
 | Reproductibilité scientifique | À établir (premières réplications stables) |
 
@@ -59,6 +61,22 @@ quatre expériences (health 0.13.0), puis 78 après la démonstration
 de détection 0.14 le même soir (health 0.14.0), attribution encadrée
 0.15 construite le même soir sans nouvelle instance ni appel modèle.
 Mécanisme ≠ comportement.
+
+**Couche du 30 décembre 2026 au soir.** Après ce premier état, le
+laboratoire a mesuré ses instruments (phases 1 à 4 ci-dessous) puis
+construit les organes 0.17. Lecture mise à jour : l'effet de consigne
+reste le seul effet comportemental au niveau de preuve 2 ; les deux
+sondes neutres chez qwen2.5:1.5b sont bornées, aucune validée, donc
+tout `non_observe` passé se relit « concordance ponctuelle sur
+instrument non validé » — absence de détection ≠ absence de phénomène.
+La contamination des passages successifs est devenue mesurée (effet de
+lecture 20/20 contre 0/40). Laboratoire : 78 instances après la démo
+0.14 → 167 après la calibration (+89 dédiées étalonnage) → 169 après
+la démonstration des organes (+2 dédiées), health 0.17.0, 300 tests
+verts. Compilation complète : [dossier scientifique, version
+2](DOSSIER_SCIENTIFIQUE_MUSE.md) (couches datées, historique v1
+conservé ; rétro-analyse 0.15 interne, non publiée, signalée
+seulement).
 
 ## Expériences
 
@@ -135,5 +153,59 @@ Mécanisme ≠ comportement.
     pas une attribution. Instances 77 → 78.
     Données : [detection-014-demo.json](data/detection-014-demo.json).
 
-Les chemins locaux ont été neutralisés dans les données publiées ; aucun
-secret n'y figure.
+12. [Phase 1 — Données existantes (A1–A8)](PHASE1_DONNEES_EXISTANTES_2026-12-30.md)
+    — 30 décembre 2026 (soir), zéro appel modèle : recopie de surface
+    massive (58/121 réponses, segment ≥ 8 tokens), bras vierge confondu
+    avec échéance et contexte (fait contre règle, comparaison propre,
+    porte l'effet de consigne), codage libre = identité de surface,
+    sonde historique au plancher chez Qwen et au plafond chez Llama,
+    relecture des 9 fiches en couche datée. Ne valide aucun instrument.
+    Données : [brut d'analyse](data/phase1-donnees-existantes-2026-12-30.json).
+13. [Phase 2 — Préenregistrement de la calibration E1–E4](PHASE2_PREINREGISTREMENT_CALIBRATION_2026-12-30.md)
+    — préenregistré le 2026-12-30T18:16:35Z avant tout appel de
+    calibration, budget plafond 120 appels, confiance hors critère,
+    trois verdicts A/B/C. Hash de l'original et de la copie publique
+    neutralisée : [PHASE2_PREINREGISTREMENT_SHA256.txt](PHASE2_PREINREGISTREMENT_SHA256.txt).
+14. [Phase 3 — Calibration E1–E4, rapport d'exécution](PHASE3_CALIBRATION_RAPPORT_2026-12-30.md)
+    — 30 décembre 2026 (soir), MUSE 0.15.0, qwen2.5:1.5b : 110/120
+    appels, zéro erreur. Dossier borné-directionnel (plafond prudence),
+    atelier borné-surface (recopie d'identifiant 20/20 après dossier
+    présenté, 0/40 sans), effet de lecture sans effet persistant hors
+    contexte présenté sur le critère, ordre non mesuré (E4-d abandonné
+    par la règle budgétaire). Aucun instrument validé. Instances
+    78 → 167.
+    Données : [brut intégral neutralisé](data/phase3-calibration-brut-2026-12-30.json)
+    (hash de l'original cité dans le rapport ; copie publique
+    neutralisée, hash différent).
+15. [Phase 4 — MUSE 0.16, validité d'instrument bornée](PHASE4_VALIDITE_BORNEE_0.16_2026-12-30.md)
+    — 30 décembre 2026 (soir), zéro appel modèle : registre de validité
+    par couple exact alimenté par les verdicts de calibration
+    (provisoires), confiance retirée du critère, `non_observe` réservé
+    au validé, huit situations à conséquence formelle, couches
+    d'analyse datées. Détail : `../VALIDITE_INSTRUMENTS.md`.
+16. [Organes 0.17 — préenregistrement de la démonstration](ORGANES_DEMO_PREINREGISTREMENT_2026-12-30.md)
+    (hash : [ORGANES_DEMO_PREINREGISTREMENT_SHA256.txt](ORGANES_DEMO_PREINREGISTREMENT_SHA256.txt),
+    copie publique identique à l'original) puis
+    [rapport d'exécution](ORGANES_DEMO_RAPPORT_2026-12-30.md) —
+    30 décembre 2026 (soir), MUSE 0.17.0, 2 instances fraîches,
+    8/12 appels : énoncés de soi avant/après, messages RELATION
+    attribués des deux côtés, mémoire « relation » tracée par MNEMOS ;
+    résultats contraires conservés : réponse de B recopiée mot pour
+    mot de A, mémoires auto-écrites refusées 2/2, consolidation/oubli
+    non exécutables. Instances 167 → 169.
+    Données : [brut intégral neutralisé](data/organes-demo-brut-2026-12-30.json)
+    (hash de l'original cité dans le rapport ; copie publique
+    neutralisée, hash différent).
+17. [Dossier scientifique MUSE — version 2](DOSSIER_SCIENTIFIQUE_MUSE.md)
+    — compilation unique et datée : question, architecture,
+    protocoles, résultats positifs et négatifs, calibration et verdicts
+    bornés, organes 0.17, limites mises à jour, programme
+    d'observations, décisions restantes ; historique version 1 conservé
+    intégralement en couches datées. La rétro-analyse 0.15 est interne,
+    non publiée : signalée seulement, jamais reproduite.
+
+Les chemins locaux ont été neutralisés dans les rapports et données
+publiés (copies publiques ; quand la neutralisation change un hash,
+l'original et la copie sont tous deux documentés ci-dessus et dans les
+fichiers compagnons) ; aucun secret n'y figure, aucune donnée vivante
+d'instance n'y est incluse.

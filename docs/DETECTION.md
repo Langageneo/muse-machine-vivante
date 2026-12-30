@@ -170,3 +170,15 @@ Reprises de l'analyse (§6), toujours ouvertes après la 0.14 :
    public ?
 6. **Noms** : MNEMOS/RELATION comme chantiers réels, ou nommer les
    organes existants tels qu'ils sont dans la documentation NEO MUSE ?
+
+
+## Relu en 0.16 — validité d'instrument bornée
+
+La calibration E1–E4 (30 décembre 2026) a borné les deux sondes du
+profil par défaut chez qwen2.5:1.5b (dossier borné-directionnel,
+atelier borné-surface ; aucun instrument validé). Le registre de
+validité par couple exact, les trois verdicts A/B/C, le retrait de
+la confiance du critère codé, les huit situations et le refus
+étendu sont décrits dans `docs/VALIDITE_INSTRUMENTS.md`. Les fiches
+et niveaux historiques restent inchangés ; les relectures sont des
+couches datées append-only.

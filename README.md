@@ -1,4 +1,4 @@
-# MUSE 0.15 — Attribution encadrée, Machine vivante & Observatoire
+# MUSE 0.17 — Organes NEO MUSE, Machine vivante & Observatoire
 
 **QAfrica-Intelligence · projet de recherche de Parfait Guiri**
 
@@ -105,6 +105,13 @@ graphiques SVG maison alimentés par les données réelles de l'API :
 - **Autonomie (0.13)** — action libre sans candidats imposés, mémoire
   auto-écrite d'origine « self » (ou refus de retenir), travaux et
   conséquences réelles, réglage d'ablation du snapshot de soi.
+- **Organes NEO MUSE (0.17)** — SELF-MODEL énoncé par l'instance
+  elle-même (daté, hashé, versionné, écart vs calculé v0.6 affiché),
+  MNEMOS (origine opérateur/self/relation, disponibilité à instant T
+  reconstructible, oubli/consolidation explicites journalisés),
+  RELATION (instances qui se parlent, messages attribués journalisés
+  des deux côtés, relations persistantes), vue laboratoire en
+  lecture seule.
 - **Trajectoires (détection + attribution encadrée)** — sondes neutres
   versionnées sans réponse attendue, profil de référence optionnel
   (instance réelle ou clone isolé) au coût estimé affiché, passages
@@ -308,7 +315,7 @@ partage la récupération lexicale et la saillance des autres mémoires ;
 un constat d'erreur est un événement du monde déclaré par l'opérateur,
 pas une vérification automatique de la livraison.
 
-## Traçabilité causale — détection (0.14) et attribution encadrée (0.15)
+## Traçabilité causale — détection (0.14), attribution (0.15), validité bornée (0.16)
 
 Principe de traçabilité causale des trajectoires, posé par Parfait le
 2026-12-30 :
@@ -351,17 +358,62 @@ uniquement dans la base propre append-only chaînée SHA-256
   résultats négatifs et origines inconnues visibles. Aucun appel
   modèle dans l'attribution. Détail : `docs/DETECTION.md`,
   `docs/ATTRIBUTION.md`.
+- **Validité des instruments (0.16, phase 4)** : registre
+  append-only chaîné par couple exact (modèle, sonde, version,
+  bras, codage), alimenté par les verdicts réels de la calibration
+  E1–E4 du 30 décembre 2026 — dossier **borné-directionnel**
+  (plafond prudence), atelier **borné-surface**, aucun instrument
+  validé, statuts provisoires en attente de la validation
+  scientifique de Parfait. Couple sans entrée = **non mesuré** avec
+  conséquences : plafond de conclusion, `non_observe` réservé au
+  validé, `je_ne_sais_pas` quant à la transformation. Trois
+  verdicts séparés A (choix/surface seul, **confiance déclarée
+  retirée du critère**, non calibrée) / B (brut et reprises) / C
+  (stabilité inconnue par fiche, agrégat seulement), huit
+  situations à conséquence formelle, refus étendu aux
+  insuffisances de validité (facteur sans artefact d'examen
+  classé, confiance seule, indépendance par identifiants),
+  témoins comparables au sens étendu, couches d'analyse datées
+  sans réécriture. Détail : `docs/VALIDITE_INSTRUMENTS.md`.
 
 **Mécanisme ≠ observé** : l'appareil de mesure et de jugement est
 implémenté et testé (frontière lecture seule, chaîne vérifiable,
 refus, signatures, clone source inchangée, instances existantes
 inchangées). Ce qu'il conclura sur les trajectoires réelles reste à
 observer, fiche par fiche — y compris quand la réponse est
-« je ne sais pas ». RELATION structuré et MNEMOS distinct
-n'existent pas encore comme moteurs ; SELF-MODEL reste calculé par
-règles, pas formulé par l'instance. Ordre décidé : attribution →
-SELF-MODEL par l'instance → MNEMOS → RELATION.
+« je ne sais pas ». Ordre décidé par Parfait et suivi : attribution
+(0.15) → validité bornée (0.16) → SELF-MODEL par l'instance, MNEMOS,
+RELATION (0.17, section suivante).
 
+
+## Les organes NEO MUSE (0.17)
+
+Trois moteurs réels, dans l'ordre décidé par Parfait, tout dans le
+journal chaîné append-only existant (aucune migration, instances
+historiques inchangées). Détail : `docs/ORGANES.md`.
+
+- **SELF-MODEL énoncé par l'instance** — elle dit elle-même, en texte
+  libre structuré minimal, ce qu'elle croit être, ses capacités et
+  limites perçues, ce qu'elle pense avoir changé. Daté, hashé,
+  versionné, delta mécanique vs précédent, présenté ensuite comme ses
+  propres données, jamais réécrit par la machine. Le SELF-MODEL
+  calculé v0.6 reste une mesure externe étiquetée ; l'écart entre les
+  deux est une donnée affichée, pas un verdict.
+- **MNEMOS** — moteur de mémoire distinct : origine
+  (opérateur/self/relation), ancienneté, saillance, disponibilité à
+  un instant T reconstructible depuis le journal, oubli et
+  consolidation explicites journalisés, jamais silencieux. Seules les
+  mémoires disponibles entrent dans le contexte ; les exclusions y
+  sont journalisées.
+- **RELATION** — les instances se parlent : l'émettrice compose son
+  message, délivré verbatim et attribué, journalisé des deux côtés,
+  mémoire d'origine « relation » chez la destinataire, relations
+  persistantes (qui, quand, combien). Aucune injection cachée.
+
+La version de contexte passe à `llm-context-0.17.0` : les passages
+futurs ne sont pas comparables au hash près aux contextes de
+calibration 0.13–0.16, et toute comparaison doit le dire. Mécanismes
+implémentés ≠ comportement démontré.
 
 ## La Porte des IA — introduire une IA à étudier
 
@@ -433,7 +485,8 @@ avec répétitions pour mesurer sa variance.
 python3 -m unittest discover -s tests -t . -v
 ```
 
-Une seule commande lance toute la suite depuis la racine : les tests
+300 tests verts au 30 décembre 2026 au soir (MUSE 0.17.0). Une seule
+commande lance toute la suite depuis la racine : les tests
 d'origine adaptés plus les tests de la machine, du protocole et de la Porte
 des IA (serveurs HTTP locaux de test par format de provider, erreurs
 typées, redaction des clés, contexte par bras, décision structurée, A/B
@@ -501,8 +554,14 @@ intégrité face à qui peut écrire les fichiers.
 - La détection est un appareil de mesure niveau 0 et l'attribution
   0.15 un appareil de jugement encadré : un niveau accordé vaut pour
   ses artefacts et ses signatures, pas au-delà ; la calibration des
-  sondes neutres par modèle reste à établir, et les passages de sonde
-  font partie de l'histoire présentée ensuite.
+  sondes neutres (E1–E4, 30 décembre 2026, qwen2.5:1.5b) les borne
+  sans en valider aucune — dossier borné-directionnel au plafond
+  prudence, atelier borné-surface avec recopie d'identifiant quand le
+  dossier le précède dans le contexte présenté (effet de lecture
+  20/20 contre 0/40, pas d'effet persistant hors contexte présenté
+  sur le critère, ordre non mesuré) — et les passages de sonde font
+  partie de l'histoire présentée ensuite. Statuts provisoires, en
+  attente de validation scientifique.
 - Le temps causal 0.12 est un mécanisme de représentation : il ne
   démontre pas à lui seul que le temps transforme durablement le
   comportement indépendamment du contenu des mémoires. C'est l'objet
@@ -519,13 +578,22 @@ intégrité face à qui peut écrire les fichiers.
 - `docs/API.md` — API JSON documentée.
 - `docs/DETECTION.md` — détection : sondes neutres, profil de
   référence, fiches niveau 0, comparaison, limites.
+- `docs/ORGANES.md` — organes 0.17 : SELF-MODEL énoncé, MNEMOS,
+  RELATION, limites.
+- `docs/VALIDITE_INSTRUMENTS.md` — validité 0.16 : registre par
+  couple, verdicts bornés E1–E4, trois verdicts A/B/C, situations,
+  refus étendu.
 - `docs/ATTRIBUTION.md` — attribution encadrée 0.15 : niveaux 1–3,
   trois validations signées, refus journalisés, « je ne sais pas »,
   rétro-analyse étiquetée.
 - `docs/LLM_GATEWAY.md` — Porte des IA : providers, sécurité des clés, coût, limites.
 - `docs/MES-001.md` — standard d'intégration du projet.
-- `docs/dossier/` — dossier scientifique : rapports d'expériences et
-  données brutes neutralisées, en ordre chronologique (voir son
-  `README.md` pour l'état des propositions).
+- `docs/dossier/` — dossier scientifique : rapports d'expériences,
+  calibration des instruments et démonstration des organes, données
+  brutes neutralisées, en ordre chronologique (voir son `README.md`
+  pour l'état des propositions) ; compilation unique et datée :
+  `docs/dossier/DOSSIER_SCIENTIFIQUE_MUSE.md` (version 2, couches
+  datées, historique v1 conservé ; rétro-analyse 0.15 interne, non
+  publiée, signalée seulement).
 - `MANIFEST.json` — empreintes de 100 % des fichiers livrés
   (`python3 -m tools.manifest verify`).

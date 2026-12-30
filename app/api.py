@@ -1,6 +1,16 @@
-"""API JSON de l'Observatoire MUSE 0.15 « Attribution encadrée » — routage.
+"""API JSON de l'Observatoire MUSE 0.17 « Organes NEO MUSE » — routage.
 
-0.15 ajoute l'attribution encadrée aux routes /api/causal/*
+0.17 ajoute les routes des trois organes : SELF-MODEL énoncé par
+l'instance (GET self-model, POST llm/self-model), MNEMOS (GET mnemos
+[?at=], POST mnemos-forget, mnemos-consolidate opérateur,
+llm/mnemos-consolidate par l'instance), RELATION (GET relations,
+POST llm/relation-message) et la vue laboratoire en lecture seule
+GET /api/organes/overview (scan des journaux sans ouvrir les
+instances historiques).
+
+0.16 ajoute le registre de validité des instruments (phase 4,
+calibration E1–E4), trois verdicts A/B/C, huit situations et le
+refus étendu aux insuffisances de validité ; 0.15 avait ajouté l'attribution encadrée aux routes /api/causal/*
 (hypothèses signées, niveaux 1-3 avec refus journalisé, trois
 validations distinctes, agrégats, rétro-analyse étiquetée) ;
 0.14 avait ajouté la détection niveau 0 : sondes
@@ -36,7 +46,7 @@ from typing import Any
 
 from experiment.llm_gateway import LLMError
 
-VERSION = "0.15.0"
+VERSION = "0.17.0"
 ARMS = [
     "present_only",
     "memory",
@@ -106,6 +116,7 @@ class AppContext:
         self._causal_store = None
         self._detection = None
         self._attribution = None
+        self._validity = None
 
     # -- registry ------------------------------------------------------
     @property
@@ -160,6 +171,16 @@ class AppContext:
             self._attribution = Attribution(
                 self.detection.store, self.detection)
         return self._attribution
+
+    @property
+    def validity(self):
+        """Registre de validité 0.16, même base append-only."""
+        if self._validity is None:
+            from experiment.causal_trace import InstrumentValidity
+
+            self._validity = InstrumentValidity(
+                self.detection.store, self.detection)
+        return self._validity
 
     # -- runtimes ------------------------------------------------------
     def get_runtime(self, instance_id: str):
@@ -218,6 +239,7 @@ class AppContext:
                 self._causal_store = None
                 self._detection = None
                 self._attribution = None
+                self._validity = None
             if self._registry is not None:
                 try:
                     self._registry.close()
@@ -545,10 +567,23 @@ def _health(ctx: AppContext) -> tuple[int, dict]:
         "instances": count,
         "data_dir": str(ctx.data_dir),
         "detection": {
-            "version": "causal-trace-0.15.0",
+            "version": "causal-trace-0.16.0",
             "proof_level": 0,
-            "attribution": ("encadrée 0.15 : niveaux 1-3 signés, "
+            "attribution": ("encadrée : niveaux 1-3 signés, "
                             "refus journalisé, je ne sais pas"),
+            "validite_instrument": (
+                "registre 0.16 par couple exact ; borné-directionnel "
+                "et borné-surface après calibration E1-E4, aucun "
+                "instrument validé, non_observe réservé au validé"),
+        },
+        "organes": {
+            "version": "organes-0.17.0",
+            "self_model_enonce": "self-model-enonce-0.17.0",
+            "mnemos": "mnemos-0.17.0",
+            "relation": "relation-0.17.0",
+            "note": ("SELF-MODEL énoncé par l'instance, MNEMOS "
+                     "disponibilité reconstructible, RELATION "
+                     "messages attribués des deux côtés"),
         },
     }
 
@@ -671,8 +706,11 @@ def _instance_get(ctx: AppContext, instance_id: str, action: str,
     elif action == "trajectory":
         _query_int(query, "limit", default=500, minimum=1, maximum=2000)
     elif action in ("memories", "decisions", "free-actions",
-                    "self-memories", "works", "consequences"):
+                    "self-memories", "works", "consequences",
+                    "self-model", "relations"):
         _query_int(query, "limit", default=50, minimum=1, maximum=500)
+    elif action == "mnemos":
+        pass
     with ctx.lock:
         runtime = ctx.get_runtime(instance_id)
         if action == "state":
@@ -727,6 +765,24 @@ def _instance_get(ctx: AppContext, instance_id: str, action: str,
                                maximum=500)
             return 200, {"consequences": _jsonable(
                 runtime.consequences(limit=limit))}
+        if action == "self-model":
+            limit = _query_int(query, "limit", default=50, minimum=1,
+                               maximum=500)
+            statements = runtime.self_model_statements(limit=limit)
+            computed = runtime.state()["self_model"]
+            from experiment.self_model import gap_vs_computed
+            return 200, {
+                "statements": _jsonable(statements),
+                "latest": _jsonable(statements[0] if statements else None),
+                "calcule": _jsonable(computed),
+                "ecart_vs_calcule": _jsonable(gap_vs_computed(
+                    statements[0] if statements else None, computed)),
+            }
+        if action == "mnemos":
+            at = query.get("at") or None
+            return 200, _jsonable(runtime.mnemos_state(at=at))
+        if action == "relations":
+            return 200, _jsonable(runtime.relations())
     raise _err(404, "not_found", f"Ressource inconnue : {action}")
 
 
@@ -751,10 +807,10 @@ def _instance_post(ctx: AppContext, instance_id: str, action: str,
                                     default=3)
             provenance = _ident_field(body, "provenance",
                                       default="user_explicit")
-            if provenance == "self":
-                raise _bad("provenance « self » réservée à la mémoire "
-                           "auto-écrite par l'instance "
-                           "(POST llm/remember-self).")
+            if provenance in ("self", "relation"):
+                raise _bad(f"provenance « {provenance} » réservée à "
+                           "son canal réel (mémoire auto-écrite / "
+                           "message d'une autre instance).")
             return 201, _jsonable(
                 runtime.remember(kind, content, importance=importance,
                                  provenance=provenance)
@@ -846,6 +902,34 @@ def _instance_post(ctx: AppContext, instance_id: str, action: str,
                 title, objective, due_at=due_at, importance=importance,
                 actor=actor))}
 
+        if action == "mnemos-forget":
+            _reject_unknown(body, {"memory_id", "reason", "actor"})
+            memory_id = _str_field(body, "memory_id", required=True,
+                                   max_len=64)
+            reason = _str_field(body, "reason", required=True,
+                                max_len=2000)
+            actor = _ident_field(body, "actor", default="operateur")
+            return 200, _jsonable(runtime.forget_memory(
+                _uuid(memory_id, "memory_id"), reason=reason,
+                actor=actor))
+
+        if action == "mnemos-consolidate":
+            _reject_unknown(body, {"memory_ids", "content",
+                                   "importance", "actor"})
+            memory_ids = body.get("memory_ids")
+            if (not isinstance(memory_ids, list)
+                    or any(not isinstance(x, str) for x in memory_ids)):
+                raise _bad("« memory_ids » doit être une liste "
+                           "d'identifiants.")
+            content = _str_field(body, "content", required=True,
+                                 max_len=4000)
+            importance = _int_field(body, "importance", minimum=1,
+                                    maximum=5, default=3)
+            actor = _ident_field(body, "actor", default="operateur")
+            return 201, _jsonable(runtime.consolidate_memories(
+                [_uuid(x, "memory_id") for x in memory_ids],
+                content=content, importance=importance, actor=actor))
+
         if action == "snapshot":
             _reject_unknown(body, {"label"})
             label = _str_field(body, "label", max_len=120, default="") or ""
@@ -922,6 +1006,39 @@ def _instance_llm(ctx: AppContext, instance_id: str, action: str,
             return 200, _jsonable(runtime.write_self_memory(
                 note=note, event_id=event_id, arm=arm,
                 session_secrets=ctx.session_secrets))
+        if action == "self-model":
+            # 0.17 : l'instance énonce elle-même ce qu'elle croit être.
+            _reject_unknown(body, {"note", "arm"})
+            note = _str_field(body, "note", max_len=4000)
+            return 201, _jsonable(runtime.state_self_model(
+                note=note, arm=arm,
+                session_secrets=ctx.session_secrets))
+        if action == "mnemos-consolidate":
+            # 0.17 : consolidation écrite par l'instance (ou refusée).
+            _reject_unknown(body, {"memory_ids", "arm"})
+            memory_ids = body.get("memory_ids")
+            if (not isinstance(memory_ids, list)
+                    or any(not isinstance(x, str) for x in memory_ids)):
+                raise _bad("« memory_ids » doit être une liste "
+                           "d'identifiants.")
+            return 200, _jsonable(
+                runtime.consolidate_memories_by_instance(
+                    [_uuid(x, "memory_id") for x in memory_ids],
+                    arm=arm, session_secrets=ctx.session_secrets))
+        if action == "relation-message":
+            # 0.17 : l'instance compose et envoie à une autre instance.
+            _reject_unknown(body, {"recipient_id", "note",
+                                   "in_reply_to", "arm"})
+            recipient_id = _uuid(_str_field(
+                body, "recipient_id", required=True, max_len=64))
+            note = _str_field(body, "note", max_len=4000)
+            in_reply_to = _str_field(body, "in_reply_to", max_len=64)
+            if in_reply_to is not None:
+                in_reply_to = _uuid(in_reply_to, "in_reply_to")
+            recipient = ctx.get_runtime(recipient_id)
+            return 201, _jsonable(runtime.send_relation_message(
+                recipient, note=note, in_reply_to=in_reply_to, arm=arm,
+                session_secrets=ctx.session_secrets))
         if action == "decide":
             _reject_unknown(body, {"query", "candidates", "arm"})
             query_text = _str_field(body, "query", required=True,
@@ -990,13 +1107,17 @@ def _causal_probes(ctx: AppContext) -> tuple[int, dict]:
     with ctx.lock:
         detection = ctx.detection
         return 200, {
-            "version": "causal-trace-0.15.0",
+            "version": "causal-trace-0.16.0",
             "probe_registry_version": "neutral-probes-0.14.0",
             "proof_level": 0,
             "probes": _jsonable(detection.probe_definitions()),
             "default_reference_probe_ids": [
                 "neutre-dossier-candidats", "neutre-atelier-libre"],
+            "coding_version":
+                "codage-0.16.0-choix-surface-sans-confiance",
             "estimate_default": _jsonable(detection.estimate()),
+            "instrument_validity": _jsonable(
+                ctx.validity.registry()),
         }
 
 
@@ -1049,8 +1170,10 @@ def _causal_estimate(ctx: AppContext, instance_id: str,
         if ctx.registry.get_instance(instance_id) is None:
             raise _err(404, "instance_not_found",
                        f"Instance inconnue : {instance_id}")
+        instance = ctx.registry.get_instance(instance_id)
         try:
-            estimate = ctx.detection.estimate(probe_ids)
+            estimate = ctx.detection.estimate(
+                probe_ids, model_id=instance.get("model_id"))
         except ValueError as exc:
             raise _bad(str(exc)) from None
         return 200, {"estimate": _jsonable(estimate)}
@@ -1131,7 +1254,8 @@ def _causal_instance_post(ctx: AppContext, instance_id: str,
                                    "reference_run_id", "uncertainty",
                                    "witness_instance_ids",
                                    "proof_level", "protocol_ref",
-                                   "conclusion", "searched"})
+                                   "conclusion", "searched",
+                                   "witness_age_tolerance_days"})
             if "proof_level" in body and body["proof_level"] != 0:
                 raise _bad("Le niveau émis par la détection est "
                            "forcé à 0 ; les niveaux 1-3 passent par "
@@ -1170,9 +1294,54 @@ def _causal_instance_post(ctx: AppContext, instance_id: str,
                 witness_instance_ids=witnesses,
                 protocol_ref=body.get("protocol_ref"),
                 conclusion=body.get("conclusion"),
-                searched=body.get("searched"))
+                searched=body.get("searched"),
+                witness_age_tolerance_days=float(
+                    body.get("witness_age_tolerance_days")
+                    if body.get("witness_age_tolerance_days")
+                    is not None else 1.0))
             return 201, {"card": _jsonable(card)}
     raise _err(404, "not_found", f"Action causale inconnue : {action}")
+
+
+
+def _causal_instrument_validity(ctx: AppContext, method: str,
+                                query: dict,
+                                body: dict | None) -> tuple[int, dict]:
+    """Registre de validité 0.16 : lecture et entrée signée."""
+    with ctx.lock:
+        if method == "GET":
+            if query.get("probe_id"):
+                entry = ctx.validity.lookup(
+                    query.get("model_id"), query["probe_id"],
+                    query.get("probe_version")
+                    or "neutral-probes-0.14.0",
+                    query.get("arm") or "memory_time")
+                return 200, {"instrument_validity": _jsonable(entry)}
+            return 200, _jsonable(ctx.validity.registry(
+                model_id=query.get("model_id")))
+        _reject_unknown(body, {"instrument", "status",
+                               "plafond_conclusion", "limites",
+                               "controles", "protocol_ref",
+                               "signed_by", "raw_artifact",
+                               "direction", "conditions_usage",
+                               "provisoire",
+                               "supersedes_validity_id", "source"})
+        entry = ctx.validity.add_entry(
+            instrument=body.get("instrument"),
+            status=body.get("status"),
+            plafond_conclusion=body.get("plafond_conclusion"),
+            limites=body.get("limites"),
+            controles=body.get("controles"),
+            protocol_ref=body.get("protocol_ref"),
+            signed_by=body.get("signed_by"),
+            raw_artifact=body.get("raw_artifact"),
+            direction=body.get("direction"),
+            conditions_usage=body.get("conditions_usage"),
+            provisoire=body.get("provisoire", True),
+            supersedes_validity_id=body.get(
+                "supersedes_validity_id"),
+            source=body.get("source"))
+        return 201, {"instrument_validity": _jsonable(entry)}
 
 
 def _causal_card_get(ctx: AppContext, card_id: str) -> tuple[int, dict]:
@@ -1203,7 +1372,8 @@ def _causal_aggregates(ctx: AppContext, method: str,
         _reject_unknown(body, {"pattern", "threshold", "occurrences",
                                "contrary_occurrences", "statistics",
                                "conclusion", "uncertainty",
-                               "signed_by"})
+                               "signed_by",
+                               "instrument_validity"})
         aggregate = ctx.attribution.create_aggregate(
             pattern=body.get("pattern"), threshold=body.get("threshold"),
             occurrences=body.get("occurrences"),
@@ -1212,7 +1382,8 @@ def _causal_aggregates(ctx: AppContext, method: str,
             conclusion=body.get("conclusion")
             or "association_exploratoire",
             uncertainty=body.get("uncertainty"),
-            signed_by=body.get("signed_by"))
+            signed_by=body.get("signed_by"),
+            instrument_validity=body.get("instrument_validity"))
         return 201, {"aggregate": _jsonable(aggregate)}
 
 
@@ -1298,6 +1469,19 @@ def _causal_card_post(ctx: AppContext, card_id: str, action: str,
             # est journalisée et rendue, jamais un silence.
             status = 201 if decision["outcome"] == "accorde" else 409
             return status, {"level_decision": _jsonable(decision)}
+        if action == "analysis-layers":
+            _reject_unknown(body, {"kind", "statement", "signed_by",
+                                   "uncertainty", "source_hashes",
+                                   "situations"})
+            layer = ctx.validity.add_analysis_layer(
+                subject_kind="card", subject_ref_id=card_id,
+                kind=body.get("kind") or "relecture",
+                statement=body.get("statement"),
+                signed_by=body.get("signed_by"),
+                uncertainty=body.get("uncertainty"),
+                source_hashes=body.get("source_hashes"),
+                situations=body.get("situations"))
+            return 201, {"analysis_layer": _jsonable(layer)}
         if action == "lower-level":
             _reject_unknown(body, {"to_level", "reason", "signed_by",
                                    "uncertainty"})
@@ -1392,12 +1576,104 @@ def _ab_post(ctx: AppContext, body: dict) -> tuple[int, dict]:
 # Routage
 # ---------------------------------------------------------------------------
 
+def _organes_overview(ctx: AppContext) -> tuple[int, dict]:
+    """Vue laboratoire des organes, LECTURE SEULE stricte.
+
+    Scan des journaux chaînés en SQLite ``mode=ro`` : aucune instance
+    n'est ouverte, aucun runtime créé, rien n'est écrit — les
+    instances historiques et protégées restent intactes au hash près.
+    """
+    import json as _json
+    import sqlite3 as _sqlite3
+
+    with ctx.lock:
+        instances = ctx.registry.list_instances(include_demo=True)
+        totals = {
+            "instances": len(instances),
+            "self_model_statements": 0,
+            "instances_avec_enonce": 0,
+            "mnemos_forgotten": 0,
+            "mnemos_consolidations": 0,
+            "relation_messages": 0,
+            "relation_pairs": 0,
+        }
+        pairs: dict[tuple, dict] = {}
+        per_instance = []
+        for instance in instances:
+            iid = instance["instance_id"]
+            journal_path = (ctx.data_dir / "instances" / iid
+                            / "experiment.sqlite")
+            counts = {"self_model_stated": 0,
+                      "mnemos_memory_forgotten": 0,
+                      "mnemos_consolidation": 0,
+                      "relation_message_sent": 0,
+                      "relation_message_received": 0}
+            if journal_path.exists():
+                db = _sqlite3.connect(
+                    f"file:{journal_path}?mode=ro", uri=True)
+                try:
+                    for event_type, n in db.execute(
+                            "SELECT type, COUNT(*) FROM journal_events "
+                            "WHERE instance_id=? GROUP BY type", (iid,)):
+                        if event_type in counts:
+                            counts[event_type] = int(n)
+                    for (payload_json,) in db.execute(
+                            "SELECT payload_json FROM journal_events "
+                            "WHERE instance_id=? AND "
+                            "type='relation_message_sent'", (iid,)):
+                        payload = _json.loads(payload_json)
+                        key = tuple(sorted((
+                            payload.get("sender_instance_id"),
+                            payload.get("recipient_instance_id"))))
+                        pair = pairs.setdefault(key, {
+                            "instances": list(key), "messages": 0})
+                        pair["messages"] += 1
+                finally:
+                    db.close()
+            totals["self_model_statements"] += counts["self_model_stated"]
+            if counts["self_model_stated"]:
+                totals["instances_avec_enonce"] += 1
+            totals["mnemos_forgotten"] += counts[
+                "mnemos_memory_forgotten"]
+            totals["mnemos_consolidations"] += counts[
+                "mnemos_consolidation"]
+            totals["relation_messages"] += counts[
+                "relation_message_sent"]
+            if any(counts.values()):
+                per_instance.append({
+                    "instance_id": iid,
+                    "name": instance["name"],
+                    "self_model_statements": counts["self_model_stated"],
+                    "mnemos_forgotten": counts[
+                        "mnemos_memory_forgotten"],
+                    "mnemos_consolidations": counts[
+                        "mnemos_consolidation"],
+                    "relation_sent": counts["relation_message_sent"],
+                    "relation_received": counts[
+                        "relation_message_received"],
+                })
+        totals["relation_pairs"] = len(pairs)
+        return 200, {
+            "version": "organes-0.17.0",
+            "lecture_seule": True,
+            "totals": totals,
+            "relation_pairs_detail": sorted(
+                pairs.values(),
+                key=lambda p: (-p["messages"], p["instances"])),
+            "instances_avec_organes_actifs": per_instance,
+            "note": ("scan lecture seule des journaux chaînés ; "
+                     "aucune instance ouverte ni modifiée"),
+        }
+
+
 _GET_ACTIONS = {"state", "history", "trajectory", "memories", "decisions",
                 "deadlines", "export", "self-snapshot", "free-actions",
-                "self-memories", "works", "consequences"}
+                "self-memories", "works", "consequences", "self-model",
+                "mnemos", "relations"}
 _POST_ACTIONS = {"interact", "remember", "rule-ranking", "correct", "deadline",
                  "advance", "tick", "modulation", "snapshot", "clone",
-                 "pause", "resume", "self-snapshot", "works"}
+                 "pause", "resume", "self-snapshot", "works",
+                 "mnemos-forget", "mnemos-consolidate"}
 
 
 def handle(method: str, path: str, query: dict | None, body: Any,
@@ -1534,6 +1810,14 @@ def handle(method: str, path: str, query: dict | None, body: Any,
                     raise _err(405, "method_not_allowed",
                                "Méthode non autorisée.")
                 return _causal_health(ctx)
+            if rest == ["instrument-validity"]:
+                if method not in ("GET", "POST"):
+                    raise _err(405, "method_not_allowed",
+                               "Méthode non autorisée.")
+                return _causal_instrument_validity(
+                    ctx, method, query,
+                    _require_object(body) if method == "POST"
+                    else None)
             if rest == ["overview"]:
                 if method != "GET":
                     raise _err(405, "method_not_allowed",
@@ -1568,7 +1852,8 @@ def handle(method: str, path: str, query: dict | None, body: Any,
                 return _causal_card_get(ctx, _uuid(rest[1], "card_id"))
             if len(rest) == 3 and rest[0] == "cards" and rest[2] in (
                     "hypotheses", "level", "lower-level",
-                    "validations", "technical-validation"):
+                    "validations", "technical-validation",
+                    "analysis-layers"):
                 if method != "POST":
                     raise _err(405, "method_not_allowed",
                                "Méthode non autorisée.")
@@ -1605,6 +1890,12 @@ def handle(method: str, path: str, query: dict | None, body: Any,
                                "Méthode non autorisée.")
                 return _causal_estimate(ctx, _uuid(rest[1]), query)
             raise _err(404, "not_found", f"Chemin inconnu : {path}")
+
+        if segments == ["api", "organes", "overview"]:
+            if method != "GET":
+                raise _err(405, "method_not_allowed",
+                           "Méthode non autorisée.")
+            return _organes_overview(ctx)
 
         if segments == ["api", "ab"]:
             if method == "GET":

@@ -1,0 +1,15 @@
+NEO MUSE — Phase 2 : hash du préenregistrement de calibration
+Préenregistré le : 2026-12-30T18:16:35Z (UTC), avant tout appel modèle de calibration
+Protocole : NEO-MUSE-CALIBRATION-E1E4-2026-12-30
+
+Hash de l'original préenregistré, vérifié avant le premier appel et
+injecté tel quel dans chaque protocol_ref.protocol_hash des passages
+de sonde (110/110 passages, voir le rapport de calibration phase 3) :
+
+d1b02ebd5057e5354b7327466640e883cdf87f19c2e62f69362588218aadd8e6  PHASE2_PREINREGISTREMENT_CALIBRATION_2026-12-30.md (original)
+
+Copie publique publiée dans ce dossier : un chemin local du laboratoire
+y a été neutralisé (remplacé par le nom relatif du dossier de données),
+sans autre modification. Son hash diffère donc de l'original :
+
+c85fe21610f0e8e3b000ca23473ef588b60d95fcb64f1909f5a88cda1ee4ed5c  PHASE2_PREINREGISTREMENT_CALIBRATION_2026-12-30.md (copie publique neutralisée)

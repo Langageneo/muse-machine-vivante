@@ -1,11 +1,11 @@
 {
   "project": "MUSE",
-  "version": "0.15.0",
-  "title": "MUSE 0.15 « Attribution encadrée » — Machine vivante & Observatoire",
-  "created_utc": "2026-12-30T17:37:17.515420+00:00",
+  "version": "0.17.0",
+  "title": "MUSE 0.17 « Organes NEO MUSE » — Machine vivante & Observatoire",
+  "created_utc": "2026-12-30T19:39:45.324060+00:00",
   "coverage": "100% des fichiers livrés hors données runtime et hors MANIFEST.json lui-même",
-  "file_count": 84,
-  "total_bytes": 1130829,
+  "file_count": 101,
+  "total_bytes": 1553897,
   "files": [
     {
       "path": ".env.example",
@@ -19,58 +19,58 @@
     },
     {
       "path": "README.md",
-      "size_bytes": 29585,
-      "sha256": "00bed58e3aa1c0ff1c0611c8da93fbb1d3b11c5e12d6cde1bca2345f1cfbda98"
+      "size_bytes": 33591,
+      "sha256": "7a9a44460e03087aa7623256d9cb76b9e96dee24e572c6434e05d63a7b786fa5"
     },
     {
       "path": "app/__init__.py",
-      "size_bytes": 272,
-      "sha256": "cb6c6422c616267359c0906356c98adc70ea33d6c0ed45e35f969b02e100dbf8"
+      "size_bytes": 267,
+      "sha256": "40d6ddd24820a2d23249ffa96bf7b587eb2fdd329c4d1b4901c37ab920a97599"
     },
     {
       "path": "app/api.py",
-      "size_bytes": 76000,
-      "sha256": "2ec9882ed63310607a0b6402e004b19d8077d9b108142874f1ea066dc732570c"
+      "size_bytes": 90243,
+      "sha256": "c5483ede3f4b5cd438bde716b5d86f81b181564ebb892d22fac34f4495ee7257"
     },
     {
       "path": "app/server.py",
       "size_bytes": 12760,
-      "sha256": "5b921627e4ed4547166759257f6c2f00a71619831d11d7dd64300faaade73e4d"
+      "sha256": "733a2ddfed59d02f00d02ab7c088eb51038f7f3ddd46fb96aa463fa22130b765"
     },
     {
       "path": "app/static/app.js",
-      "size_bytes": 97799,
-      "sha256": "6798fa870b1b6ba6970cf8d585d322525c3bd4ecbb6cdf215866d51a1674b9a1"
+      "size_bytes": 111141,
+      "sha256": "2e8c7c69a2e670d4f486126ce51cb81856a7f7cf20774cae79a9c9046fc6ceaa"
     },
     {
       "path": "app/static/index.html",
-      "size_bytes": 35629,
-      "sha256": "c1283f3b94213b309f80771609b2422812aeefa989eb1735d6c81a6bd4c23a2d"
+      "size_bytes": 40065,
+      "sha256": "38bed4939965c1feab4696a8d1da2c3c49e58e796e6602b453240de72e4f5f1d"
     },
     {
       "path": "app/static/styles.css",
-      "size_bytes": 13415,
-      "sha256": "d379aeca421a360c90d86b8f9424877dabc298f3f00a2bb1e6c3384223cef0af"
+      "size_bytes": 13663,
+      "sha256": "6e2aee2b0874520eea0aa74bcf656c4b6ec839ce830f7ec576456666fc14211a"
     },
     {
       "path": "docs/API.md",
-      "size_bytes": 14638,
-      "sha256": "aa2e9159029eb4b599dca599dac21c17855fe3cf451fd748c5d5bf572e5130bd"
+      "size_bytes": 16877,
+      "sha256": "912dc850d09a0ec2fe9317861a2a1546615652b10a6637483f33eaa21e869a8c"
     },
     {
       "path": "docs/ARCHITECTURE.md",
-      "size_bytes": 11821,
-      "sha256": "83de1733e0e14a925ff8a32d80bdf68a508e8af99461833ffc3c5e54702d0ed3"
+      "size_bytes": 13884,
+      "sha256": "225543c2894f1fa04d11507bb61fb57de12076ee973b3db0fd0e06ae5b2f9c24"
     },
     {
       "path": "docs/ATTRIBUTION.md",
-      "size_bytes": 5772,
-      "sha256": "e7b0848cad136ff8a95103af5fdd0e27e2039f6043fa544ff6b77e638fc64ff4"
+      "size_bytes": 6330,
+      "sha256": "536dcb4c8418d2d239fd19bd172f56a3a70554e992027cea1e8c6a2d16733247"
     },
     {
       "path": "docs/DETECTION.md",
-      "size_bytes": 9252,
-      "sha256": "c7a7c84690d5089eea34e00cf3bbb231485c7d9d1a6fb8debb17af981967673d"
+      "size_bytes": 9810,
+      "sha256": "2d3d84878aa06256589f3d2be0133208f09bb1b124276ccb76c109c111dfba22"
     },
     {
       "path": "docs/LLM_GATEWAY.md",
@@ -83,9 +83,19 @@
       "sha256": "460dd29d77d20a01e220c4c7237c107058cb8b50c09b089e1e7ca25a7cb43bd2"
     },
     {
+      "path": "docs/ORGANES.md",
+      "size_bytes": 6997,
+      "sha256": "87285bdf9d49c928fb21ba66c95877091945fbd65623a222845e00a31ad77e34"
+    },
+    {
       "path": "docs/PROTOCOL.md",
       "size_bytes": 6840,
       "sha256": "89d2b20ad6a4ce62dee9bc199f38c58a5b63552a22e5605bb8cb44018407b4ed"
+    },
+    {
+      "path": "docs/VALIDITE_INSTRUMENTS.md",
+      "size_bytes": 6593,
+      "sha256": "4a022d13c3230cf1de96c1230d470a40304e8ac792055ff55557309f88a2ae5c"
     },
     {
       "path": "docs/dossier/DECOMPOSITION_TRAITEMENT_1.md",
@@ -96,6 +106,11 @@
       "path": "docs/dossier/DETECTION_014_DEMO.md",
       "size_bytes": 7032,
       "sha256": "468d1c50733727d3d920a6d84687905ec3612c5e2e4f3c1d1d4c23b015bbf1a1"
+    },
+    {
+      "path": "docs/dossier/DOSSIER_SCIENTIFIQUE_MUSE.md",
+      "size_bytes": 65768,
+      "sha256": "458bfa6c8a0ef153471c4f5547376d9dc32976eedac192ed8a1bbef30ea81f81"
     },
     {
       "path": "docs/dossier/EXPERIENCE_JUMELLES_1.md",
@@ -123,9 +138,49 @@
       "sha256": "80812d383564643d4501228be60aeaf511df163a0a1671006d4cc801125a80b8"
     },
     {
+      "path": "docs/dossier/ORGANES_DEMO_PREINREGISTREMENT_2026-12-30.md",
+      "size_bytes": 5885,
+      "sha256": "94d0b3938317d3f0cc416d34c9b7eb9a6ab6bca35230bf4a2db5411c31a97ccb"
+    },
+    {
+      "path": "docs/dossier/ORGANES_DEMO_PREINREGISTREMENT_SHA256.txt",
+      "size_bytes": 447,
+      "sha256": "406987ce5ab4d7efa56afe0eab3f617a72da92aa47b98c2e264ecb66af9a63fd"
+    },
+    {
+      "path": "docs/dossier/ORGANES_DEMO_RAPPORT_2026-12-30.md",
+      "size_bytes": 9019,
+      "sha256": "a335a0bb6e044c3d9f5aa4eb698e27aeb5636f458da9f2081ccf2334e23cd368"
+    },
+    {
+      "path": "docs/dossier/PHASE1_DONNEES_EXISTANTES_2026-12-30.md",
+      "size_bytes": 24449,
+      "sha256": "ae2a2e75e46a0c1dd54b276550613ca3efd5978fb9981451dbebc07b418b0163"
+    },
+    {
+      "path": "docs/dossier/PHASE2_PREINREGISTREMENT_CALIBRATION_2026-12-30.md",
+      "size_bytes": 40201,
+      "sha256": "c85fe21610f0e8e3b000ca23473ef588b60d95fcb64f1909f5a88cda1ee4ed5c"
+    },
+    {
+      "path": "docs/dossier/PHASE2_PREINREGISTREMENT_SHA256.txt",
+      "size_bytes": 908,
+      "sha256": "56c865c5a04d566cea685f19ebd370c045ff75b3b28e1b76ea7b6650167e164d"
+    },
+    {
+      "path": "docs/dossier/PHASE3_CALIBRATION_RAPPORT_2026-12-30.md",
+      "size_bytes": 19740,
+      "sha256": "214369d7384e0f48817d116cb850b2ba152858e2e238234dd0179a2d96f869a0"
+    },
+    {
+      "path": "docs/dossier/PHASE4_VALIDITE_BORNEE_0.16_2026-12-30.md",
+      "size_bytes": 4046,
+      "sha256": "fc6d49d0090f6245339d94c404f5c13f26a75795aeca665fcda5aff5170a9a46"
+    },
+    {
       "path": "docs/dossier/README.md",
-      "size_bytes": 9789,
-      "sha256": "3ce473d56cd6df02dbb13a43593dcfe139572eddcff69fb6a015fcd332602f1f"
+      "size_bytes": 15494,
+      "sha256": "b1187ce901974ce89ef299b7de3df397cdd875d4cabcbc030b5c3301c5fe4b04"
     },
     {
       "path": "docs/dossier/SECOND_MODELE_1.md",
@@ -179,8 +234,8 @@
     },
     {
       "path": "engines/cognition/muse_v06.py",
-      "size_bytes": 25442,
-      "sha256": "30c5d1a306cb0a71486ad2059ec42166df9ab7d47f88d8553928d05a498d08e4"
+      "size_bytes": 25596,
+      "sha256": "fd2e5586bab3a5dc07e4aa1ccd042a984ebbd3a02eef1fd1a668bd4beda22973"
     },
     {
       "path": "engines/identity/__init__.py",
@@ -209,8 +264,8 @@
     },
     {
       "path": "experiment/__init__.py",
-      "size_bytes": 1232,
-      "sha256": "7bf3c60fc96dc3e4dd03d9bdea15887b4a16f05eadb559f0a8490e8b12d28633"
+      "size_bytes": 1770,
+      "sha256": "5f21aa3ec8498695b5d8dcf383c8a0e3dc9a45af844e31c20424b381e2087e9b"
     },
     {
       "path": "experiment/autonomy.py",
@@ -219,13 +274,18 @@
     },
     {
       "path": "experiment/causal_trace.py",
-      "size_bytes": 115184,
-      "sha256": "2f015d34bf27571d73afeb207447815aa04ed3b993fba28f72b51aa647060b3b"
+      "size_bytes": 152186,
+      "sha256": "185403703c236d16ac49a8a6c38292249d3d2609be4ac31f665b57c11c06a6cc"
     },
     {
       "path": "experiment/clock.py",
       "size_bytes": 4161,
       "sha256": "3f145950f01ee3ce795ef8b149443473168de18641442d18c3335f1429f13c02"
+    },
+    {
+      "path": "experiment/instrument_validity.py",
+      "size_bytes": 33340,
+      "sha256": "510f8a27b12d84b55484de66a9b0fe482a70df5d9ebad6434b5c1a444ac5836e"
     },
     {
       "path": "experiment/journal.py",
@@ -239,13 +299,18 @@
     },
     {
       "path": "experiment/llm_context.py",
-      "size_bytes": 27335,
-      "sha256": "b77c6ce4fcfa07821e22e37f8200bd7755a3ea7d404f23b9c795b071f7d515e7"
+      "size_bytes": 37012,
+      "sha256": "86295cb1b821aa8e8dfce3b744b57d3e42c74db196516f641ef24c0aecbd1b34"
     },
     {
       "path": "experiment/llm_gateway.py",
       "size_bytes": 31065,
       "sha256": "7077001e1e4f5127516e5066faf162a3c47bd47608b2b4b71ee5017ac91b44ce"
+    },
+    {
+      "path": "experiment/mnemos.py",
+      "size_bytes": 13270,
+      "sha256": "4910fa1f32bd9218c3db2fbeb452b57be5547657db3ee4650b7258bcb72f51b6"
     },
     {
       "path": "experiment/modulation.py",
@@ -260,7 +325,17 @@
     {
       "path": "experiment/registry.py",
       "size_bytes": 11769,
-      "sha256": "c34de6d7bb8b164876eefa66df5d0402ecea604100192757d28f6a84d0cdbcd1"
+      "sha256": "ebc13aaa4b51d10e54ef5f5d6c5ed4d91eeb825d521f8cbd7f062dceccc2f12e"
+    },
+    {
+      "path": "experiment/relation.py",
+      "size_bytes": 8183,
+      "sha256": "bf0b14ce136b9a4c128d4a7cfc4a84ffc759bdcc17731fad86fcecbb9ca7687b"
+    },
+    {
+      "path": "experiment/self_model.py",
+      "size_bytes": 11310,
+      "sha256": "b94c4da59f7c1dc7c3969c8b79db3515024ec4cc495eeb9a266bc9154e6dbd94"
     },
     {
       "path": "experiment/self_snapshot.py",
@@ -269,13 +344,13 @@
     },
     {
       "path": "integration/__init__.py",
-      "size_bytes": 163,
-      "sha256": "f7a991f802edc5cb298f4cd9dea2c9ab80befc08bef0a94cd117f754923bca17"
+      "size_bytes": 158,
+      "sha256": "82117753d549d367cb3e2d876a9126e66ec02bd3711860e9ce331fa202bf0f4d"
     },
     {
       "path": "integration/runtime.py",
-      "size_bytes": 125623,
-      "sha256": "f71324765d2d245c6e205428837edec7f37165c2010e421591d765ded36c952e"
+      "size_bytes": 155580,
+      "sha256": "04f96f7b67b31854e1d8a5ca6dc54431e506f19336ff445949805a223ee4af14"
     },
     {
       "path": "provenance/__init__.py",
@@ -294,8 +369,8 @@
     },
     {
       "path": "pyproject.toml",
-      "size_bytes": 881,
-      "sha256": "fc27493e5d945004ac08d0039f864739e31e3193beae44b9c2129cf164f82965"
+      "size_bytes": 931,
+      "sha256": "0c6ece22ee321912dbddf822f5a712a2d82ae080adf2fb5f83861a972ee17515"
     },
     {
       "path": "scripts/__init__.py",
@@ -314,8 +389,8 @@
     },
     {
       "path": "tests/stub_provider.py",
-      "size_bytes": 6109,
-      "sha256": "e93dd39beae7ce7cfc1f7a5e36bddf4bd7ae4190c6f6de2b1e2f3727f53c7516"
+      "size_bytes": 7952,
+      "sha256": "4649392ab2b493c5afa44009ee14087f272c7144dcf64152a200ffe7953921fb"
     },
     {
       "path": "tests/test_api.py",
@@ -324,8 +399,8 @@
     },
     {
       "path": "tests/test_attribution.py",
-      "size_bytes": 21751,
-      "sha256": "6e13d5cb0eeadf1a7bd4b2b49868068c7aaa1ad98487d3a935582fce2bb87af8"
+      "size_bytes": 23280,
+      "sha256": "3a7dd5cbfc1c669bca42a81968c75a852fa01dd8817695dbf439aa794675b9eb"
     },
     {
       "path": "tests/test_autonomy.py",
@@ -334,8 +409,8 @@
     },
     {
       "path": "tests/test_causal_trace.py",
-      "size_bytes": 22635,
-      "sha256": "cd64c842c62e7c58c8d9ad0c05af3a8798707d5001b71159af9d107dcbdf3743"
+      "size_bytes": 23035,
+      "sha256": "4aa6c29e8f4a6315cc464e046e8898b46c01a44861fb35830ab6c941492d5a02"
     },
     {
       "path": "tests/test_chronos.py",
@@ -373,6 +448,11 @@
       "sha256": "79f03e73f89db4582e196015e080dfd4f0d093be90853b831904dbc4bd6d7236"
     },
     {
+      "path": "tests/test_instrument_validity_016.py",
+      "size_bytes": 21494,
+      "sha256": "fae2da8e3c95507bde8cc2a28d42ce7ed9789feacbe9fd8fb65723618022efec"
+    },
+    {
       "path": "tests/test_integration.py",
       "size_bytes": 23642,
       "sha256": "3ac742f1cb4524a1f7f9480077bfb6edacd3fe21808d550e72ec3fa898332833"
@@ -386,6 +466,11 @@
       "path": "tests/test_muse_v06.py",
       "size_bytes": 7483,
       "sha256": "d51085122dd69d2a4496e5df658439d6e9d8f217c256c9b028e0280dfedcced4"
+    },
+    {
+      "path": "tests/test_organes_017.py",
+      "size_bytes": 22885,
+      "sha256": "24fb0cbf973b5fff7da4ae0cfcd04439c9c0098296870fae8d323efa3f50f389"
     },
     {
       "path": "tests/test_protocol.py",
@@ -424,8 +509,8 @@
     },
     {
       "path": "tools/manifest.py",
-      "size_bytes": 4131,
-      "sha256": "4f43923936687d34eb209abfa31ed28adb7f4ffe3847a0866dcfd1ad37734ac1"
+      "size_bytes": 4126,
+      "sha256": "60b2ac039ff344239c1a03d959b51a334c2202d751ab2ed4e2fa26e65bec1121"
     }
   ]
 }

@@ -1,4 +1,4 @@
-# API JSON — Observatoire MUSE 0.15 « Attribution encadrée »
+# API JSON — Observatoire MUSE 0.17 « Organes NEO MUSE »
 
 Base locale : `http://127.0.0.1:8765` (loopback uniquement, contrôle
 Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
@@ -28,6 +28,10 @@ Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
 | `GET /api/instances/<id>/works?limit` | travaux et leur état réel (à faire / livré / à refaire / terminé), échéance, tentatives, livraisons |
 | `GET /api/instances/<id>/consequences?limit` | conséquences vécues (livraison erronée constatée, temps perdu mesuré) |
 | `GET /api/instances/<id>/self-snapshot` | dernier snapshot de soi + réglage d'ablation effectif + portrait temporel |
+| `GET /api/instances/<id>/self-model?limit` | énoncés de soi de l'instance (0.17) + calculé v0.6 étiqueté + écart descriptif |
+| `GET /api/instances/<id>/mnemos?at=ISO` | état MNEMOS reconstructible à T (origine, âge, saillance, disponibilité et raisons) |
+| `GET /api/instances/<id>/relations` | relations persistantes + messages attribués verbatim (0.17) |
+| `GET /api/organes/overview` | vue laboratoire des organes, lecture seule stricte (scan `mode=ro`, aucune instance ouverte) |
 
 ## Actions
 
@@ -63,6 +67,16 @@ Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
 Les scores des candidats sont des nombres entre 0 et 1, 1 à 20 candidats,
 `action_id` uniques. `kind` de mémoire : `preference`, `correction`,
 `goal`, `project`, `experience`, `note`. `importance` : 1 à 5.
+
+## Organes NEO MUSE (0.17) — formes de réponse
+
+| Route | Corps | Effet |
+|---|---|---|
+| `POST /api/instances/<id>/llm/self-model` | `{note?, arm?}` | l'instance énonce ce qu'elle croit être (201) : `{"je_suis", "capacites_percues": [], "limites_percues": [], "changements_percus", "incertitudes"?}` daté/hashé/versionné, jamais réécrit |
+| `POST /api/instances/<id>/mnemos-forget` | `{memory_id, reason, actor?}` | oubli explicite journalisé (raison obligatoire) ; histoire intacte, mémoire indisponible ensuite |
+| `POST /api/instances/<id>/mnemos-consolidate` | `{memory_ids, content, importance?, actor?}` | consolidation écrite par l'opérateur (201, origine operateur) |
+| `POST /api/instances/<id>/llm/mnemos-consolidate` | `{memory_ids, arm?}` | consolidation écrite par l'instance (origine self) ou refus journalisé |
+| `POST /api/instances/<id>/llm/relation-message` | `{recipient_id, note?, in_reply_to?, arm?}` | l'instance compose et envoie un message à une autre instance du même laboratoire (201) ; journalisé des deux côtés, mémoire « relation » chez la destinataire |
 
 ## Statiques
 
@@ -130,7 +144,7 @@ sans son histoire). `state` expose `autonomy` (compteurs) et
 `self_snapshot` (réglage effectif) ; `export` inclut `free_actions`,
 `self_memories`, `works`, `consequences`.
 
-## Traçabilité causale — détection et attribution encadrée (0.15)
+## Traçabilité causale — détection, attribution, validité bornée (0.16)
 
 > « Une transformation observée n'est pas encore une transformation
 > expliquée. Une transformation expliquée n'est pas encore une
@@ -153,7 +167,8 @@ Lecture (aucun runtime ouvert, instances inchangées) :
 | `GET /api/causal/instances/<id>/probe-runs` | passages de sonde conservés, bruts inclus |
 | `GET /api/causal/instances/<id>/reference-profiles` | profils de référence (estimation consignée, statut, `profile_kind`) |
 | `GET /api/causal/instances/<id>/reference-profile/estimate?probe_ids=a,b` | coût estimé avant lancement, sans écriture d'instance |
-| `GET /api/causal/compare?a=<uuid>&b=<uuid>` | deux instances du même modèle côte à côte ; modèles différents refusés (400) |
+| `GET /api/causal/compare?a=<uuid>&b=<uuid>` | deux instances du même modèle côte à côte, verdicts A/B/C et état d'instrument ; modèles différents refusés (400) |
+| `GET /api/causal/instrument-validity` | registre de validité par couple exact, matrice, situations, conséquences ; `?model_id=&probe_id=&arm=` pour un couple (absent = non mesuré) |
 
 Écritures explicites seulement :
 
@@ -168,7 +183,9 @@ Lecture (aucun runtime ouvert, instances inchangées) :
 | `POST /api/causal/cards/<card_id>/level` | `{requested_level, evidence?, validation_ids?, statement, uncertainty, signed_by}` | demande de niveau 1–3 : **201 accordée ou 409 refusée**, décision journalisée et rendue dans les deux cas |
 | `POST /api/causal/cards/<card_id>/lower-level` | `{to_level, reason, signed_by, uncertainty}` | baisse de niveau tracée (201) |
 | `POST /api/causal/aggregates` | `{pattern, threshold, occurrences, contrary_occurrences, statistics, conclusion?, uncertainty, signed_by}` | agrégat niveau 1 exploratoire (201) ; contraires obligatoires |
+| `POST /api/causal/instrument-validity` | `{instrument, status, plafond_conclusion, limites, controles, protocol_ref, signed_by, ...}` | nouvelle entrée signée du registre (201) ; sans artefacts, rejetée |
+| `POST /api/causal/cards/<card_id>/analysis-layers` | `{kind?, statement, signed_by, uncertainty, source_hashes?, situations?}` | couche d'analyse datée reliée par hash, sans réécrire la fiche (201) |
 | `POST /api/causal/retro-cards` | `{source_experiment, source_artifacts, reference_kind, limits, behavior, initial_state, current_state, conclusion, uncertainty, ...}` | fiche rétrospective étiquetée niveau 0 (201) |
 
-Détail : `docs/DETECTION.md` (détection) et `docs/ATTRIBUTION.md`
-(attribution encadrée, niveaux, signatures, « je ne sais pas »).
+Détail : `docs/DETECTION.md`, `docs/ATTRIBUTION.md` et
+`docs/VALIDITE_INSTRUMENTS.md` (registre, plafonds, refus étendu).

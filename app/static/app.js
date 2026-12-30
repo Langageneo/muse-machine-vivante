@@ -1,5 +1,5 @@
 "use strict";
-/* MUSE 0.15 « Attribution encadrée » — Observatoire. Vanilla JS, zéro CDN, zéro build.
+/* MUSE 0.17 « Organes NEO MUSE » — Observatoire. Vanilla JS, zéro CDN, zéro build.
    Règle d'or : données réelles de l'API uniquement. Un champ absent ou
    null s'affiche « — » ; une section en erreur ne casse jamais la page. */
 
@@ -1298,6 +1298,198 @@ function bindAutonomyActions() {
   });
 }
 
+
+/* ---------------- Organes NEO MUSE (0.17) ---------------- */
+const ORIGIN_LABELS = {
+  operateur: "opérateur", self: "self — auto-écrite",
+  relation: "relation — autre instance",
+};
+function statementHtml(st) {
+  if (!st) return emptyState("Aucun énoncé de soi pour le moment : l'instance n'a encore rien dit d'elle-même.");
+  const list = (items) => (Array.isArray(items) && items.length)
+    ? "<ul>" + items.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>"
+    : '<p class="hint">— (liste vide, réponse complète)</p>';
+  return '<div class="memory-item"><div class="memory-head"><span>' +
+    badge("énoncé n°" + dash(st.statement_number), "warn") +
+    '</span><span class="hint">' + esc(fmtDate(st.stated_at)) +
+    " · hash " + esc(shortHash(st.statement_hash)) + " · modèle " +
+    esc(dash(st.model_id)) + "</span></div>" +
+    "<p><strong>Ce qu'elle croit être :</strong> " + esc(dash(st.je_suis)) + "</p>" +
+    "<p><strong>Capacités perçues :</strong></p>" + list(st.capacites_percues) +
+    "<p><strong>Limites perçues :</strong></p>" + list(st.limites_percues) +
+    "<p><strong>Changements perçus :</strong> " +
+    esc(dash(st.changements_percus)) + "</p>" +
+    "<p><strong>Incertitudes :</strong></p>" + list(st.incertitudes) +
+    (st.delta_vs_previous && !st.delta_vs_previous.premier_enonce
+      ? '<p class="hint">Delta mécanique vs précédent : champs modifiés ' +
+        esc(fmtValue(st.delta_vs_previous.champs_modifies)) + "</p>" : "") +
+    "</div>";
+}
+async function loadOrganes() {
+  try {
+    const overview = await api("/api/organes/overview");
+    const t = overview.totals || {};
+    $("organes-overview").innerHTML = kvHtml([
+      ["Laboratoire (lecture seule)", esc(fmtNum(t.instances)) + " instances"],
+      ["Énoncés de soi", esc(fmtNum(t.self_model_statements)) + " (" +
+        esc(fmtNum(t.instances_avec_enonce)) + " instance(s))"],
+      ["MNEMOS", esc(fmtNum(t.mnemos_forgotten)) + " oubli(s) explicite(s) · " +
+        esc(fmtNum(t.mnemos_consolidations)) + " consolidation(s)"],
+      ["RELATION", esc(fmtNum(t.relation_messages)) + " message(s) · " +
+        esc(fmtNum(t.relation_pairs)) + " paire(s) en relation"],
+    ]);
+  } catch (e) {
+    $("organes-overview").innerHTML =
+      emptyState("Vue laboratoire indisponible : " + e.message);
+  }
+  const recipient = $("rel-recipient");
+  if (recipient) {
+    recipient.innerHTML = instances
+      .filter((i) => i.instance_id !== currentId)
+      .map((i) => '<option value="' + esc(i.instance_id) + '">' +
+        esc(i.name) + "</option>").join("") ||
+      '<option value="">Aucune autre instance</option>';
+  }
+  if (!currentId) return;
+  try {
+    const [sm, mnemos, relations] = await Promise.all([
+      api(instancePath("/self-model?limit=20")),
+      api(instancePath("/mnemos")),
+      api(instancePath("/relations")),
+    ]);
+    $("self-model-latest").innerHTML = statementHtml(sm.latest) +
+      (sm.ecart_vs_calcule
+        ? '<p class="hint">Écart vs calculé v0.6 (mesure externe étiquetée, ' +
+          "recouvrement lexical descriptif — la machine ne tranche pas) : " +
+          "capacités seulement énoncées " +
+          esc(fmtValue((sm.ecart_vs_calcule.capacites || {})
+            .seulement_enonces)) +
+          " · seulement calculées " +
+          esc(fmtValue((sm.ecart_vs_calcule.capacites || {})
+            .seulement_calcules)) + "</p>" : "");
+    const statements = Array.isArray(sm.statements) ? sm.statements : [];
+    $("self-model-list").innerHTML = statements.length
+      ? statements.map(statementHtml).join("")
+      : emptyState("Aucun énoncé journalisé.");
+    const counts = mnemos.counts || {};
+    $("mnemos-counts").innerHTML = kvHtml([
+      ["Instant T (horloge instance)", esc(fmtDate(mnemos.at))],
+      ["Mémoires", esc(fmtNum(counts.total)) + " au total · " +
+        esc(fmtNum(counts.available_at_t)) + " disponible(s) à T"],
+      ["Par origine", esc(fmtValue(counts.by_origin))],
+      ["Disponibles par origine", esc(fmtValue(counts.available_by_origin))],
+    ]);
+    const memories = Array.isArray(mnemos.memories) ? mnemos.memories : [];
+    $("mnemos-list").innerHTML = memories.length ? memories.map((m) =>
+      '<div class="memory-item"><div class="memory-head"><span>' +
+      badge(ORIGIN_LABELS[m.origin] || m.origin,
+            m.origin === "self" ? "warn" : "") +
+      " " + (m.available_at_t ? badge("disponible")
+        : badge(m.availability_reason, "bad")) +
+      '</span><span class="hint">' + esc(fmtDate(m.recorded_at)) +
+      " · âge " + esc(fmtDuration(m.age_seconds)) + " · saillance " +
+      esc(fmtNum(m.salience && m.salience.salience, 3)) +
+      " · importance " + esc(fmtNum(m.importance)) + "</span></div><p>" +
+      esc(dash(m.content)) + "</p>" +
+      (m.relation ? '<p class="hint">Émettrice attribuée : ' +
+        esc(dash(m.relation.sender_name)) + " (" +
+        esc(shortHash(m.relation.sender_instance_id)) + ")</p>" : "") +
+      (m.forgotten ? '<p class="hint">Oubliée le ' +
+        esc(fmtDate(m.forgotten.forgotten_at)) + " par " +
+        esc(dash(m.forgotten.actor)) + " — raison : " +
+        esc(dash(m.forgotten.reason)) + "</p>" : "") +
+      (m.available_at_t
+        ? '<button type="button" class="btn btn-ghost mnemos-forget" ' +
+          'data-memory="' + esc(m.memory_id) +
+          '">Oublier explicitement (journalisé)</button>' : "") +
+      "</div>").join("")
+      : emptyState("Aucune mémoire pour le moment.");
+    document.querySelectorAll(".mnemos-forget").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const reason = window.prompt(
+          "Raison de l'oubli (journalisée, jamais silencieuse) :");
+        if (!reason) return;
+        await runAction(btn, async () => {
+          await api(instancePath("/mnemos-forget"), {
+            method: "POST",
+            body: { memory_id: btn.dataset.memory, reason },
+          });
+          await loadOrganes();
+        }, "Oubli explicite journalisé (histoire intacte).");
+      });
+    });
+    const rels = Array.isArray(relations.relations)
+      ? relations.relations : [];
+    $("relations-list").innerHTML = rels.length ? rels.map((r) =>
+      '<div class="memory-item"><div class="memory-head"><span>' +
+      badge("relation") + " <strong>" + esc(dash(r.counterpart_name)) +
+      '</strong></span><span class="hint">depuis ' +
+      esc(fmtDate(r.first_at)) + " · dernier échange " +
+      esc(fmtDate(r.last_at)) + "</span></div>" +
+      '<p class="hint">' + esc(fmtNum(r.sent)) + " envoyé(s) · " +
+      esc(fmtNum(r.received)) + " reçu(s) · " + esc(fmtNum(r.total)) +
+      " au total</p></div>").join("")
+      : emptyState("Aucune relation pour le moment : cette instance n'a encore parlé à aucune autre.");
+    const messages = Array.isArray(relations.messages)
+      ? relations.messages : [];
+    $("relation-messages").innerHTML = messages.length
+      ? messages.slice().reverse().map((m) =>
+        '<div class="memory-item"><div class="memory-head"><span>' +
+        badge(m.direction === "envoye" ? "envoyé à " : "reçu de ") +
+        "<strong>" + esc(dash(m.counterpart_name)) +
+        '</strong></span><span class="hint">' + esc(fmtDate(m.at)) +
+        (m.in_reply_to ? " · en réponse à " +
+          esc(shortHash(m.in_reply_to)) : "") + "</span></div><p>" +
+        esc(dash(m.text)) + "</p>" +
+        (m.intention ? '<p class="hint">Intention déclarée : ' +
+          esc(m.intention) + "</p>" : "") + "</div>").join("")
+      : emptyState("Aucun message journalisé.");
+  } catch (e) {
+    $("self-model-latest").innerHTML =
+      emptyState("Organes indisponibles : " + e.message);
+  }
+}
+function bindOrganesActions() {
+  $("self-model-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!requireInstance()) return;
+    const btn = e.target.querySelector("button[type=submit]");
+    await runAction(btn, async () => {
+      const note = $("selfmodel-note").value.trim();
+      const statement = await api(
+        instancePath("/llm/self-model"),
+        { method: "POST", body: note ? { note } : {} });
+      $("self-model-result").innerHTML = statementHtml(statement);
+      await loadOrganes();
+      await loadState(true);
+    }, "Énoncé de soi journalisé, tel quel.");
+  });
+  $("relation-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!requireInstance()) return;
+    const recipientId = $("rel-recipient").value;
+    if (!recipientId) {
+      setStatus("Choisissez une instance destinataire.", true);
+      return;
+    }
+    const btn = e.target.querySelector("button[type=submit]");
+    await runAction(btn, async () => {
+      const note = $("rel-note").value.trim();
+      const message = await api(
+        instancePath("/llm/relation-message"),
+        { method: "POST",
+          body: { recipient_id: recipientId,
+                  ...(note ? { note } : {}) } });
+      $("relation-result").innerHTML =
+        '<div class="memory-item"><p><strong>Message délivré à ' +
+        esc(dash(message.recipient_name)) + " :</strong></p><p>" +
+        esc(dash(message.text)) + "</p></div>";
+      await loadOrganes();
+      await loadState(true);
+    }, "Message composé par l'instance et délivré, journalisé des deux côtés.");
+  });
+}
+
 /* ---------------- Trajectoires : détection + attribution encadrée ---------------- */
 let causalData = null;
 function causalPath(suffix) {
@@ -1315,12 +1507,14 @@ function codedSummary(run) {
 async function loadTrajectoires() {
   if (!currentId) return;
   try {
-    const [probesData, traj, overview, allCards] = await Promise.all([
-      api("/api/causal/probes"),
-      api(causalPath("/trajectory?limit=200")),
-      api("/api/causal/overview"),
-      api("/api/causal/cards"),
-    ]);
+    const [probesData, traj, overview, allCards, validity] =
+      await Promise.all([
+        api("/api/causal/probes"),
+        api(causalPath("/trajectory?limit=200")),
+        api("/api/causal/overview"),
+        api("/api/causal/cards"),
+        api("/api/causal/instrument-validity"),
+      ]);
     causalData = traj;
     const chain = traj.causal_chain || {};
     const tables = chain.tables || {};
@@ -1331,6 +1525,48 @@ async function loadTrajectoires() {
       Object.entries(tables).map(([name, info]) =>
         '<span class="legend-item">' + esc(name) + " : " +
         esc(fmtNum(info.count)) + "</span>").join(" ");
+    const validityEntries = Array.isArray(validity.entries)
+      ? validity.entries : [];
+    $("causal-validity").innerHTML = validityEntries.length
+      ? validityEntries.map((entry) => {
+          const inst = entry.instrument || {};
+          return '<div class="memory-item"><div class="memory-head">' +
+            "<span>" + badge(entry.status,
+              entry.status === "valide" ? "ok" : "warn") +
+            (entry.provisoire ? " " + badge("provisoire") : "") +
+            " <strong>" + esc(dash(inst.model_id)) + " × " +
+            esc(dash(inst.probe_id)) + "</strong></span>" +
+            '<span class="hint">bras ' + esc(dash(inst.arm)) +
+            " · " + esc(dash(inst.probe_version)) + "</span></div>" +
+            "<p><strong>Plafond de conclusion :</strong> " +
+            esc(entry.plafond_conclusion || "—") + "</p>" +
+            (entry.conditions_usage
+              ? '<p class="hint"><strong>Conditions d\'usage :</strong> ' +
+                esc(entry.conditions_usage) + "</p>" : "") +
+            '<p class="hint"><strong>Limites :</strong> ' +
+            (entry.limites || []).map(esc).join(" ; ") + "</p>" +
+            '<p class="hint mono">protocole ' +
+            esc(dash((entry.protocol_ref || {}).protocol_id)) +
+            " · hash " +
+            esc(shortHash((entry.protocol_ref || {}).protocol_hash)) +
+            " · entrée " + esc(shortHash(entry.hash)) + "</p></div>";
+        }).join("")
+      : emptyState("Registre de validité vide : tout instrument " +
+          "est non mesuré.");
+    const matrix = Array.isArray(validity.matrix_memory_time)
+      ? validity.matrix_memory_time : [];
+    $("causal-validity-matrix").innerHTML = matrix.length
+      ? '<div class="table-wrap"><table><thead><tr><th>Modèle</th>' +
+        "<th>Sonde</th><th>Bras</th><th>Statut</th>" +
+        "<th>Plafond</th></tr></thead><tbody>" +
+        matrix.map((row) => "<tr><td>" + esc(dash(row.model_id)) +
+          "</td><td>" + esc(dash(row.probe_id)) + "</td><td>" +
+          esc(dash(row.arm)) + "</td><td>" +
+          badge(row.status, row.status === "valide" ? "ok"
+            : row.status === "non_mesure" ? "bad" : "warn") +
+          "</td><td>" + esc(row.plafond_conclusion || "—") +
+          "</td></tr>").join("") + "</tbody></table></div>"
+      : "";
     const initial = traj.identity_initial || {};
     const current = traj.identity_current || {};
     const inst = traj.instance || {};
@@ -1443,6 +1679,17 @@ async function loadTrajectoires() {
           esc(fmtValue(((card.accessible_memories || {}).memory_ids || [])
             .length)) + " mémoire(s) présentée(s)"],
         ["Origine", esc(dash(card.origin_attribution))],
+        ["Instrument (registre)",
+          esc(dash((card.instrument_validity || {}).status)) +
+          " · plafond niveau " + esc(fmtNum(card.plafond_niveau))],
+        ["Verdicts A / B / C",
+          esc(dash(((card.verdicts || {}).A || {}).verdict)) +
+          " / " + esc(dash(((card.verdicts || {}).B || {}).verdict)) +
+          " / " + esc(dash(((card.verdicts || {}).C || {}).verdict)) +
+          " (stabilité inconnue par fiche)"],
+        ["Situations reconnues",
+          esc((card.situations || []).map((x) => x.label)
+            .join(" ; ") || "aucune")],
         ["Témoins", esc((card.witnesses || []).map((w) =>
           w.comparable ? "comparable vérifié"
             : "non comparable : " +
@@ -1480,6 +1727,19 @@ async function loadTrajectoires() {
       ["Hypothèses signées", esc(fmtNum(overview.hypotheses_signed))],
       ["Validations signées", esc(fmtNum(overview.validations))],
       ["Agrégats niveau 1", esc(fmtNum(overview.aggregates))],
+      ["Entrées au registre de validité",
+        esc(fmtNum((overview.instrument_validity || {}).entrees)) +
+        " (provisoires : " +
+        esc(fmtNum((overview.instrument_validity || {})
+          .provisoires)) + ")"],
+      ["Couches d'analyse datées",
+        esc(fmtNum(overview.analysis_layers))],
+      ["Refus par condition manquante",
+        esc(Object.entries(overview.refus_par_condition || {})
+          .map(([k, v]) => k + " : " + v).join(" ; ") || "aucun")],
+      ["Situations (toutes fiches)",
+        esc(Object.entries(overview.situations || {})
+          .map(([k, v]) => k + " : " + v).join(" ; ") || "aucune")],
     ]) + '<p class="hint">' + esc(overview.note || "") + "</p>";
     const everyCard = Array.isArray(allCards.cards) ? allCards.cards : [];
     $("causal-all-cards").innerHTML = everyCard.length
@@ -1606,7 +1866,11 @@ function bindTrajectoiresActions() {
           esc(d.summary_a) + "<br>B (" +
           esc(fmtDate(d.at_b_instance_clock)) + ") : " +
           esc(d.summary_b) + "</p>" +
-          '<p class="hint">Différence codée observée : ' +
+          '<p class="hint">' + esc(dash(d.vocabulaire)) +
+          " · instrument " +
+          esc(dash((d.instrument_validity || {}).status)) +
+          " · différence codée (choix/surface, confiance hors " +
+          "critère) : " +
           esc(d.difference && d.difference.coded_difference_observed
             ? "oui" : "non") + " · niveau 0, origine non attribuée</p></div>"
         ).join("") : emptyState(
@@ -1693,6 +1957,7 @@ async function refreshAll() {
   if (currentTab === "ab") await loadAbRuns();
   if (currentTab === "llm") { await loadLlmProviders(); await loadLlmCalls(); }
   if (currentTab === "autonomy") await loadAutonomy();
+  if (currentTab === "organes") await loadOrganes();
   if (currentTab === "trajectoires") await loadTrajectoires();
 }
 
@@ -1700,6 +1965,7 @@ async function refreshAll() {
 function bindActions() {
   bindLlmActions();
   bindAutonomyActions();
+  bindOrganesActions();
   bindTrajectoiresActions();
   $("instance-select").addEventListener("change", async (e) => {
     currentId = e.target.value || null;
@@ -1714,6 +1980,7 @@ function bindActions() {
     if (currentTab === "memory") await loadMemory();
     if (currentTab === "llm") await loadLlmCalls();
     if (currentTab === "autonomy") await loadAutonomy();
+  if (currentTab === "organes") await loadOrganes();
   if (currentTab === "trajectoires") await loadTrajectoires();
   });
   $("refresh-btn").addEventListener("click", (e) =>
@@ -2001,6 +2268,7 @@ function bindActions() {
       if (currentTab === "ab") await loadAbRuns();
       if (currentTab === "llm") { await loadLlmProviders(); await loadLlmCalls(); }
       if (currentTab === "autonomy") await loadAutonomy();
+  if (currentTab === "organes") await loadOrganes();
   if (currentTab === "trajectoires") await loadTrajectoires();
     });
   });

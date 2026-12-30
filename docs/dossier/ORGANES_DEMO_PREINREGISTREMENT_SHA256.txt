@@ -1,0 +1,9 @@
+NEO MUSE — Démonstration des organes 0.17 : hash du préenregistrement
+Enregistré le 30 décembre 2026 au soir (Abidjan), avant tout appel
+modèle de la démonstration ; hash vérifié avant le premier appel
+(voir le rapport de démonstration).
+
+94d0b3938317d3f0cc416d34c9b7eb9a6ab6bca35230bf4a2db5411c31a97ccb  ORGANES_DEMO_PREINREGISTREMENT_2026-12-30.md
+
+La copie publique publiée dans ce dossier est identique à l'original :
+même hash.

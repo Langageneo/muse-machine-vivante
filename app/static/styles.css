@@ -246,3 +246,10 @@ input[type="password"] { letter-spacing: .04em; }
   .compare-grid { grid-template-columns: 1fr; }
   #tab-trajectoires .inline-form .btn { width: 100%; }
 }
+
+/* 0.17 organes : textes longs verbatim lisibles sur iPhone */
+#tab-organes .memory-item { overflow-wrap: anywhere; }
+#tab-organes ul { margin: .3rem 0 .6rem 1.1rem; padding: 0; }
+@media (max-width: 820px) {
+  #tab-organes .btn { width: 100%; }
+}

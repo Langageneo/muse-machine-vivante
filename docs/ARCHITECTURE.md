@@ -215,6 +215,46 @@ détection + `alternative_hypotheses`, `level_decisions`,
 sondes explicitement demandés, journalisés comme événements de vie
 via `runtime.record_detection_event` (types restreints), snapshot
 de soi joint en mode « latest ». Aucune migration destructive :
-les lignes 0.14 restent lisibles. RELATION et MNEMOS n'existent pas
-comme moteurs ; SELF-MODEL reste calculé par règles v0.6.
+les lignes 0.14 restent lisibles. (À cette époque, RELATION et MNEMOS
+n'existaient pas comme moteurs et SELF-MODEL restait calculé par
+règles v0.6 ; voir la section 0.17 ci-dessous.)
 Détail : `docs/DETECTION.md`, `docs/ATTRIBUTION.md`.
+
+
+## Relu en 0.16 — validité d'instrument bornée
+
+La calibration E1–E4 (30 décembre 2026) a borné les deux sondes du
+profil par défaut chez qwen2.5:1.5b (dossier borné-directionnel,
+atelier borné-surface ; aucun instrument validé). Le registre de
+validité par couple exact, les trois verdicts A/B/C, le retrait de
+la confiance du critère codé, les huit situations et le refus
+étendu sont décrits dans `docs/VALIDITE_INSTRUMENTS.md`. Les fiches
+et niveaux historiques restent inchangés ; les relectures sont des
+couches datées append-only.
+
+## Organes NEO MUSE (0.17)
+
+Trois modules distincts, aucun nouvel état hors du journal chaîné
+append-only existant et du store cognition :
+
+- `experiment/self_model.py` — énoncé de soi de l'instance (parse,
+  hash chaîné, delta mécanique, écart descriptif vs calculé v0.6,
+  fold depuis le journal). Événement `self_model_stated`.
+- `experiment/mnemos.py` — disponibilité mémoire reconstructible à T
+  (origine operateur/self/relation, âge, saillance, raisons),
+  oubli/consolidation explicites. Événements
+  `mnemos_memory_forgotten`, `mnemos_consolidation`,
+  `mnemos_consolidation_declined`. Le contexte présenté ne contient
+  que les mémoires disponibles ; les exclusions y sont journalisées.
+- `experiment/relation.py` — schéma du message entre instances et
+  fold des relations persistantes. Événements
+  `relation_message_sent` / `relation_message_received` (même
+  `message_id` des deux côtés), mémoire d'origine `relation` chez la
+  destinataire (provenance ajoutée au store cognition, rétrocompatible).
+
+Le runtime orchestre les appels modèle réels (purposes `self_model`,
+`mnemos_consolidate`, `relation_compose`) avec la même journalisation
+intégrale que le reste de la Porte des IA. Contexte
+`llm-context-0.17.0` (bras mémoire uniquement ; `present_only` pur).
+Vue laboratoire `GET /api/organes/overview` en lecture seule stricte
+(SQLite `mode=ro`), sans ouvrir aucune instance historique.
