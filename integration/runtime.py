@@ -1,4 +1,4 @@
-"""InstanceRuntime — le runtime vivant de MUSE 0.14 « La détection ».
+"""InstanceRuntime — le runtime vivant de MUSE 0.15 « Attribution encadrée ».
 
 0.14 ajoute, côté runtime, la seule journalisation des passages de
 sonde de détection (experiment/causal_trace.py) comme événements de
@@ -2401,15 +2401,15 @@ class InstanceRuntime:
                              "non démontré"),
                 },
                 "detection": {
-                    "version": "causal-trace-0.14.0",
+                    "version": "causal-trace-0.15.0",
                     "probe_runs_completed": counters["probe_runs"],
                     "probe_run_refusals": counters["probe_run_refusals"],
                     "reference_profiles_completed": counters[
                         "reference_profiles"],
                     "proof_level": 0,
-                    "note": ("détection 0.14 : sondes neutres et fiches "
-                             "niveau 0 dans causal-trace.sqlite ; "
-                             "attribution différée à la 0.15"),
+                    "note": ("détection : sondes neutres et fiches émises "
+                             "au niveau 0 ; attribution encadrée 0.15 "
+                             "dans causal-trace.sqlite"),
                 },
                 "llm": self.llm_status(),
                 "self_model": self_model,

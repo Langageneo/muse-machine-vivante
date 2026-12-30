@@ -1,4 +1,4 @@
-# Détection — traçabilité causale des trajectoires (MUSE 0.14)
+# Détection — traçabilité causale des trajectoires (0.14, relue en 0.15)
 
 > « Une transformation observée n'est pas encore une transformation
 > expliquée. Une transformation expliquée n'est pas encore une
@@ -24,16 +24,14 @@ ne démontre ni transformation durable, ni cause, ni conscience.
 Module transversal `experiment/causal_trace.py`, deux capacités
 distinctes :
 
-- **Détection** (`Detection`) — seule à émettre en 0.14 : sondes,
-  profil de référence, fiches niveau 0, comparaison.
-- **Attribution** (`Attribution`) — présente comme sous-module
-  distinct, **n'émet rien en 0.14** : hypothèses signées, niveaux de
-  preuve supérieurs à 0 et rétro-analyse relèvent de la 0.15 et
-  reçoivent un refus explicite (API : 409
-  `attribution_not_in_0_14`), sans aucune écriture. Les tables
-  d'attribution (`alternative_hypotheses`, `level_decisions`) sont
-  **différées**, pas créées vides ; les hypothèses alternatives d'une
-  fiche 0.14 sont énumérées dans la fiche, toutes « ouverte ».
+- **Détection** (`Detection`) — émet les fiches au niveau 0 :
+  sondes, profil de référence (instance réelle ou clone isolé),
+  comparaison.
+- **Attribution** (`Attribution`, 0.15) — sous-module distinct :
+  hypothèses signées, niveaux 1–3 avec refus journalisé, trois
+  validations signées, rétro-analyse étiquetée. Voir
+  `docs/ATTRIBUTION.md`. Les hypothèses énumérées dans une fiche
+  restent « ouverte » ; signer relève du registre.
 
 Le module est strictement en lecture sur journaux, registre,
 provenance et moteurs : les lectures causales n'ouvrent aucun runtime
@@ -63,7 +61,7 @@ Calibration par modèle, consignée honnêtement dans chaque définition :
 sur la sonde d'urgence historique des 28–30 décembre 2026,
 qwen2.5:1.5b est au plancher en vierge et au plafond dès qu'une règle
 explicite est présente ; llama3.2:1b est au plafond dès le vierge.
-Le transfert de ces observations aux sondes neutres 0.14 n'est pas
+Le transfert de ces observations aux sondes neutres n'est pas
 établi : leur calibration reste à établir, modèle par modèle.
 
 ## Profil de référence optionnel

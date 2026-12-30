@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MUSE — Observatoire</title>
-<meta name="description" content="Observatoire local de MUSE 0.14 — La détection : sondes neutres, profil de référence, fiches de transformation niveau 0, trajectoires comparées, Porte des IA et histoire d'une instance expérimentale.">
+<meta name="description" content="Observatoire local de MUSE 0.15 — Attribution encadrée : sondes neutres, profil de référence réel ou clone isolé, fiches de transformation, niveaux de preuve signés, refus journalisés, je ne sais pas, trajectoires comparées.">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <div>
         <p class="brand-name">MUSE <span class="brand-sub">— Observatoire</span></p>
-        <p class="brand-org">QAfrica-Intelligence · version 0.14 — La détection</p>
+        <p class="brand-org">QAfrica-Intelligence · version 0.15 — Attribution encadrée</p>
       </div>
     </div>
     <div class="topbar-status">
@@ -550,18 +550,19 @@
   </section>
 
 
-  <!-- ======================= Trajectoires (0.14, détection) ======================= -->
+  <!-- ======================= Trajectoires (détection + attribution encadrée) ======================= -->
   <section id="tab-trajectoires" class="tab-panel" hidden>
     <article class="card">
-      <h2>Trajectoires — détection niveau 0</h2>
+      <h2>Trajectoires — détection et Attribution encadrée</h2>
       <p class="guardrail" role="note">
         « Une transformation observée n'est pas encore une transformation
         expliquée. Une transformation expliquée n'est pas encore une
-        causalité démontrée. » — Parfait, 2026-12-30. Ici, la machine
-        constate : sondes neutres sans réponse attendue, profil de
-        référence optionnel, fiches au niveau de preuve 0, hypothèses
-        alternatives ouvertes, origine non attribuée. L'attribution
-        relève d'une étape ultérieure.
+        causalité démontrée. » — Parfait, 2026-12-30. La détection
+        constate (sondes neutres, fiches émises au niveau 0) ;
+        l'attribution encadrée juge ensuite, avec hypothèses signées,
+        trois validations distinctes et refus journalisés. Si la
+        cause n'est pas établie, la machine répond :
+        <strong>« Je ne sais pas. »</strong>
       </p>
       <div id="causal-chain" class="mini-list"></div>
       <div class="grid-2">
@@ -591,7 +592,8 @@
           <select id="causal-probe-select"></select>
         </div>
         <button type="button" id="causal-probe-btn" class="btn">Passer cette sonde</button>
-        <button type="button" id="causal-profile-btn" class="btn btn-primary">Lancer le profil de référence</button>
+        <button type="button" id="causal-profile-btn" class="btn btn-primary">Profil sur l'instance réelle</button>
+        <button type="button" id="causal-profile-clone-btn" class="btn">Profil sur clone isolé</button>
       </div>
       <p id="causal-status" class="status-line" role="status" aria-live="polite"></p>
       <h3>Passages de sonde journalisés</h3>
@@ -599,13 +601,28 @@
     </article>
 
     <article class="card">
-      <h2>Fiches de transformation — niveau 0, origine non attribuée</h2>
+      <h2>Fiches de transformation — preuves, incertitudes, « je ne sais pas »</h2>
       <p class="hint">Une fiche relie un état initial, un état actuel,
          l'intervalle et ses événements antérieurs, les mémoires
          accessibles lors de l'appel, les témoins éventuels et les
          hypothèses alternatives ouvertes. L'incertitude y est un champ
          obligatoire, affiché avec chaque fiche.</p>
       <div id="causal-cards"></div>
+    </article>
+
+    <article class="card">
+      <h2>Attribution encadrée — niveaux, refus, rétro-analyse</h2>
+      <p class="hint">Niveau 1 : association exploratoire, sans prétention
+         causale. Niveau 2 : comparaison contrôlée contre témoin
+         comparable. Niveau 3 : réplications indépendantes documentées
+         (un autre modèle est une généralisation séparée). Chaque niveau
+         exige ses signatures distinctes ; un refus est journalisé et
+         visible, comme les résultats négatifs et les origines inconnues.
+         Les fiches rétrospectives sont étiquetées et bornées par les
+         artefacts de leur époque.</p>
+      <div id="causal-overview"></div>
+      <h3>Toutes les fiches du laboratoire</h3>
+      <div id="causal-all-cards"></div>
     </article>
 
     <div class="grid-2">
@@ -694,7 +711,7 @@
   </section>
 
   <footer class="footer">
-    <p>MUSE 0.14 · Observatoire local — les clés ne quittent jamais cette machine ; seuls les appels LLM que vous lancez partent vers le provider choisi.
+    <p>MUSE 0.15 · Observatoire local — les clés ne quittent jamais cette machine ; seuls les appels LLM que vous lancez partent vers le provider choisi.
        Instrument expérimental : trajectoire ≠ conscience.</p>
   </footer>
 </main>

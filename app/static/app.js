@@ -1,5 +1,5 @@
 "use strict";
-/* MUSE 0.14 « La détection » — Observatoire. Vanilla JS, zéro CDN, zéro build.
+/* MUSE 0.15 « Attribution encadrée » — Observatoire. Vanilla JS, zéro CDN, zéro build.
    Règle d'or : données réelles de l'API uniquement. Un champ absent ou
    null s'affiche « — » ; une section en erreur ne casse jamais la page. */
 
@@ -1298,7 +1298,7 @@ function bindAutonomyActions() {
   });
 }
 
-/* ---------------- Trajectoires : détection niveau 0 (0.14) ---------------- */
+/* ---------------- Trajectoires : détection + attribution encadrée ---------------- */
 let causalData = null;
 function causalPath(suffix) {
   return "/api/causal/instances/" + encodeURIComponent(currentId) + suffix;
@@ -1315,9 +1315,11 @@ function codedSummary(run) {
 async function loadTrajectoires() {
   if (!currentId) return;
   try {
-    const [probesData, traj] = await Promise.all([
+    const [probesData, traj, overview, allCards] = await Promise.all([
       api("/api/causal/probes"),
       api(causalPath("/trajectory?limit=200")),
+      api("/api/causal/overview"),
+      api("/api/causal/cards"),
     ]);
     causalData = traj;
     const chain = traj.causal_chain || {};
@@ -1325,7 +1327,7 @@ async function loadTrajectoires() {
     $("causal-chain").innerHTML =
       badge(chain.valid ? "chaîne causale vérifiée" : "chaîne causale à inspecter",
             chain.valid ? "ok" : "bad") + " " +
-      badge("niveau de preuve 0") + " " +
+      badge("fiches émises au niveau 0") + " " +
       Object.entries(tables).map(([name, info]) =>
         '<span class="legend-item">' + esc(name) + " : " +
         esc(fmtNum(info.count)) + "</span>").join(" ");
@@ -1414,15 +1416,17 @@ async function loadTrajectoires() {
             reference_profile_id: latestProfile.reference_profile_id,
           }});
           await loadTrajectoires();
-        }, "Fiche niveau 0 émise : origine non attribuée, incertitude affichée.");
+        }, "Fiche émise au niveau 0 : origine non attribuée, incertitude affichée.");
       });
     });
     const cards = Array.isArray(traj.cards) ? traj.cards : [];
     $("causal-cards").innerHTML = cards.length ? cards.slice().reverse().map((card) =>
       '<div class="memory-item"><div class="memory-head"><span>' +
       badge("niveau " + fmtNum(card.proof_level), "warn") + " " +
-      badge(card.conclusion === "non_observe"
-        ? "non observé" : "indéterminé") +
+      badge(card.conclusion === "non_observe" ? "non observé"
+        : card.conclusion === "je_ne_sais_pas" ? "je ne sais pas"
+        : "indéterminé") +
+      (card.retroactive ? " " + badge("rétrospective étiquetée") : "") +
       " <strong>" + esc((card.behavior || {}).probe_id) + '</strong></span>' +
       '<span class="hint">' + esc(fmtDate(card.detected_at)) + "</span></div>" +
       "<p>" + esc(card.conclusion_statement || "—") + "</p>" +
@@ -1439,7 +1443,16 @@ async function loadTrajectoires() {
           esc(fmtValue(((card.accessible_memories || {}).memory_ids || [])
             .length)) + " mémoire(s) présentée(s)"],
         ["Origine", esc(dash(card.origin_attribution))],
+        ["Témoins", esc((card.witnesses || []).map((w) =>
+          w.comparable ? "comparable vérifié"
+            : "non comparable : " +
+              (w.comparability_reasons || []).join(", ")
+        ).join(" ; ") || "aucun")],
       ]) +
+      (card.limits ? '<p class="hint"><strong>Limites d\'époque :</strong> ' +
+        esc(card.limits) + "</p>" : "") +
+      (card.searched ? '<p class="hint"><strong>Cherché :</strong> ' +
+        esc(card.searched) + "</p>" : "") +
       '<p class="hint"><strong>Incertitude :</strong> ' +
       esc(card.uncertainty || "—") + "</p>" +
       '<p class="hint">Hypothèses alternatives ouvertes : ' +
@@ -1449,6 +1462,41 @@ async function loadTrajectoires() {
       "Aucune fiche pour cette instance. Une fiche naît de la " +
       "comparaison d'un passage actuel à un passage de référence " +
       "de la même sonde.");
+    const conclusions = overview.conclusions || {};
+    const decisions = overview.level_decisions || {};
+    $("causal-overview").innerHTML = kvHtml([
+      ["Fiches (dont rétrospectives)",
+        esc(fmtNum(overview.cards)) + " (" +
+        esc(fmtNum(overview.retroactive_cards)) + ")"],
+      ["Non observé / indéterminé / je ne sais pas",
+        esc(fmtNum(conclusions.non_observe)) + " / " +
+        esc(fmtNum(conclusions.indetermine)) + " / " +
+        esc(fmtNum(conclusions.je_ne_sais_pas))],
+      ["Origines inconnues visibles", esc(fmtNum(overview.origin_unknown))],
+      ["Décisions de niveau accordées / refusées / baissées",
+        esc(fmtNum(decisions.accorde)) + " / " +
+        esc(fmtNum(decisions.refuse)) + " / " +
+        esc(fmtNum(decisions.abaisse))],
+      ["Hypothèses signées", esc(fmtNum(overview.hypotheses_signed))],
+      ["Validations signées", esc(fmtNum(overview.validations))],
+      ["Agrégats niveau 1", esc(fmtNum(overview.aggregates))],
+    ]) + '<p class="hint">' + esc(overview.note || "") + "</p>";
+    const everyCard = Array.isArray(allCards.cards) ? allCards.cards : [];
+    $("causal-all-cards").innerHTML = everyCard.length
+      ? everyCard.slice().reverse().map((card) =>
+        '<div class="memory-item"><div class="memory-head"><span>' +
+        badge(card.conclusion === "je_ne_sais_pas" ? "je ne sais pas"
+          : card.conclusion === "non_observe" ? "non observé"
+          : "indéterminé") +
+        (card.retroactive ? " " + badge("rétrospective") : "") +
+        " <strong>" + esc(card.source_experiment ||
+          (card.behavior || {}).probe_id || "fiche") +
+        '</strong></span><span class="hint">' +
+        esc(fmtDate(card.detected_at)) + "</span></div><p>" +
+        esc(card.conclusion_statement || "—") + "</p>" +
+        '<p class="hint"><strong>Incertitude :</strong> ' +
+        esc(card.uncertainty || "—") + "</p></div>").join("")
+      : emptyState("Aucune fiche dans le laboratoire pour le moment.");
     const events = Array.isArray(traj.events) ? traj.events : [];
     $("causal-life-line").innerHTML = events.length
       ? '<div class="table-wrap"><table><thead><tr><th>Quand ' +
@@ -1489,6 +1537,25 @@ function bindTrajectoiresActions() {
       await Promise.all([loadTrajectoires(), loadState(false)]);
     });
   });
+  $("causal-profile-clone-btn").addEventListener("click", async (e) => {
+    if (!requireInstance()) return;
+    if (!window.confirm(
+        "Lancer le profil sur un clone isolé ? L'instance réelle ne " +
+        "recevra aucun événement de sonde ; le clone devient une " +
+        "instance du laboratoire. Coût estimé : 2 appels sérialisés.")) return;
+    const status = $("causal-status");
+    status.classList.remove("is-error");
+    status.textContent = "Profil clone isolé en cours…";
+    await runAction(e.currentTarget, async () => {
+      const data = await api(causalPath("/reference-profile"),
+        { method: "POST", body: { profile_kind: "clone_isole" } });
+      status.textContent = "Profil clone " +
+        dash((data.reference_profile || {}).status) + " · clone " +
+        dash((data.reference_profile || {}).clone_instance_id) + ".";
+      await Promise.all([loadTrajectoires(), loadState(false),
+        loadInstances()]);
+    });
+  });
   $("causal-probe-btn").addEventListener("click", async (e) => {
     if (!requireInstance()) return;
     const probeId = $("causal-probe-select").value;
@@ -1520,7 +1587,7 @@ function bindTrajectoiresActions() {
         esc(dash(item.name)) + "</strong>" + kvHtml([
           ["Événements", esc(fmtNum(item.events_total))],
           ["Passages de sonde", esc(fmtNum((item.probe_runs || []).length))],
-          ["Fiches niveau 0", esc(fmtNum((item.cards || []).length))],
+          ["Fiches", esc(fmtNum((item.cards || []).length))],
           ["Configuration", '<span class="mono">' +
             esc(shortHash(item.config_hash)) + "</span>"],
         ]) + "</div>";

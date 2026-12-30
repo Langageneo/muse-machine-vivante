@@ -1,6 +1,6 @@
-# Architecture MUSE 0.14 « La détection » — état réel
+# Architecture MUSE 0.15 « Attribution encadrée » — état réel
 
-Version 0.14.0 — « La détection » (0.11 : vraies IA uniquement ; 0.12 : le temps causal ; 0.13 : l'autonomie). Bibliothèque standard Python ≥ 3.11 uniquement, zéro
+Version 0.15.0 — « Attribution encadrée » (0.11 : vraies IA uniquement ; 0.12 : le temps causal ; 0.13 : l'autonomie ; 0.14 : la détection). Bibliothèque standard Python ≥ 3.11 uniquement, zéro
 dépendance, zéro CDN, fonctionne hors-ligne. Conventions : SQLite, UUID,
 SHA-256, UTC aware normalisé, dataclasses immuables, `threading.RLock`,
 identité d'instance distincte de l'identité du modèle.
@@ -33,7 +33,7 @@ experiment/     couche expérimentale : horloge virtuelle, journal unifié,
                 Porte des IA (llm_gateway, llm_context, llm_adapter),
                 autonomie 0.13 (autonomy : schémas action libre /
                 mémoire self), snapshot de soi réglable,
-                détection 0.14 (causal_trace : sondes neutres, profil
+                traçabilité causale (causal_trace : sondes neutres, profil
                 de référence, fiches niveau 0, comparaison)
 integration/    InstanceRuntime : alimente réellement tous les moteurs
 provenance/     registre append-only chaîné SHA-256
@@ -64,7 +64,7 @@ data/
     experiment.sqlite          journal unifié + outbox
   snapshots/<snapshot_id>/     copies backup SQLite + manifeste hashé
   experiments/<run_id>.json    rapports A/B exportés
-  causal-trace.sqlite          détection 0.14 : base propre append-only
+  causal-trace.sqlite          traçabilité causale : base propre append-only
                                chaînée SHA-256 (sondes, profils,
                                passages, fiches niveau 0, liens)
 ```
@@ -194,23 +194,27 @@ aucun texte de stratégie ajouté). Le runtime expose `act_free`,
 - Mécanismes implémentés et testés ≠ comportement démontré : voir les
   limites du README.
 
-## Détection (0.14) — traçabilité causale niveau 0
+## Traçabilité causale — détection (0.14) et attribution encadrée (0.15)
 
 `experiment/causal_trace.py`, module transversal à deux capacités
-distinctes : `Detection` (seule à émettre en 0.14) et `Attribution`
-(n'émet rien : hypothèses signées, niveaux > 0 et rétro-analyse
-différés à la 0.15, refus explicite sans écriture ; tables
-d'attribution différées, non créées vides). Frontière : lecture
-stricte sur journaux/registre/provenance/moteurs — les lectures
-causales n'ouvrent aucun runtime (journal SQLite `mode=ro`), donc les
-instances existantes restent inchangées — et écriture uniquement dans
-`causal-trace.sqlite` (append-only, triggers, chaînes SHA-256 par
-table). Seules actions actives : passages de sondes explicitement
-demandés, journalisés comme événements de vie via
-`runtime.record_detection_event` (types restreints), snapshot de soi
-joint en mode « latest » sans création nouvelle. Sondes neutres
-`neutral-probes-0.14.0` sans réponse attendue ; fiches
-`transformation-card-0.14.0` niveau 0 forcé, incertitude obligatoire,
-langage contraint vérifié. Les versions de mécanismes inchangés
-(contexte, snapshot, autonomie, modulation) gardent leurs numéros :
-seul le produit passe en 0.14.0. Détail : `docs/DETECTION.md`.
+distinctes : `Detection` (sondes neutres `neutral-probes-0.14.0` sans
+réponse attendue, profil optionnel réel ou clone isolé — source
+copiée en lecture seule, jamais ouverte —, fiches
+`transformation-card-0.15.0` émises au niveau 0, incertitude
+obligatoire, témoins vérifiés comparables, comparaison lecture
+seule) et `Attribution` (hypothèses signées, niveaux 1–3 mécanisés
+avec refus journalisé, trois validations signées séparément,
+agrégats niveau 1 à contraires obligatoires, rétro-analyse
+étiquetée, conclusion `je_ne_sais_pas`, aucun appel modèle).
+Frontière : lecture stricte sur journaux/registre/provenance/moteurs
+— les lectures causales n'ouvrent aucun runtime (journal SQLite
+`mode=ro`) — et écriture uniquement dans `causal-trace.sqlite`
+(append-only, triggers, chaînes SHA-256 par table, tables de
+détection + `alternative_hypotheses`, `level_decisions`,
+`validations`, `aggregates`). Seules actions actives : passages de
+sondes explicitement demandés, journalisés comme événements de vie
+via `runtime.record_detection_event` (types restreints), snapshot
+de soi joint en mode « latest ». Aucune migration destructive :
+les lignes 0.14 restent lisibles. RELATION et MNEMOS n'existent pas
+comme moteurs ; SELF-MODEL reste calculé par règles v0.6.
+Détail : `docs/DETECTION.md`, `docs/ATTRIBUTION.md`.

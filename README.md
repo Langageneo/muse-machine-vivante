@@ -1,4 +1,4 @@
-# MUSE 0.14 — La détection, Machine vivante & Observatoire
+# MUSE 0.15 — Attribution encadrée, Machine vivante & Observatoire
 
 **QAfrica-Intelligence · projet de recherche de Parfait Guiri**
 
@@ -105,11 +105,13 @@ graphiques SVG maison alimentés par les données réelles de l'API :
 - **Autonomie (0.13)** — action libre sans candidats imposés, mémoire
   auto-écrite d'origine « self » (ou refus de retenir), travaux et
   conséquences réelles, réglage d'ablation du snapshot de soi.
-- **Trajectoires (0.14, détection)** — sondes neutres versionnées sans
-  réponse attendue, profil de référence optionnel au coût estimé
-  affiché, passages journalisés, fiches de transformation au niveau
-  de preuve 0 avec incertitude obligatoire et hypothèses ouvertes,
-  comparaison de deux instances du même modèle en lecture seule.
+- **Trajectoires (détection + attribution encadrée)** — sondes neutres
+  versionnées sans réponse attendue, profil de référence optionnel
+  (instance réelle ou clone isolé) au coût estimé affiché, passages
+  journalisés, fiches de transformation émises au niveau 0 avec
+  incertitude obligatoire, niveaux de preuve 1–3 signés avec refus
+  journalisés et « je ne sais pas », comparaison de deux instances
+  du même modèle en lecture seule.
 - **Porte des IA** — cartes des providers (configuré ou non, clé
   présente oui/non sans jamais l'afficher), formulaire d'introduction
   d'une IA, test de connexion journalisé, question libre, décision LLM
@@ -306,7 +308,7 @@ partage la récupération lexicale et la saillance des autres mémoires ;
 un constat d'erreur est un événement du monde déclaré par l'opérateur,
 pas une vérification automatique de la livraison.
 
-## La détection (0.14) — traçabilité causale, niveau 0
+## Traçabilité causale — détection (0.14) et attribution encadrée (0.15)
 
 Principe de traçabilité causale des trajectoires, posé par Parfait le
 2026-12-30 :
@@ -314,46 +316,51 @@ Principe de traçabilité causale des trajectoires, posé par Parfait le
 > « Une transformation observée n'est pas encore une transformation
 > expliquée. Une transformation expliquée n'est pas encore une
 > causalité démontrée. »
+>
+> **Si MUSE ne trouve pas la cause, elle doit pouvoir répondre :
+> « Je ne sais pas. »**
 
-La 0.14 implémente la **détection** seule, pas l'attribution :
-registre de sondes neutres versionnées (candidats + action libre,
-**aucune réponse attendue**, texte exact hashé, codage pré-enregistré,
-calibration par modèle consignée honnêtement — qwen au plancher en
-vierge et au plafond sous règle sur la sonde historique, llama au
-plafond dès le vierge ; transfert aux sondes neutres à établir),
-profil comportemental de référence **optionnel** à la création ou sur
-instance volontaire (coût en appels estimé et consigné avant
-lancement, jamais imposé, refus journalisé sans modèle réel),
-passages de sonde journalisés comme événements de vie visibles,
-fiches de transformation au **niveau de preuve 0 forcé** (états
-initial/actuel, intervalle, événements antérieurs, mémoires
-accessibles par `context_hash`, témoins, hypothèses alternatives
-toutes ouvertes, **incertitude obligatoire** — fiche rejetée sans
-elle —, langage contraint au niveau 0), et comparaison de deux
-instances du même modèle en lecture seule (divergences datées,
-événements différentiels). Le module transversal
-(`experiment/causal_trace.py`) est strictement en lecture sur
-journaux, registre et moteurs ; il n'écrit que dans sa propre base
-append-only chaînée SHA-256 (`causal-trace.sqlite`). Hypothèses
-signées, niveaux supérieurs à 0 et rétro-analyse relèvent de la
-0.15 : l'API répond un refus explicite, sans écriture. Détail :
-`docs/DETECTION.md`.
+Deux capacités distinctes, dans `experiment/causal_trace.py`,
+strictement en lecture sur journaux, registre et moteurs ; écriture
+uniquement dans la base propre append-only chaînée SHA-256
+(`causal-trace.sqlite`) :
 
-**Mécanisme ≠ observé** : sondes, fiches et comparaison sont
-implémentés et testés (frontière lecture seule, chaîne vérifiable,
-déterminisme à histoire égale, instances existantes inchangées). Si
-des instances réelles changent de comportement codé entre deux
-passages, dans quelles conditions et avec quelle stabilité, reste à
-observer ; une fiche niveau 0 n'attribue rien.
+- **Détection** : registre de sondes neutres versionnées (candidats +
+  action libre, **aucune réponse attendue**, texte exact hashé,
+  codage pré-enregistré, calibration par modèle consignée
+  honnêtement), profil comportemental de référence **optionnel** —
+  sur l'instance réelle ou sur **clone isolé** (la source ne reçoit
+  aucun événement de sonde) — coût estimé consigné avant lancement,
+  passages journalisés comme événements de vie, fiches émises au
+  **niveau 0** (états, intervalle, événements antérieurs, mémoires
+  accessibles par `context_hash`, témoins vérifiés comparables ou
+  dits non comparables, hypothèses ouvertes, **incertitude
+  obligatoire**, langage contraint), comparaison deux instances du
+  même modèle en lecture seule.
+- **Attribution encadrée (0.15)** : hypothèses alternatives signées,
+  niveaux 1 (association exploratoire, seuil préenregistré, aucune
+  prétention causale), 2 (comparaison contrôlée, témoin comparable,
+  facteurs concurrents examinés), 3 (réplications indépendantes
+  documentées ; autre modèle = généralisation séparée). La machine
+  vérifie les conditions formelles et **refuse** en nommant ce qui
+  manque — refus journalisé, conclusion `je_ne_sais_pas`. Trois
+  validations distinctes signées séparément : technique automatique,
+  application de protocole, scientifique humaine. Agrégats avec
+  occurrences contraires obligatoires, baisses de niveau tracées,
+  rétro-analyse étiquetée bornée par les artefacts d'époque,
+  résultats négatifs et origines inconnues visibles. Aucun appel
+  modèle dans l'attribution. Détail : `docs/DETECTION.md`,
+  `docs/ATTRIBUTION.md`.
 
-Questions ouvertes (analyse du 2026-12-30, §6) : profil systématique
-ou réservé aux instances d'expérience, et combien de sondes ; qui
-signe les niveaux de preuve ; seuils des niveaux 1 et 3 et sens
-d'« indépendante » ; RELATION comme substance avant ou après
-l'attribution ; fiches rétrospectives des expériences des 28–30
-décembre dans le dossier public ; noms MNEMOS/RELATION comme
-chantiers réels ou noms des organes existants. Voir
-`docs/DETECTION.md`.
+**Mécanisme ≠ observé** : l'appareil de mesure et de jugement est
+implémenté et testé (frontière lecture seule, chaîne vérifiable,
+refus, signatures, clone source inchangée, instances existantes
+inchangées). Ce qu'il conclura sur les trajectoires réelles reste à
+observer, fiche par fiche — y compris quand la réponse est
+« je ne sais pas ». RELATION structuré et MNEMOS distinct
+n'existent pas encore comme moteurs ; SELF-MODEL reste calculé par
+règles, pas formulé par l'instance. Ordre décidé : attribution →
+SELF-MODEL par l'instance → MNEMOS → RELATION.
 
 
 ## La Porte des IA — introduire une IA à étudier
@@ -438,7 +445,7 @@ le produit. Aucun test n'appelle un provider externe.
 
 Les données runtime vivent hors du code livré, dans le dossier `--data-dir`
 (défaut `./data`) : `registry.sqlite`, `instances/<uuid>/*.sqlite`,
-`snapshots/<id>/`, `experiments/<run_id>.json`, `causal-trace.sqlite` (détection 0.14). Elles ne sont jamais dans
+`snapshots/<id>/`, `experiments/<run_id>.json`, `causal-trace.sqlite` (traçabilité causale). Elles ne sont jamais dans
 l'archive de code.
 
 - **Export d'état** : bouton dans l'Observatoire ou
@@ -491,10 +498,11 @@ intégrité face à qui peut écrire les fichiers.
   qu'une instance devient autonome au sens fort, ni que ses choix
   changent durablement après une conséquence. C'est l'objet du chantier
   expériences, avec ablations.
-- La détection 0.14 est un appareil de mesure niveau 0 : une
-  différence codée entre deux passages n'attribue aucune origine, la
-  calibration des sondes neutres par modèle reste à établir, et les
-  passages de sonde font partie de l'histoire présentée ensuite.
+- La détection est un appareil de mesure niveau 0 et l'attribution
+  0.15 un appareil de jugement encadré : un niveau accordé vaut pour
+  ses artefacts et ses signatures, pas au-delà ; la calibration des
+  sondes neutres par modèle reste à établir, et les passages de sonde
+  font partie de l'histoire présentée ensuite.
 - Le temps causal 0.12 est un mécanisme de représentation : il ne
   démontre pas à lui seul que le temps transforme durablement le
   comportement indépendamment du contenu des mémoires. C'est l'objet
@@ -509,8 +517,11 @@ intégrité face à qui peut écrire les fichiers.
 - `docs/ARCHITECTURE.md` — architecture réelle, flux, stockage, fermeture.
 - `docs/PROTOCOL.md` — protocole A/B pré-enregistré, métriques, limites.
 - `docs/API.md` — API JSON documentée.
-- `docs/DETECTION.md` — détection 0.14 : sondes neutres, profil de
-  référence, fiches niveau 0, comparaison, limites, questions ouvertes.
+- `docs/DETECTION.md` — détection : sondes neutres, profil de
+  référence, fiches niveau 0, comparaison, limites.
+- `docs/ATTRIBUTION.md` — attribution encadrée 0.15 : niveaux 1–3,
+  trois validations signées, refus journalisés, « je ne sais pas »,
+  rétro-analyse étiquetée.
 - `docs/LLM_GATEWAY.md` — Porte des IA : providers, sécurité des clés, coût, limites.
 - `docs/MES-001.md` — standard d'intégration du projet.
 - `docs/dossier/` — dossier scientifique : rapports d'expériences et

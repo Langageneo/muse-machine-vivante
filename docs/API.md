@@ -1,4 +1,4 @@
-# API JSON — Observatoire MUSE 0.14 « La détection »
+# API JSON — Observatoire MUSE 0.15 « Attribution encadrée »
 
 Base locale : `http://127.0.0.1:8765` (loopback uniquement, contrôle
 Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
@@ -33,7 +33,7 @@ Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
 
 | Route | Corps | Effet |
 |---|---|---|
-| `POST /api/instances` | `{name, user_id?, model_id?, provider?, model_version?, clock_mode?, demo?, llm?, modulation?, modulation_enabled?, self_snapshot_enabled?, reference_profile?}` | crée une instance (201) ; `llm` introduit une IA ; `reference_profile: true \| {probe_ids?, arm?}` lance le profil de référence optionnel 0.14 (coût consigné avant appels, refus journalisé sans modèle, instance créée quand même) |
+| `POST /api/instances` | `{name, user_id?, model_id?, provider?, model_version?, clock_mode?, demo?, llm?, modulation?, modulation_enabled?, self_snapshot_enabled?, reference_profile?}` | crée une instance (201) ; `llm` introduit une IA ; `reference_profile: true \| {probe_ids?, arm?, protocol_ref?, activated_by?}` lance le profil de référence optionnel (instance réelle) (coût consigné avant appels, refus journalisé sans modèle, instance créée quand même) |
 | `POST /api/instances/<id>/interact` | `{text, actor?}` | interaction journalisée, moteurs alimentés |
 | `POST /api/instances/<id>/remember` | `{kind, content, importance?}` | mémoire persistée (201) |
 | `POST /api/instances/<id>/rule-ranking` | `{query, candidates:[{action_id, description, present_relevance, history_relevance?, risk?, feasibility?, temporal_fit?}], use_history?}` | **classement par règles (pas une IA)** : analyse déterministe, `is_ai_decision: false`, jamais une décision d'instance |
@@ -130,36 +130,45 @@ sans son histoire). `state` expose `autonomy` (compteurs) et
 `self_snapshot` (réglage effectif) ; `export` inclut `free_actions`,
 `self_memories`, `works`, `consequences`.
 
-## Détection causale (0.14) — niveau 0 uniquement
+## Traçabilité causale — détection et attribution encadrée (0.15)
 
 > « Une transformation observée n'est pas encore une transformation
 > expliquée. Une transformation expliquée n'est pas encore une
 > causalité démontrée. » — Parfait, 2026-12-30
+>
+> Si MUSE ne trouve pas la cause, elle répond « Je ne sais pas. »
 
-Lecture (aucun runtime ouvert, instances inchangées, seule la base
-`causal-trace.sqlite` est lue/seedée en définitions) :
+Lecture (aucun runtime ouvert, instances inchangées) :
 
 | Route | Description |
 |---|---|
 | `GET /api/causal/probes` | registre de sondes neutres versionnées (texte exact, hash, codage, calibration) + estimation du profil par défaut |
-| `GET /api/causal/health` | vérification des chaînes de la base causale, comptes par table, tables d'attribution différées |
+| `GET /api/causal/health` | vérification des chaînes de la base causale, comptes par table |
+| `GET /api/causal/overview` | compteurs honnêtes : fiches, rétrospectives, conclusions (non observé / indéterminé / je ne sais pas), origines inconnues, décisions accordées/refusées/baissées |
+| `GET /api/causal/cards` | toutes les fiches du laboratoire, négatifs et origines inconnues inclus |
+| `GET /api/causal/cards/<card_id>` | fiche + niveau courant, hypothèses signées, décisions de niveau, validations |
+| `GET /api/causal/aggregates` | agrégats niveau 1 (occurrences contraires incluses) |
 | `GET /api/causal/instances/<id>/trajectory?limit` | identité initiale/actuelle, ligne de vie, profils, passages, fiches, transformations d'origine non attribuée |
-| `GET /api/causal/instances/<id>/cards` | fiches niveau 0 de l'instance |
-| `GET /api/causal/cards/<card_id>` | une fiche complète (incertitude et hypothèses ouvertes incluses) |
+| `GET /api/causal/instances/<id>/cards` | fiches de l'instance |
 | `GET /api/causal/instances/<id>/probe-runs` | passages de sonde conservés, bruts inclus |
-| `GET /api/causal/instances/<id>/reference-profiles` | profils de référence (estimation consignée, statut) |
+| `GET /api/causal/instances/<id>/reference-profiles` | profils de référence (estimation consignée, statut, `profile_kind`) |
 | `GET /api/causal/instances/<id>/reference-profile/estimate?probe_ids=a,b` | coût estimé avant lancement, sans écriture d'instance |
 | `GET /api/causal/compare?a=<uuid>&b=<uuid>` | deux instances du même modèle côte à côte ; modèles différents refusés (400) |
 
-Écritures explicites de détection seulement :
+Écritures explicites seulement :
 
 | Route | Corps | Effet |
 |---|---|---|
-| `POST /api/causal/instances/<id>/reference-profile` | `{probe_ids?, arm?}` | profil optionnel : estimation consignée avant appels, passages sérialisés journalisés comme événements de vie ; 201, ou 409 refus journalisé sans modèle réel |
-| `POST /api/causal/instances/<id>/probe-runs` | `{probe_id, arm?}` | un passage de sonde neutre journalisé ; 201, ou erreur LLM typée avec `probe_run` conservé |
-| `POST /api/causal/instances/<id>/cards` | `{probe_run_id, reference_profile_id?, reference_run_id?, uncertainty?, witness_instance_ids?, proof_level?}` | fiche niveau 0 (201) ; `proof_level` autre que 0 rejeté, `uncertainty` vide rejetée, sans `uncertainty` une incertitude explicite par défaut est consignée |
-| `POST /api/causal/cards/<card_id>/hypotheses` | — | **409 `attribution_not_in_0_14`** : hypothèses signées différées à la 0.15, aucune écriture |
-| `POST /api/causal/cards/<card_id>/level` | — | **409 `attribution_not_in_0_14`** : niveaux supérieurs à 0 différés à la 0.15, aucune écriture |
+| `POST /api/causal/instances/<id>/reference-profile` | `{probe_ids?, arm?, profile_kind?, protocol_ref?, activated_by?}` | profil optionnel réel ou `clone_isole` (source jamais ouverte, sondes sur le clone) ; estimation consignée avant appels ; 201, ou 409 refus journalisé sans modèle réel |
+| `POST /api/causal/instances/<id>/probe-runs` | `{probe_id, arm?, protocol_ref?}` | un passage de sonde neutre journalisé ; 201, ou erreur LLM typée avec `probe_run` conservé |
+| `POST /api/causal/instances/<id>/cards` | `{probe_run_id, reference_profile_id?, reference_run_id?, uncertainty?, witness_instance_ids?, protocol_ref?, conclusion?, searched?}` | fiche émise au niveau 0 (201) ; témoins vérifiés comparables ou dits non comparables ; `uncertainty` vide rejetée |
+| `POST /api/causal/cards/<card_id>/hypotheses` | `{statement, status?, basis?, signed_by, uncertainty}` | hypothèse alternative signée, append-only (201) |
+| `POST /api/causal/cards/<card_id>/validations` | `{kind, checks?, verdict, signed_by, statement, uncertainty}` | une des trois validations signées séparément (201) ; rôle incompatible rejeté |
+| `POST /api/causal/cards/<card_id>/technical-validation` | `{}` | validation technique automatique signée `machine` (201) |
+| `POST /api/causal/cards/<card_id>/level` | `{requested_level, evidence?, validation_ids?, statement, uncertainty, signed_by}` | demande de niveau 1–3 : **201 accordée ou 409 refusée**, décision journalisée et rendue dans les deux cas |
+| `POST /api/causal/cards/<card_id>/lower-level` | `{to_level, reason, signed_by, uncertainty}` | baisse de niveau tracée (201) |
+| `POST /api/causal/aggregates` | `{pattern, threshold, occurrences, contrary_occurrences, statistics, conclusion?, uncertainty, signed_by}` | agrégat niveau 1 exploratoire (201) ; contraires obligatoires |
+| `POST /api/causal/retro-cards` | `{source_experiment, source_artifacts, reference_kind, limits, behavior, initial_state, current_state, conclusion, uncertainty, ...}` | fiche rétrospective étiquetée niveau 0 (201) |
 
-Détail du mécanisme, des limites et des questions ouvertes :
-`docs/DETECTION.md`.
+Détail : `docs/DETECTION.md` (détection) et `docs/ATTRIBUTION.md`
+(attribution encadrée, niveaux, signatures, « je ne sais pas »).

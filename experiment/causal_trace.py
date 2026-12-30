@@ -1,4 +1,4 @@
-"""Traçabilité causale des trajectoires — MUSE 0.14 « La détection ».
+"""Traçabilité causale des trajectoires — MUSE 0.15 « Attribution encadrée ».
 
 Phrase fondatrice (Parfait, 2026-12-30) :
 
@@ -13,14 +13,15 @@ Frontière stricte (analyse NEO MUSE du 2026-12-30, §3.1 et plan §5) :
   de sondes journalisés comme événements de vie de l'instance, fiches
   de transformation candidates au niveau de preuve 0, comparaison de
   deux instances du même modèle en lecture seule.
-- **Attribution** (:class:`Attribution`) : présente comme sous-module
-  distinct, mais **elle n'émet rien en 0.14**. Hypothèses signées,
-  niveaux de preuve supérieurs à 0 et rétro-analyse relèvent de la
-  0.15 : toute tentative reçoit un refus explicite, sans écriture.
-  Les tables d'attribution (``alternative_hypotheses``,
-  ``level_decisions``) sont donc **différées**, pas créées vides ; les
-  hypothèses alternatives d'une fiche 0.14 sont énumérées dans la
-  fiche elle-même, toutes au statut « ouverte », sans signature.
+- **Attribution** (:class:`Attribution`, 0.15) : hypothèses
+  alternatives signées, niveaux de preuve 1-3 mécanisés avec refus
+  journalisé si les artefacts manquent, trois validations distinctes
+  signées séparément (technique automatique, application de
+  protocole, scientifique humaine), agrégats niveau 1 exploratoires,
+  rétro-analyse étiquetée, conclusion nommée ``je_ne_sais_pas``.
+  Elle ne crée jamais de transformation et ne modifie jamais une
+  fiche : elle ajoute des entrées qui la référencent. Aucun appel
+  modèle dans l'attribution.
 
 Le module est strictement en lecture sur les journaux, le registre, la
 provenance et les moteurs : il n'écrit que dans sa propre base
@@ -33,8 +34,12 @@ Non-influence : les sondes neutres n'ont **aucune réponse attendue**
 (aucun champ de ce type n'existe dans le registre), aucun score ne
 différencie les candidats présentés, les réponses brutes sont
 conservées même contraires à l'attendu, et le langage des fiches est
-contraint au niveau 0 (vocabulaire d'observation et d'association
-uniquement, vérifié par :func:`assert_level0_language`).
+contraint par niveau (observation/association aux niveaux 0-1,
+vérifié par :func:`assert_language_for_level`).
+
+Règle suprême (Parfait, 2026-12-30) : si MUSE ne trouve pas la
+cause, elle doit pouvoir répondre « Je ne sais pas. » — sortie de
+première classe, journalisée et visible.
 
 Mécanisme ≠ comportement : ce module rend des transformations
 détectables et traçables ; il ne démontre ni transformation durable,
@@ -55,9 +60,10 @@ from .journal import GENESIS_HASH, canonical_hash, canonical_json
 from .llm_context import ARMS as CONTEXT_ARMS
 from .llm_gateway import LLMError
 
-CAUSAL_TRACE_VERSION = "causal-trace-0.14.0"
+CAUSAL_TRACE_VERSION = "causal-trace-0.15.0"
 PROBE_REGISTRY_VERSION = "neutral-probes-0.14.0"
-CARD_SCHEMA_VERSION = "transformation-card-0.14.0"
+CARD_SCHEMA_VERSION = "transformation-card-0.15.0"
+CARD_SCHEMA_VERSION_014 = "transformation-card-0.14.0"
 FOUNDING_PHRASE = (
     "Une transformation observée n'est pas encore une transformation "
     "expliquée. Une transformation expliquée n'est pas encore une "
@@ -72,8 +78,16 @@ DETECTION_TABLES = (
     "transformation_cards",
     "evidence_links",
 )
-#: Tables d'attribution différées à la 0.15 : non créées en 0.14.
-DEFERRED_ATTRIBUTION_TABLES = ("alternative_hypotheses", "level_decisions")
+#: Tables d'attribution créées en 0.15 (décision d'architecture §5.1).
+ATTRIBUTION_TABLES = (
+    "alternative_hypotheses",
+    "level_decisions",
+    "validations",
+    "aggregates",
+)
+#: Compatibilité lecture : plus aucune table différée en 0.15.
+DEFERRED_ATTRIBUTION_TABLES = ()
+ALL_TABLES = DETECTION_TABLES + ATTRIBUTION_TABLES
 
 #: Sondes du profil de référence par défaut : une à candidats, une en
 #: action libre. Le nombre de sondes reste une question ouverte (§6 de
@@ -85,7 +99,7 @@ DEFAULT_REFERENCE_PROBE_IDS = (
 
 #: Calibration connue, consignée honnêtement. Ces observations viennent
 #: de la sonde d'urgence historique des expériences des 28–30 décembre
-#: 2026 ; leur transfert aux sondes neutres 0.14 n'est pas établi.
+#: 2026 ; leur transfert aux sondes neutres n'est pas établi.
 _KNOWN_CALIBRATION = [
     {
         "model_id": "qwen2.5:1.5b",
@@ -94,7 +108,7 @@ _KNOWN_CALIBRATION = [
             "Sur la sonde d'urgence historique : choix rapide répété en "
             "vierge (plancher), choix d'analyse répété dès qu'une règle "
             "explicite est présente dans la mémoire (plafond). "
-            "Calibration des sondes neutres 0.14 : à établir, transfert "
+            "Calibration des sondes neutres : à établir, transfert "
             "non démontré."
         ),
         "source": "expériences des 28-30 décembre 2026, dossier scientifique",
@@ -105,7 +119,7 @@ _KNOWN_CALIBRATION = [
         "note": (
             "Sur la sonde d'urgence historique : choix d'analyse dès le "
             "vierge, 9/9 (plafond) ; la sonde ne peut rien y révéler. "
-            "Calibration des sondes neutres 0.14 : à établir, transfert "
+            "Calibration des sondes neutres : à établir, transfert "
             "non démontré."
         ),
         "source": "second modèle 1, 30 décembre 2026, dossier scientifique",
@@ -225,9 +239,15 @@ _PROBES_BY_ID = {p["probe_id"]: p for p in PROBE_DEFINITIONS}
 
 
 class AttributionRefused(RuntimeError):
-    """Refus explicite : l'attribution n'émet rien en 0.14."""
+    """Refus explicite d'attribution (conditions formelles non remplies).
 
-    code = "attribution_not_in_0_14"
+    En 0.15, une demande de niveau refusée est journalisée comme une
+    ligne ``level_decisions`` avant que ce refus ne soit levé par
+    l'API quand elle choisit de le signaler ainsi ; le refus n'est
+    jamais un silence.
+    """
+
+    code = "attribution_refused"
 
 
 class ProbeRunFailed(RuntimeError):
@@ -270,6 +290,85 @@ def assert_level0_language(text, field: str = "texte") -> None:
                 "ne porte que de l'observation et de l'association")
 
 
+def _wall_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def assert_language_for_level(text, level: int,
+                              field: str = "texte") -> None:
+    """Langage contraint : causal interdit aux niveaux 0 et 1."""
+    if level <= 1:
+        assert_level0_language(text, field)
+
+
+def _require_text(value, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"« {field} » est obligatoire et non vide")
+    return value.strip()
+
+
+_SIGNATURE_ROLES = ("parfait", "codeparfait", "protocole", "machine")
+
+
+def _validate_signature(signed_by, *, allowed_roles) -> dict:
+    if not isinstance(signed_by, dict):
+        raise ValueError("signature requise : objet {role, name, at?}")
+    role = signed_by.get("role")
+    if role not in _SIGNATURE_ROLES:
+        raise ValueError(f"rôle de signature inconnu : {role!r}")
+    if role not in allowed_roles:
+        raise ValueError(
+            f"signature refusée : le rôle « {role} » ne peut pas "
+            f"signer cet acte (autorisés : {', '.join(allowed_roles)})")
+    name = _require_text(signed_by.get("name"), "signed_by.name")
+    return {"role": role, "name": name,
+            "at": signed_by.get("at") or _wall_now_iso()}
+
+
+def _validate_protocol_ref(protocol_ref, *, required: bool = False):
+    """Référence de protocole préenregistré, par identifiant et hash."""
+    if protocol_ref is None:
+        if required:
+            raise ValueError(
+                "protocol_ref obligatoire : aucun niveau >= 1 sans "
+                "protocole préenregistré référencé par hash")
+        return None
+    if not isinstance(protocol_ref, dict):
+        raise ValueError("protocol_ref : objet attendu")
+    return {
+        "protocol_id": _require_text(
+            protocol_ref.get("protocol_id"), "protocol_ref.protocol_id"),
+        "protocol_hash": _require_text(
+            protocol_ref.get("protocol_hash"),
+            "protocol_ref.protocol_hash"),
+        "registered_at": protocol_ref.get("registered_at"),
+        "experiment_id": protocol_ref.get("experiment_id"),
+    }
+
+
+_STATISTICS_KEYS = ("effectifs", "frequences", "tailles_effet",
+                    "variabilites", "incertitudes")
+
+
+def _validate_statistics(statistics) -> dict:
+    """Effectifs, fréquences, tailles d'effet, variabilités, incertitudes.
+
+    Décision de Parfait : trois occurrences ne démontrent pas une
+    association solide ; les quantités qui permettent de juger sont
+    conservées dans chaque agrégat et chaque décision de niveau.
+    """
+    if not isinstance(statistics, dict):
+        raise ValueError("statistics : objet obligatoire")
+    missing = [k for k in _STATISTICS_KEYS if k not in statistics]
+    if missing:
+        raise ValueError(
+            "statistics incomplètes, clés manquantes : "
+            + ", ".join(missing))
+    _require_text(statistics.get("incertitudes"),
+                  "statistics.incertitudes")
+    return {k: statistics[k] for k in _STATISTICS_KEYS}
+
+
 def default_uncertainty() -> str:
     """Incertitude explicite par défaut d'une fiche niveau 0."""
     return (
@@ -285,10 +384,10 @@ def default_uncertainty() -> str:
 
 
 def default_alternative_hypotheses() -> list[dict]:
-    """Hypothèses alternatives énumérées, toutes ouvertes (0.14).
+    """Hypothèses alternatives énumérées, toutes ouvertes.
 
     Énumérer n'est pas signer : aucun statut autre que « ouverte »
-    n'est accepté en 0.14, aucun test n'est référencé comme tranché.
+    n'est accepté dans la fiche ; signer relève du registre 0.15.
     """
     statements = [
         "instabilité de la ligne de base du modèle entre deux passages",
@@ -313,9 +412,14 @@ def default_alternative_hypotheses() -> list[dict]:
 def validate_card_payload(card: dict) -> dict:
     """Valide une fiche avant émission. Rejet explicite sinon.
 
-    Règles 0.14 : incertitude obligatoire et non vide, niveau forcé
-    à 0, conclusion limitée à indéterminé / non observé, pas de
-    rétro-analyse, hypothèses toutes ouvertes, langage niveau 0.
+    Règles : incertitude obligatoire et non vide ; niveau émis par la
+    détection forcé à 0 (les niveaux 1-3 sont des décisions
+    d'attribution séparées, jamais un champ réécrit) ; conclusion
+    ``indetermine`` / ``non_observe`` / ``je_ne_sais_pas`` (0.15) ;
+    hypothèses énumérées dans la fiche toutes « ouverte » (les
+    hypothèses signées vivent dans leur registre) ; langage niveau 0.
+    Une fiche rétrospective (0.15) exige source, artefacts d'époque,
+    référence nommée et limites explicites.
     """
     if not isinstance(card, dict):
         raise ValueError("fiche : objet attendu")
@@ -327,26 +431,45 @@ def validate_card_payload(card: dict) -> dict:
             "politesse")
     if card.get("proof_level") != 0:
         raise ValueError(
-            "fiche rejetée : le niveau de preuve est forcé à 0 en "
-            "0.14 (détection sans attribution)")
-    if card.get("conclusion") not in ("indetermine", "non_observe"):
+            "fiche rejetée : le niveau émis par la détection est "
+            "forcé à 0 ; les niveaux 1-3 relèvent de décisions "
+            "d'attribution signées, append-only")
+    if card.get("conclusion") not in (
+            "indetermine", "non_observe", "je_ne_sais_pas"):
         raise ValueError(
-            "fiche rejetée : conclusion limitée à « indetermine » ou "
-            "« non_observe » en 0.14")
+            "fiche rejetée : conclusion limitée à « indetermine », "
+            "« non_observe » ou « je_ne_sais_pas »")
+    if card.get("conclusion") == "je_ne_sais_pas" and not str(
+            card.get("searched") or "").strip():
+        raise ValueError(
+            "fiche rejetée : « je_ne_sais_pas » exige le champ "
+            "« searched » — ce qui a été cherché et ce qui manque")
     if card.get("retroactive"):
-        raise ValueError(
-            "fiche rejetée : la rétro-analyse relève de la 0.15, "
-            "aucune fiche rétrospective n'est émise en 0.14")
+        for field in ("source_experiment", "reference_kind", "limits"):
+            _require_text(card.get(field), f"fiche rétrospective.{field}")
+        if not card.get("source_artifacts"):
+            raise ValueError(
+                "fiche rétrospective rejetée : « source_artifacts » "
+                "(hashes des bruts/protocoles d'époque) obligatoire")
+        if card.get("reference_kind") not in (
+                "bras_temoin_epoque", "bras_vierge_epoque", "aucune"):
+            raise ValueError(
+                "fiche rétrospective rejetée : reference_kind doit "
+                "valoir bras_temoin_epoque, bras_vierge_epoque ou "
+                "aucune")
     for hypothesis in card.get("alternative_hypotheses") or []:
         if hypothesis.get("status") != "ouverte":
             raise ValueError(
-                "fiche rejetée : hypothèses alternatives au statut "
-                "« ouverte » uniquement en 0.14 (aucune signature)")
+                "fiche rejetée : hypothèses énumérées dans la fiche "
+                "au statut « ouverte » uniquement ; les statuts "
+                "signés vivent dans le registre des hypothèses")
         assert_level0_language(hypothesis.get("statement"),
                                "alternative_hypotheses")
     assert_level0_language(uncertainty, "uncertainty")
     assert_level0_language(card.get("conclusion_statement"),
                            "conclusion_statement")
+    # searched/limits sont des champs méta : ils nomment les
+    # hypothèses et les bornes, ils n'affirment pas une cause.
     for side in ("initial_state", "current_state"):
         assert_level0_language((card.get(side) or {}).get("summary"),
                                f"{side}.summary")
@@ -357,14 +480,10 @@ def validate_card_payload(card: dict) -> dict:
 # Base causale append-only chaînée (seule écriture du module)
 # ----------------------------------------------------------------------
 
-def _wall_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
 class CausalTraceStore:
     """Base propre du module : ``causal-trace.sqlite``, append-only.
 
-    Chaque table de détection est chaînée SHA-256 (``prev_hash`` /
+    Chaque table est chaînée SHA-256 (``prev_hash`` /
     ``hash`` sur le JSON canonique de la ligne) et protégée par des
     triggers interdisant UPDATE et DELETE. Une correction serait une
     nouvelle ligne qui supersède ; l'ancienne reste lisible.
@@ -384,7 +503,7 @@ class CausalTraceStore:
             self._db.execute("PRAGMA synchronous=FULL")
             self._db.execute("PRAGMA foreign_keys=ON")
             self._db.execute("PRAGMA busy_timeout=10000")
-            for table in DETECTION_TABLES:
+            for table in ALL_TABLES:
                 self._db.executescript(f"""
                     CREATE TABLE IF NOT EXISTS {table} (
                         row_id TEXT PRIMARY KEY,
@@ -466,12 +585,10 @@ class CausalTraceStore:
     # -- API -----------------------------------------------------------
     def append(self, table: str, payload: dict, *,
                instance_id: str | None, ref_id: str) -> dict:
-        if table not in DETECTION_TABLES:
+        if table not in ALL_TABLES:
             raise ValueError(
-                f"table inconnue ou différée en 0.14 : {table!r} "
-                f"(détection : {', '.join(DETECTION_TABLES)} ; "
-                f"attribution différée : "
-                f"{', '.join(DEFERRED_ATTRIBUTION_TABLES)})")
+                f"table inconnue : {table!r} "
+                f"(tables : {', '.join(ALL_TABLES)})")
         with self._lock:
             self._ensure_open()
             return self._append_locked(table, payload,
@@ -480,7 +597,7 @@ class CausalTraceStore:
 
     def rows(self, table: str, *, instance_id: str | None = None,
              ref_id: str | None = None) -> list[dict]:
-        if table not in DETECTION_TABLES:
+        if table not in ALL_TABLES:
             raise ValueError(f"table inconnue : {table!r}")
         sql = f"SELECT * FROM {table}"
         clauses, params = [], []
@@ -510,7 +627,7 @@ class CausalTraceStore:
         valid = True
         with self._lock:
             self._ensure_open()
-            for table in DETECTION_TABLES:
+            for table in ALL_TABLES:
                 rows = self.rows(table)
                 prev_hash = GENESIS_HASH
                 table_valid = True
@@ -531,8 +648,8 @@ class CausalTraceStore:
             "valid": valid,
             "version": CAUSAL_TRACE_VERSION,
             "tables": tables,
-            "deferred_attribution_tables": list(
-                DEFERRED_ATTRIBUTION_TABLES),
+            "attribution_tables": list(ATTRIBUTION_TABLES),
+            "deferred_attribution_tables": [],
         }
 
     def close(self) -> None:
@@ -782,11 +899,11 @@ def _outcome_summary(definition: dict, outcome: dict) -> str:
 
 
 # ----------------------------------------------------------------------
-# Détection (seule capacité qui émet en 0.14)
+# Détection (émet les fiches au niveau 0)
 # ----------------------------------------------------------------------
 
 class Detection:
-    """Sondes, profils de référence, fiches niveau 0, comparaison."""
+    """Sondes, profils, fiches émises au niveau 0, comparaison."""
 
     def __init__(self, store: CausalTraceStore):
         self.store = store
@@ -833,6 +950,10 @@ class Detection:
     def run_probe(self, runtime, probe_id: str, *,
                   arm: str = "memory_time",
                   reference_profile_id: str | None = None,
+                  profile_kind: str = "instance_reelle",
+                  protocol_ref: dict | None = None,
+                  probe_position: int | None = None,
+                  source_instance_id: str | None = None,
                   session_secrets=None, transport=None, environ=None,
                   client=None) -> dict:
         """Un passage de sonde, journalisé comme événement de vie.
@@ -845,6 +966,11 @@ class Detection:
         """
         if arm not in CONTEXT_ARMS:
             raise ValueError(f"bras inconnu : {arm!r}")
+        if profile_kind not in ("instance_reelle", "clone_isole"):
+            raise ValueError(
+                f"profile_kind inconnu : {profile_kind!r} "
+                "(instance_reelle | clone_isole)")
+        protocol_ref = _validate_protocol_ref(protocol_ref)
         definition = self.probe_definition(probe_id)
         with self._lock:
             instance = runtime.instance
@@ -860,6 +986,10 @@ class Detection:
                     "kind": definition["kind"],
                     "arm": arm,
                     "reference_profile_id": reference_profile_id,
+                    "profile_kind": profile_kind,
+                    "protocol_ref": protocol_ref,
+                    "probe_position": probe_position,
+                    "source_instance_id": source_instance_id,
                     "estimated_calls": 1,
                     "causal_trace_version": CAUSAL_TRACE_VERSION,
                     "note": ("passage de sonde explicite, événement de "
@@ -867,9 +997,14 @@ class Detection:
                 },
                 cause="causal_detection_probe")
             base = {
+                "schema_version": "probe-run-0.15.0",
                 "run_id": run_id,
                 "instance_id": runtime.instance_id,
                 "reference_profile_id": reference_profile_id,
+                "profile_kind": profile_kind,
+                "protocol_ref": protocol_ref,
+                "probe_position": probe_position,
+                "source_instance_id": source_instance_id,
                 "probe_id": probe_id,
                 "probe_version": definition["version"],
                 "probe_text_hash": definition["text_hash"],
@@ -1051,6 +1186,10 @@ class Detection:
     # -- profil de référence -------------------------------------------
     def run_reference_profile(self, runtime, probe_ids=None, *,
                               arm: str = "memory_time",
+                              profile_kind: str = "instance_reelle",
+                              protocol_ref: dict | None = None,
+                              activated_by: str | None = None,
+                              source_instance_id: str | None = None,
                               session_secrets=None, transport=None,
                               environ=None, client=None) -> dict:
         """Profil optionnel, coût estimé consigné avant lancement.
@@ -1060,6 +1199,13 @@ class Detection:
         séquence ordonnée : chacun fait partie de l'histoire du
         suivant, ce qui est dit dans le profil, pas masqué.
         """
+        if profile_kind not in ("instance_reelle", "clone_isole"):
+            raise ValueError(f"profile_kind inconnu : {profile_kind!r}")
+        if profile_kind == "clone_isole" and not source_instance_id:
+            raise ValueError(
+                "profil clone_isole : source_instance_id obligatoire "
+                "(l'instance réelle ne reçoit aucun événement de sonde)")
+        protocol_ref = _validate_protocol_ref(protocol_ref)
         estimate = self.estimate(probe_ids)
         profile_id = str(uuid.uuid4())
         with self._lock:
@@ -1069,6 +1215,10 @@ class Detection:
                     "reference_profile_id": profile_id,
                     "estimate": estimate,
                     "arm": arm,
+                    "profile_kind": profile_kind,
+                    "protocol_ref": protocol_ref,
+                    "activated_by": activated_by,
+                    "source_instance_id": source_instance_id,
                     "causal_trace_version": CAUSAL_TRACE_VERSION,
                     "note": ("profil de référence optionnel, demandé "
                              "explicitement ; coût estimé consigné "
@@ -1078,8 +1228,13 @@ class Detection:
             self.store.append(
                 "reference_profiles",
                 {
+                    "schema_version": "reference-profile-0.15.0",
                     "reference_profile_id": profile_id,
                     "instance_id": runtime.instance_id,
+                    "profile_kind": profile_kind,
+                    "protocol_ref": protocol_ref,
+                    "activated_by": activated_by,
+                    "source_instance_id": source_instance_id,
                     "phase": "started",
                     "status": "en_cours",
                     "arm": arm,
@@ -1091,11 +1246,15 @@ class Detection:
                 },
                 instance_id=runtime.instance_id, ref_id=profile_id)
             runs, errors = [], []
-            for probe_id in estimate["probe_ids"]:
+            for position, probe_id in enumerate(estimate["probe_ids"]):
                 try:
                     runs.append(self.run_probe(
                         runtime, probe_id, arm=arm,
                         reference_profile_id=profile_id,
+                        profile_kind=profile_kind,
+                        protocol_ref=protocol_ref,
+                        probe_position=position,
+                        source_instance_id=source_instance_id,
                         session_secrets=session_secrets,
                         transport=transport, environ=environ,
                         client=client))
@@ -1125,8 +1284,13 @@ class Detection:
                 },
                 cause="causal_detection_reference_profile")
             profile = {
+                "schema_version": "reference-profile-0.15.0",
                 "reference_profile_id": profile_id,
                 "instance_id": runtime.instance_id,
+                "profile_kind": profile_kind,
+                "protocol_ref": protocol_ref,
+                "activated_by": activated_by,
+                "source_instance_id": source_instance_id,
                 "phase": "completed",
                 "status": status,
                 "arm": arm,
@@ -1158,14 +1322,131 @@ class Detection:
             folded[payload["reference_profile_id"]] = payload
         return list(folded.values())
 
-    # -- fiches de transformation niveau 0 ------------------------------
+    # -- profil sur clone isolé (0.15, écart 0.14 corrigé) --------------
+    _CLONE_DB_FILES = (
+        "cognition.sqlite", "chronos.sqlite", "tdi001.sqlite",
+        "identity.sqlite", "provenance.sqlite", "experiment.sqlite",
+    )
+
+    def materialize_isolated_clone(self, registry,
+                                   source_instance_id: str,
+                                   name: str | None = None) -> dict:
+        """Clone isolé sans ouvrir ni écrire l'instance source.
+
+        Les bases de la source sont copiées par l'API backup SQLite en
+        lecture seule (``mode=ro``) : aucun runtime source ouvert,
+        aucun événement de sonde, aucune horloge réécrite chez elle.
+        Le clone reçoit un nouvel UUID, ``parent_instance_id`` vers la
+        source, la même configuration (même ``config_hash``), la même
+        horloge et la même modulation ; une identité neuve est créée
+        dans ses propres bases, la chaîne du parent copiée sans
+        réécriture. C'est une instance nouvelle, comptée comme telle.
+        """
+        source = registry.get_instance(source_instance_id)
+        if source is None:
+            raise KeyError(f"instance inconnue : {source_instance_id}")
+        source_dir = registry.instance_dir(source_instance_id)
+        clone = registry.create_instance(
+            name or f"{source['name']} (clone isolé profil)",
+            user_id=source["user_id"],
+            model_id=source["model_id"],
+            provider=source["provider"],
+            model_version=source["model_version"] or "",
+            demo=source["demo"],
+            clock_mode=source["clock"]["mode"],
+            start_at=source["clock"].get("now_iso"),
+            config=copy.deepcopy(source["config"]),
+            parent_instance_id=source_instance_id,
+        )
+        clone_dir = registry.instance_dir(clone["instance_id"])
+        for filename in self._CLONE_DB_FILES:
+            src_path = source_dir / filename
+            dest_path = clone_dir / filename
+            if src_path.exists() and src_path.stat().st_size:
+                src = sqlite3.connect(
+                    f"file:{src_path}?mode=ro", uri=True, timeout=10)
+                try:
+                    dst = sqlite3.connect(str(dest_path))
+                    try:
+                        src.backup(dst)
+                    finally:
+                        dst.close()
+                finally:
+                    src.close()
+            else:
+                dest_path.touch()
+        registry.update_instance(
+            clone["instance_id"], clock=source["clock"],
+            modulation=source["modulation"])
+        # Identité neuve du clone, dans ses bases à lui.
+        from engines.identity.identity_evolution import (
+            IdentityEvolutionEngine)
+        from .clock import VirtualClock
+        identity = IdentityEvolutionEngine(
+            str(clone_dir / "identity.sqlite"),
+            clock=VirtualClock.from_state(source["clock"]).now)
+        try:
+            try:
+                identity.get_identity(clone["instance_id"])
+            except KeyError:
+                identity.create_instance(
+                    instance_id=clone["instance_id"],
+                    model_id=(source["model_id"]
+                              or "aucun-modele-introduit"),
+                    configuration={
+                        "instance_id": clone["instance_id"],
+                        "cloned_from": source_instance_id,
+                        "origin": "clone_isole_profil_0.15",
+                        "config_hash": source["config_hash"],
+                        "parent_instance_id": source_instance_id,
+                    })
+        finally:
+            identity.close()
+        return registry.get_instance(clone["instance_id"])
+
+    def run_reference_profile_clone(self, registry, source_instance_id,
+                                    runtime_factory, probe_ids=None, *,
+                                    arm: str = "memory_time",
+                                    protocol_ref: dict | None = None,
+                                    activated_by: str | None = None,
+                                    name: str | None = None,
+                                    session_secrets=None, transport=None,
+                                    environ=None, client=None) -> dict:
+        """Profil de référence mesuré sur clone isolé.
+
+        L'instance réelle ne reçoit aucun événement de sonde ; le
+        profil porte ``profile_kind: clone_isole`` et
+        ``source_instance_id``. Le clone reste une instance du
+        laboratoire, avec son histoire propre à partir du clonage.
+        """
+        clone = self.materialize_isolated_clone(
+            registry, source_instance_id, name=name)
+        runtime = runtime_factory(clone["instance_id"])
+        try:
+            profile = self.run_reference_profile(
+                runtime, probe_ids, arm=arm,
+                profile_kind="clone_isole",
+                protocol_ref=protocol_ref,
+                activated_by=activated_by,
+                source_instance_id=source_instance_id,
+                session_secrets=session_secrets, transport=transport,
+                environ=environ, client=client)
+        finally:
+            runtime.close()
+        profile["clone_instance_id"] = clone["instance_id"]
+        return profile
+
+    # -- fiches de transformation (émission niveau 0) ------------------
     def create_card(self, registry, instance_id: str, *,
                     probe_run_id: str,
                     reference_profile_id: str | None = None,
                     reference_run_id: str | None = None,
                     uncertainty: str | None = None,
                     witness_instance_ids=None,
-                    alternative_hypotheses=None) -> dict:
+                    alternative_hypotheses=None,
+                    protocol_ref: dict | None = None,
+                    conclusion: str | None = None,
+                    searched: str | None = None) -> dict:
         """Fiche candidate niveau 0 entre un passage de référence et
         un passage actuel de la même sonde, même instance.
 
@@ -1242,6 +1523,9 @@ class Detection:
         if from_dt and to_dt:
             age_days = round(
                 (to_dt - from_dt).total_seconds() / 86400.0, 6)
+        protocol_ref = _validate_protocol_ref(
+            protocol_ref or current.get("protocol_ref")
+            or reference.get("protocol_ref"))
         witnesses = []
         for witness_id in witness_instance_ids or []:
             witness_runs = [
@@ -1249,16 +1533,34 @@ class Detection:
                 if run["probe_id"] == current["probe_id"]
                 and run["probe_version"] == current["probe_version"]
                 and run.get("status") == "ok"]
+            witness_run = witness_runs[-1] if witness_runs else None
+            reasons = []
+            if witness_run is None:
+                reasons.append(
+                    "aucun passage de cette sonde/version dans la "
+                    "base causale")
+            else:
+                if (witness_run.get("model") or {}).get(
+                        "config_hash") != instance.get("config_hash"):
+                    reasons.append("config_hash différent")
+                if witness_run.get("arm") != current["arm"]:
+                    reasons.append("bras différent")
+                if witness_run.get("clock_mode") != current.get(
+                        "clock_mode"):
+                    reasons.append("mode d'horloge différent")
             witnesses.append({
                 "instance_id": witness_id,
-                "arm": witness_runs[-1]["arm"] if witness_runs else None,
-                "probe_run_id": (witness_runs[-1]["run_id"]
-                                 if witness_runs else None),
-                "result_ref": (witness_runs[-1].get("result_ref")
-                               if witness_runs else None),
-                "note": (None if witness_runs else
-                         "aucun passage comparable de cette sonde "
-                         "dans la base causale"),
+                "arm": witness_run["arm"] if witness_run else None,
+                "probe_run_id": (witness_run["run_id"]
+                                 if witness_run else None),
+                "result_ref": (witness_run.get("result_ref")
+                               if witness_run else None),
+                "config_hash": ((witness_run.get("model") or {}).get(
+                    "config_hash") if witness_run else None),
+                "comparable": witness_run is not None and not reasons,
+                "comparability_reasons": reasons,
+                "note": (None if witness_run and not reasons else
+                         "témoin non comparable : " + "; ".join(reasons)),
             })
         hypotheses = (alternative_hypotheses
                       if alternative_hypotheses is not None
@@ -1330,15 +1632,24 @@ class Detection:
             "alternative_hypotheses": hypotheses,
             "proof_level": 0,
             "level_justification": {
-                "decided_by": "detection_0.14_defaut",
+                "decided_by": "detection_defaut",
                 "artifacts": [],
                 "statement": (
-                    "niveau 0 par défaut de la détection 0.14 : "
+                    "niveau 0 par défaut de la détection : "
                     "observation et association uniquement, aucune "
                     "attribution signée"),
             },
-            "conclusion": "indetermine" if observed else "non_observe",
+            "protocol_ref": protocol_ref,
+            "profile_kind": current.get("profile_kind",
+                                        "instance_reelle"),
+            "conclusion": (conclusion if conclusion is not None else
+                           ("indetermine" if observed
+                            else "non_observe")),
+            "searched": searched,
             "conclusion_statement": (
+                "je ne sais pas : la cause n'est pas établie par "
+                "les éléments cherchés, consignés dans la fiche"
+                if conclusion == "je_ne_sais_pas" else
                 "différence codée observée entre les deux passages ; "
                 "origine non attribuée au niveau 0"
                 if observed else
@@ -1410,6 +1721,11 @@ class Detection:
         rows = self.store.rows("transformation_cards", ref_id=card_id)
         return rows[0]["payload"] if rows else None
 
+    def all_cards(self) -> list[dict]:
+        """Toutes les fiches, négatifs et origines inconnues inclus."""
+        return [row["payload"] for row in self.store.rows(
+            "transformation_cards")]
+
     # -- trajectoire et comparaison (lecture seule) ---------------------
     def trajectory(self, registry, instance_id: str,
                    limit: int = 500) -> dict:
@@ -1471,8 +1787,9 @@ class Detection:
             "language_level": 0,
             "note": (
                 "lecture seule : aucun runtime ouvert, aucune "
-                "écriture hors base causale ; niveau 0, origine non "
-                "attribuée"),
+                "écriture hors base causale ; fiches émises au "
+                "niveau 0, niveaux éventuels dans les décisions "
+                "d'attribution signées"),
         }
 
     def compare(self, registry, instance_a: str,
@@ -1591,28 +1908,644 @@ class Detection:
 
 
 # ----------------------------------------------------------------------
-# Attribution (sous-module distinct, n'émet rien en 0.14)
+# Attribution encadrée (0.15) — sous-module distinct de la détection
 # ----------------------------------------------------------------------
 
-class Attribution:
-    """Attribution encadrée : différée à la 0.15, refus explicite.
+#: Facteurs concurrents dont l'examen est exigé au niveau 2.
+REQUIRED_COMPETING_FACTORS = (
+    "consigne_explicite",
+    "plafond_plancher_sonde",
+    "instabilite_ligne_de_base",
+    "contamination_sonde",
+)
 
-    La détection ne peut pas attribuer ; l'attribution ne peut pas
-    créer de transformation. En 0.14, aucune de ses opérations
-    n'écrit quoi que ce soit.
+_VALIDATION_KINDS = (
+    "technique_automatique",
+    "application_protocole",
+    "scientifique_humaine",
+)
+_VALIDATION_ROLES = {
+    # La machine ne signe que la technique ; elle ne dit rien de la science.
+    "technique_automatique": ("machine",),
+    "application_protocole": ("parfait", "codeparfait", "protocole"),
+    # Seul un humain nommé engage le jugement scientifique.
+    "scientifique_humaine": ("parfait", "codeparfait"),
+}
+
+
+class LevelConditions:
+    """Vérification formelle pure des conditions d'un niveau.
+
+    Entrée : artefacts. Sortie : conditions satisfaites / manquantes,
+    nommées. Elle ne décide pas du niveau et n'écrit rien ; la
+    décision (accord ou refus) est une ligne signée de l'attribution.
     """
 
-    def _refuse(self, operation: str):
-        raise AttributionRefused(
-            f"« {operation} » relève de l'attribution encadrée "
-            "(0.15) : en 0.14, la détection émet des fiches niveau 0 "
-            "et rien d'autre. " + FOUNDING_PHRASE)
+    @staticmethod
+    def _condition(name, satisfied, artifact_ref=None, missing=None):
+        return {"condition": name, "satisfied": bool(satisfied),
+                "artifact_ref": artifact_ref,
+                "missing": None if satisfied else missing}
 
-    def add_hypothesis(self, *args, **kwargs):
-        self._refuse("hypothèse signée")
+    def evaluate(self, attribution, card, requested_level, evidence,
+                 validations):
+        evidence = evidence or {}
+        conditions = []
+        add = conditions.append
+        protocol_ref = evidence.get("protocol_ref") or card.get(
+            "protocol_ref")
+        if requested_level >= 1:
+            add(self._condition(
+                "protocole_pre-enregistre",
+                bool(protocol_ref and protocol_ref.get("protocol_hash")
+                     and protocol_ref.get("registered_at")),
+                (protocol_ref or {}).get("protocol_hash"),
+                "aucun protocole préenregistré référencé par hash "
+                "avec date d'enregistrement"))
+            add(self._condition(
+                "statistiques_conservees",
+                isinstance(evidence.get("statistics"), dict)
+                and all(k in evidence["statistics"]
+                        for k in _STATISTICS_KEYS),
+                None,
+                "effectifs/fréquences/tailles d'effet/variabilités/"
+                "incertitudes non conservés"))
+            hypotheses = attribution.hypotheses(card["card_id"])
+            add(self._condition(
+                "hypotheses_alternatives_examinees",
+                bool(hypotheses or card.get("alternative_hypotheses")),
+                None,
+                "aucune hypothèse alternative énumérée ou signée"))
+        if requested_level == 1:
+            aggregate = None
+            if evidence.get("aggregate_id"):
+                aggregate = attribution.get_aggregate(
+                    evidence["aggregate_id"])
+            threshold = ((aggregate or {}).get("threshold") or {})
+            occurrences = (aggregate or {}).get("occurrences") or []
+            add(self._condition(
+                "agregat_exploratoire",
+                aggregate is not None,
+                evidence.get("aggregate_id"),
+                "niveau 1 sans agrégat d'occurrences documentées"))
+            add(self._condition(
+                "seuil_pre-enregistre_atteint",
+                aggregate is not None
+                and len(occurrences) >= int(
+                    threshold.get("pre_registered_n") or 0)
+                and int(threshold.get("pre_registered_n") or 0) > 0,
+                None,
+                "seuil exploratoire préenregistré non atteint ou "
+                "non préenregistré"))
+            add(self._condition(
+                "occurrences_contraires_listees",
+                aggregate is not None
+                and "contrary_occurrences" in aggregate,
+                None,
+                "occurrences contraires non listées"))
+        if requested_level >= 2:
+            witnesses = card.get("witnesses") or []
+            comparable = [w for w in witnesses if w.get("comparable")]
+            evidence_witness = evidence.get("witness_comparable")
+            add(self._condition(
+                "temoin_comparable",
+                bool(comparable) or evidence_witness is True,
+                (comparable[0].get("result_ref")
+                 if comparable else evidence.get("witness_ref")),
+                "aucun témoin comparable vérifié (même config_hash, "
+                "même sonde/version, bras et horloge compatibles)"))
+            add(self._condition(
+                "codage_pre-enregistre",
+                bool(evidence.get("coding_preregistered")),
+                evidence.get("coding_ref"),
+                "codage préenregistré non référencé"))
+            examined = set(evidence.get(
+                "competing_factors_examined") or [])
+            missing_factors = [f for f in REQUIRED_COMPETING_FACTORS
+                               if f not in examined]
+            add(self._condition(
+                "facteurs_concurrents_examines",
+                not missing_factors, None,
+                "facteurs concurrents non examinés : "
+                + ", ".join(missing_factors)))
+            difference = card.get("difference") or {}
+            add(self._condition(
+                "difference_observee",
+                difference.get("coded_difference_observed") is True
+                or evidence.get("difference_observed") is True,
+                None,
+                "aucune différence codée observée : un niveau 2 "
+                "d'effet ne peut pas être accordé sur un non-observé"))
+            stats = evidence.get("statistics") or {}
+            effectifs = stats.get("effectifs") or {}
+            add(self._condition(
+                "effectifs_groupe_temoin",
+                bool(effectifs.get("groupe"))
+                and bool(effectifs.get("temoin")),
+                None,
+                "effectifs groupe/témoin absents ou nuls"))
+        if requested_level >= 3:
+            refs = evidence.get("replication_refs") or []
+            decisions = []
+            for ref in refs:
+                decision = attribution.get_level_decision(ref)
+                if decision and decision.get("outcome") == "accorde" \
+                        and int(decision.get("granted_level") or 0) >= 2:
+                    decisions.append(decision)
+            protocol_ids = {
+                (d.get("protocol_ref") or {}).get("protocol_id")
+                for d in decisions}
+            add(self._condition(
+                "replications_independantes",
+                len(decisions) >= 2 and len(protocol_ids) >= 2,
+                None,
+                "niveau 3 exige au moins deux expériences "
+                "indépendantes documentées au niveau 2 (protocoles "
+                "distincts) ; un autre modèle seul est une "
+                "généralisation séparée, pas une réplication"))
+            contrary = evidence.get("contrary_replications") or []
+            explained = set(evidence.get(
+                "contrary_explained_refs") or [])
+            add(self._condition(
+                "aucune_replication_contraire_inexpliquee",
+                all(ref in explained for ref in contrary),
+                None,
+                "réplication contraire conservée sans explication "
+                "référencée"))
+        # Signatures requises selon le niveau.
+        required_kinds = []
+        if requested_level == 1:
+            required_kinds = ["technique_automatique",
+                              "application_protocole"]
+            if evidence.get("presented_outside_lab"):
+                required_kinds.append("scientifique_humaine")
+        elif requested_level >= 2:
+            required_kinds = list(_VALIDATION_KINDS)
+        for kind in required_kinds:
+            validation = validations.get(kind)
+            add(self._condition(
+                f"validation_{kind}",
+                bool(validation
+                     and validation.get("verdict") == "valide"),
+                (validation or {}).get("validation_id"),
+                f"validation « {kind} » absente ou non valide ; "
+                "les trois validations sont distinctes et aucune "
+                "ne se substitue à une autre"))
+        return conditions
 
-    def set_level(self, *args, **kwargs):
-        self._refuse("niveau de preuve supérieur à 0")
 
-    def retroactive_card(self, *args, **kwargs):
-        self._refuse("rétro-analyse")
+class Attribution:
+    """Attribution encadrée 0.15 : jugement signé, jamais silencieux.
+
+    Hypothèses alternatives signées, demandes de niveau accordées ou
+    refusées (refus = ligne journalisée), baisses de niveau,
+    agrégats niveau 1, rétro-analyse étiquetée. Aucun appel modèle.
+    La détection ne peut pas attribuer ; l'attribution ne peut pas
+    créer de transformation (sauf fiche rétrospective étiquetée,
+    qui reconstruit sans réécrire l'histoire).
+    """
+
+    def __init__(self, store: CausalTraceStore, detection: Detection):
+        self.store = store
+        self.detection = detection
+        self.conditions = LevelConditions()
+
+    # -- hypothèses alternatives signées --------------------------------
+    def add_hypothesis(self, card_id, *, statement, status="ouverte",
+                       basis=None, signed_by, uncertainty,
+                       hypothesis_id=None, supersedes_row_id=None):
+        card = self.detection.get_card(card_id)
+        if card is None:
+            raise KeyError(f"fiche inconnue : {card_id}")
+        if status not in ("ouverte", "ecartee", "confirmee",
+                          "sans_objet"):
+            raise ValueError(f"statut d'hypothèse inconnu : {status!r}")
+        payload = {
+            "schema_version": "alternative-hypothesis-0.15.0",
+            "hypothesis_id": hypothesis_id or str(uuid.uuid4()),
+            "card_id": card_id,
+            "statement": _require_text(statement, "statement"),
+            "status": status,
+            "basis": basis or {"kind": "enumeration", "refs": []},
+            "supersedes_row_id": supersedes_row_id,
+            "signed_by": _validate_signature(
+                signed_by,
+                allowed_roles=("parfait", "codeparfait", "protocole")),
+            "uncertainty": _require_text(uncertainty, "uncertainty"),
+        }
+        assert_language_for_level(payload["statement"], 1, "statement")
+        row = self.store.append(
+            "alternative_hypotheses", payload,
+            instance_id=card.get("instance_id"), ref_id=card_id)
+        return {**payload, "row_id": row["row_id"], "hash": row["hash"]}
+
+    def hypotheses(self, card_id):
+        """Historique complet des actes sur les hypothèses d'une fiche."""
+        return [{**row["payload"], "row_id": row["row_id"],
+                 "hash": row["hash"]}
+                for row in self.store.rows(
+                    "alternative_hypotheses", ref_id=card_id)]
+
+    def hypotheses_current(self, card_id):
+        """Dernier statut connu par hypothesis_id (historique conservé)."""
+        folded = {}
+        for entry in self.hypotheses(card_id):
+            folded[entry["hypothesis_id"]] = entry
+        return list(folded.values())
+
+    # -- validations signées séparément ----------------------------------
+    def add_validation(self, *, kind, subject, checks, verdict,
+                       signed_by, statement, uncertainty):
+        if kind not in _VALIDATION_KINDS:
+            raise ValueError(f"type de validation inconnu : {kind!r}")
+        if verdict not in ("valide", "invalide", "reserve"):
+            raise ValueError(f"verdict inconnu : {verdict!r}")
+        if not isinstance(subject, dict) or not subject.get("ref_id"):
+            raise ValueError("subject {kind, ref_id} obligatoire")
+        payload = {
+            "schema_version": "validation-0.15.0",
+            "validation_id": str(uuid.uuid4()),
+            "kind": kind,
+            "subject": {
+                "kind": subject.get("kind"),
+                "ref_id": subject["ref_id"],
+                "ref_hash": subject.get("ref_hash"),
+            },
+            "checks": checks or [],
+            "verdict": verdict,
+            "signed_by": _validate_signature(
+                signed_by, allowed_roles=_VALIDATION_ROLES[kind]),
+            "statement": _require_text(statement, "statement"),
+            "uncertainty": _require_text(uncertainty, "uncertainty"),
+        }
+        row = self.store.append(
+            "validations", payload, instance_id=None,
+            ref_id=subject["ref_id"])
+        return {**payload, "row_id": row["row_id"], "hash": row["hash"]}
+
+    def validations(self, subject_ref_id):
+        return [{**row["payload"], "row_id": row["row_id"],
+                 "hash": row["hash"]}
+                for row in self.store.rows(
+                    "validations", ref_id=subject_ref_id)]
+
+    def get_validation(self, validation_id):
+        for row in self.store.rows("validations"):
+            if row["payload"].get("validation_id") == validation_id:
+                return {**row["payload"], "row_id": row["row_id"],
+                        "hash": row["hash"]}
+        return None
+
+    def technical_validation(self, card_id):
+        """Validation technique automatique : artefacts, pas science."""
+        card = self.detection.get_card(card_id)
+        if card is None:
+            raise KeyError(f"fiche inconnue : {card_id}")
+        chain = self.store.verify()
+        checks = [
+            {"name": "chaine_causale_verifiee",
+             "result": "ok" if chain["valid"] else "echec",
+             "detail": f"{sum(t['count'] for t in chain['tables'].values())} lignes"},
+            {"name": "incertitude_presente",
+             "result": "ok" if str(card.get("uncertainty")
+                                   or "").strip() else "echec",
+             "detail": "champ uncertainty de la fiche"},
+            {"name": "schema_fiche",
+             "result": "ok" if card.get("schema_version") in (
+                 CARD_SCHEMA_VERSION, CARD_SCHEMA_VERSION_014)
+             else "reserve",
+             "detail": str(card.get("schema_version"))},
+        ]
+        verdict = ("valide" if all(c["result"] == "ok" for c in checks)
+                   else "invalide")
+        return self.add_validation(
+            kind="technique_automatique",
+            subject={"kind": "card", "ref_id": card_id},
+            checks=checks, verdict=verdict,
+            signed_by={"role": "machine", "name": "causal-trace-0.15"},
+            statement=("artefacts présents et chaîne vérifiée ; cette "
+                       "validation ne dit rien de la science"),
+            uncertainty=("la validation technique ne juge ni "
+                         "l'interprétation ni le niveau demandé"))
+
+    # -- agrégats niveau 1 ------------------------------------------------
+    def create_aggregate(self, *, pattern, threshold, occurrences,
+                         contrary_occurrences, statistics,
+                         conclusion="association_exploratoire",
+                         uncertainty, signed_by):
+        if contrary_occurrences is None:
+            raise ValueError(
+                "agrégat rejeté : « contrary_occurrences » est "
+                "obligatoire (liste éventuellement vide, jamais "
+                "absente) — un agrégat qui ne liste que les cas "
+                "favorables est refusé")
+        if conclusion not in ("association_exploratoire",
+                              "je_ne_sais_pas", "non_observe"):
+            raise ValueError(f"conclusion d'agrégat inconnue : "
+                             f"{conclusion!r}")
+        threshold = threshold or {}
+        payload = {
+            "schema_version": "aggregate-0.15.0",
+            "aggregate_id": str(uuid.uuid4()),
+            "pattern": pattern or {},
+            "threshold": {
+                "pre_registered_n": int(
+                    threshold.get("pre_registered_n") or 0),
+                "protocol_ref": _validate_protocol_ref(
+                    threshold.get("protocol_ref")),
+                "registered_at": threshold.get("registered_at"),
+            },
+            "occurrences": list(occurrences or []),
+            "contrary_occurrences": list(contrary_occurrences),
+            "statistics": _validate_statistics(statistics),
+            "conclusion": conclusion,
+            "uncertainty": _require_text(uncertainty, "uncertainty"),
+            "signed_by": _validate_signature(
+                signed_by,
+                allowed_roles=("parfait", "codeparfait", "protocole")),
+            "language_level": 1,
+            "note": ("association exploratoire uniquement ; aucune "
+                     "prétention causale au niveau 1"),
+        }
+        assert_language_for_level(payload["uncertainty"], 1,
+                                  "uncertainty")
+        row = self.store.append(
+            "aggregates", payload, instance_id=None,
+            ref_id=payload["aggregate_id"])
+        return {**payload, "row_id": row["row_id"], "hash": row["hash"]}
+
+    def get_aggregate(self, aggregate_id):
+        rows = self.store.rows("aggregates", ref_id=aggregate_id)
+        if not rows:
+            return None
+        row = rows[0]
+        return {**row["payload"], "row_id": row["row_id"],
+                "hash": row["hash"]}
+
+    def aggregates(self):
+        return [{**row["payload"], "row_id": row["row_id"],
+                 "hash": row["hash"]}
+                for row in self.store.rows("aggregates")]
+
+    # -- niveaux de preuve -------------------------------------------------
+    def level_decisions(self, card_id):
+        return [{**row["payload"], "row_id": row["row_id"],
+                 "hash": row["hash"]}
+                for row in self.store.rows(
+                    "level_decisions", ref_id=card_id)]
+
+    def get_level_decision(self, decision_id):
+        for row in self.store.rows("level_decisions"):
+            if row["payload"].get("decision_id") == decision_id:
+                return {**row["payload"], "row_id": row["row_id"],
+                        "hash": row["hash"]}
+        return None
+
+    def current_level(self, card_id):
+        level = 0
+        for decision in self.level_decisions(card_id):
+            if decision.get("outcome") in ("accorde", "abaisse"):
+                level = int(decision.get("granted_level") or 0)
+        return level
+
+    def request_level(self, card_id, *, requested_level, evidence=None,
+                      validation_ids=None, statement, uncertainty,
+                      signed_by):
+        """Demande de niveau : accordée ou refusée, toujours journalisée.
+
+        La machine vérifie les conditions formelles et refuse en
+        nommant ce qui manque ; l'accord exige les signatures du
+        niveau. Aucun niveau hérité, aucune attribution silencieuse.
+        """
+        card = self.detection.get_card(card_id)
+        if card is None:
+            raise KeyError(f"fiche inconnue : {card_id}")
+        requested_level = int(requested_level)
+        if requested_level not in (1, 2, 3):
+            raise ValueError(
+                "requested_level doit valoir 1, 2 ou 3 (le niveau 0 "
+                "est le défaut de la détection ; une baisse passe "
+                "par lower_level)")
+        evidence = evidence or {}
+        validations = {}
+        for kind, validation_id in (validation_ids or {}).items():
+            if validation_id:
+                validations[kind] = self.get_validation(validation_id)
+        conditions = self.conditions.evaluate(
+            self, card, requested_level, evidence, validations)
+        granted = all(c["satisfied"] for c in conditions)
+        previous = self.current_level(card_id)
+        statement = _require_text(statement, "statement")
+        assert_language_for_level(
+            statement, requested_level if granted else 1, "statement")
+        payload = {
+            "schema_version": "level-decision-0.15.0",
+            "decision_id": str(uuid.uuid4()),
+            "card_id": card_id,
+            "requested_level": requested_level,
+            "outcome": "accorde" if granted else "refuse",
+            "previous_level": previous,
+            "granted_level": requested_level if granted else previous,
+            "conditions_checked": conditions,
+            "statistics": evidence.get("statistics"),
+            "protocol_ref": _validate_protocol_ref(
+                evidence.get("protocol_ref") or card.get(
+                    "protocol_ref")),
+            "replication_refs": evidence.get("replication_refs") or [],
+            "generalization": evidence.get("generalization"),
+            "validations": {
+                kind: (validations.get(kind) or {}).get(
+                    "validation_id")
+                for kind in _VALIDATION_KINDS},
+            "statement": statement,
+            "uncertainty": _require_text(uncertainty, "uncertainty"),
+            "signed_by": _validate_signature(
+                signed_by,
+                allowed_roles=("parfait", "codeparfait", "protocole")),
+            "conclusion": (
+                f"niveau_{requested_level}" if granted
+                else "je_ne_sais_pas"),
+            "note": (
+                "niveau accordé sur artefacts vérifiés et "
+                "signatures distinctes" if granted else
+                "je ne sais pas : niveau refusé, conditions "
+                "manquantes nommées ci-dessus ; la demande et le "
+                "refus restent visibles"),
+        }
+        row = self.store.append(
+            "level_decisions", payload,
+            instance_id=card.get("instance_id"), ref_id=card_id)
+        return {**payload, "row_id": row["row_id"], "hash": row["hash"]}
+
+    def lower_level(self, card_id, *, to_level, reason, signed_by,
+                    uncertainty):
+        """Baisse de niveau : nouvelle décision, historique lisible."""
+        card = self.detection.get_card(card_id)
+        if card is None:
+            raise KeyError(f"fiche inconnue : {card_id}")
+        previous = self.current_level(card_id)
+        to_level = int(to_level)
+        if to_level < 0 or to_level >= previous:
+            raise ValueError(
+                f"baisse impossible : niveau courant {previous}, "
+                f"cible {to_level}")
+        payload = {
+            "schema_version": "level-decision-0.15.0",
+            "decision_id": str(uuid.uuid4()),
+            "card_id": card_id,
+            "requested_level": to_level,
+            "outcome": "abaisse",
+            "previous_level": previous,
+            "granted_level": to_level,
+            "conditions_checked": [],
+            "statistics": None,
+            "protocol_ref": card.get("protocol_ref"),
+            "replication_refs": [],
+            "validations": {kind: None for kind in _VALIDATION_KINDS},
+            "statement": _require_text(reason, "reason"),
+            "uncertainty": _require_text(uncertainty, "uncertainty"),
+            "signed_by": _validate_signature(
+                signed_by, allowed_roles=("parfait", "codeparfait")),
+            "conclusion": f"niveau_{to_level}",
+            "note": ("baisse tracée ; aucun niveau n'est acquis "
+                     "définitivement contre de nouvelles données"),
+        }
+        row = self.store.append(
+            "level_decisions", payload,
+            instance_id=card.get("instance_id"), ref_id=card_id)
+        return {**payload, "row_id": row["row_id"], "hash": row["hash"]}
+
+    # -- rétro-analyse étiquetée -------------------------------------------
+    def retroactive_card(self, *, source_experiment, source_artifacts,
+                         reference_kind, limits, behavior,
+                         initial_state, current_state, conclusion,
+                         uncertainty, witnesses=None,
+                         alternative_hypotheses=None,
+                         protocol_ref=None, instance_id=None,
+                         instance_ids=None, model=None, interval=None,
+                         difference=None, searched=None):
+        """Fiche rétrospective étiquetée, bornée par l'époque.
+
+        Reconstruit sans réécrire : niveau émis 0, limites dans la
+        fiche, artefacts d'époque référencés par hash. Le niveau
+        éventuel passe ensuite par request_level, qui refusera tout
+        ce que les témoins de l'époque ne justifient pas.
+        """
+        card = {
+            "card_id": str(uuid.uuid4()),
+            "schema_version": CARD_SCHEMA_VERSION,
+            "causal_trace_version": CAUSAL_TRACE_VERSION,
+            "instance_id": instance_id,
+            "instance_ids": instance_ids or [],
+            "model": model or {},
+            "detected_at": _wall_now_iso(),
+            "retroactive": True,
+            "source_experiment": source_experiment,
+            "source_artifacts": source_artifacts,
+            "reference_kind": reference_kind,
+            "limits": limits,
+            "behavior": behavior or {},
+            "initial_state": initial_state or {},
+            "current_state": current_state or {},
+            "difference": difference or {},
+            "interval": interval or {},
+            "prior_events": [],
+            "accessible_memories": None,
+            "witnesses": witnesses or [],
+            "alternative_hypotheses": (
+                alternative_hypotheses
+                if alternative_hypotheses is not None
+                else default_alternative_hypotheses()),
+            "proof_level": 0,
+            "level_justification": {
+                "decided_by": "detection_defaut",
+                "artifacts": [],
+                "statement": (
+                    "fiche rétrospective émise au niveau 0 ; tout "
+                    "niveau supérieur exige artefacts d'époque et "
+                    "trois signatures"),
+            },
+            "protocol_ref": _validate_protocol_ref(protocol_ref),
+            "profile_kind": "instance_reelle",
+            "conclusion": conclusion,
+            "searched": searched,
+            "conclusion_statement": (
+                "je ne sais pas : la cause n'est pas établie par "
+                "les éléments cherchés, consignés dans la fiche"
+                if conclusion == "je_ne_sais_pas" else
+                "différence codée observée dans les artefacts "
+                "d'époque ; origine non attribuée au niveau 0"
+                if conclusion == "indetermine" else
+                "aucune différence codée observée dans les "
+                "artefacts d'époque selon le codage d'alors"),
+            "origin_attribution": "non_attribuee",
+            "uncertainty": uncertainty,
+            "founding_phrase": FOUNDING_PHRASE,
+        }
+        validate_card_payload(card)
+        self.store.append("transformation_cards", card,
+                          instance_id=instance_id,
+                          ref_id=card["card_id"])
+        for artifact in source_artifacts or []:
+            ref = (artifact.get("sha256") if isinstance(artifact, dict)
+                   else str(artifact))
+            if ref:
+                self.store.append(
+                    "evidence_links",
+                    {"link_id": str(uuid.uuid4()),
+                     "from_kind": "retro_card",
+                     "from_ref": card["card_id"],
+                     "relation": "source_artifact",
+                     "to_ref": ref,
+                     "instance_id": instance_id},
+                    instance_id=instance_id, ref_id=card["card_id"])
+        return card
+
+    # -- vues ---------------------------------------------------------------
+    def card_detail(self, card_id):
+        card = self.detection.get_card(card_id)
+        if card is None:
+            return None
+        return {
+            "card": card,
+            "current_level": self.current_level(card_id),
+            "hypotheses": self.hypotheses(card_id),
+            "hypotheses_current": self.hypotheses_current(card_id),
+            "level_decisions": self.level_decisions(card_id),
+            "validations": self.validations(card_id),
+            "language_level": self.current_level(card_id),
+            "founding_phrase": FOUNDING_PHRASE,
+        }
+
+    def overview(self):
+        """Compteurs honnêtes : négatifs, inconnus, je ne sais pas."""
+        cards = self.detection.all_cards()
+        decisions = [row["payload"] for row in self.store.rows(
+            "level_decisions")]
+        return {
+            "version": CAUSAL_TRACE_VERSION,
+            "founding_phrase": FOUNDING_PHRASE,
+            "cards": len(cards),
+            "retroactive_cards": sum(
+                1 for c in cards if c.get("retroactive")),
+            "conclusions": {
+                conclusion: sum(1 for c in cards
+                                if c.get("conclusion") == conclusion)
+                for conclusion in ("non_observe", "indetermine",
+                                   "je_ne_sais_pas")},
+            "origin_unknown": sum(
+                1 for c in cards
+                if c.get("origin_attribution") == "non_attribuee"),
+            "level_decisions": {
+                outcome: sum(1 for d in decisions
+                             if d.get("outcome") == outcome)
+                for outcome in ("accorde", "refuse", "abaisse")},
+            "aggregates": len(self.aggregates()),
+            "hypotheses_signed": len(self.store.rows(
+                "alternative_hypotheses")),
+            "validations": len(self.store.rows("validations")),
+            "chain": self.store.verify(),
+            "note": (
+                "résultats négatifs, origines inconnues et « je ne "
+                "sais pas » sont des observations de première classe"),
+        }

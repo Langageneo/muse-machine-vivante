@@ -1,6 +1,6 @@
-"""Couche expérimentale MUSE 0.14 « La détection » : horloge, journal,
+"""Couche expérimentale MUSE 0.15 « Attribution encadrée » : horloge, journal,
 registre, modulation, protocole A/B, Porte des IA, autonomie,
-traçabilité causale (détection niveau 0, attribution différée)."""
+traçabilité causale (détection niveau 0, attribution encadrée)."""
 from .autonomy import AUTONOMY_VERSION, parse_free_action, parse_self_memory
 from .causal_trace import (
     CAUSAL_TRACE_VERSION, Attribution, CausalTraceStore, Detection,

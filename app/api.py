@@ -1,6 +1,9 @@
-"""API JSON de l'Observatoire MUSE 0.14 « La détection » — routage.
+"""API JSON de l'Observatoire MUSE 0.15 « Attribution encadrée » — routage.
 
-0.14 ajoute les routes /api/causal/* (détection niveau 0 : sondes
+0.15 ajoute l'attribution encadrée aux routes /api/causal/*
+(hypothèses signées, niveaux 1-3 avec refus journalisé, trois
+validations distinctes, agrégats, rétro-analyse étiquetée) ;
+0.14 avait ajouté la détection niveau 0 : sondes
 neutres, profil de référence optionnel, fiches, comparaison en
 lecture seule). L'attribution (hypothèses signées, niveaux > 0)
 répond un refus explicite 409 : elle relève de la 0.15.
@@ -33,7 +36,7 @@ from typing import Any
 
 from experiment.llm_gateway import LLMError
 
-VERSION = "0.14.0"
+VERSION = "0.15.0"
 ARMS = [
     "present_only",
     "memory",
@@ -102,6 +105,7 @@ class AppContext:
         self.session_secrets: dict[str, str] = {}
         self._causal_store = None
         self._detection = None
+        self._attribution = None
 
     # -- registry ------------------------------------------------------
     @property
@@ -131,10 +135,10 @@ class AppContext:
         except ApiError:
             return False
 
-    # -- détection causale (0.14) ---------------------------------------
+    # -- traçabilité causale (0.14 détection, 0.15 attribution) --------
     @property
     def detection(self):
-        """Détection niveau 0 sur sa propre base append-only.
+        """Détection sur sa propre base append-only chaînée.
 
         Ouverte paresseusement : les lectures causales ne touchent ni
         les runtimes ni les moteurs, seulement causal-trace.sqlite.
@@ -146,6 +150,16 @@ class AppContext:
             self._causal_store = CausalTraceStore(self.data_dir)
             self._detection = Detection(self._causal_store)
         return self._detection
+
+    @property
+    def attribution(self):
+        """Attribution encadrée 0.15, même base, aucun appel modèle."""
+        if self._attribution is None:
+            from experiment.causal_trace import Attribution
+
+            self._attribution = Attribution(
+                self.detection.store, self.detection)
+        return self._attribution
 
     # -- runtimes ------------------------------------------------------
     def get_runtime(self, instance_id: str):
@@ -203,6 +217,7 @@ class AppContext:
                     pass
                 self._causal_store = None
                 self._detection = None
+                self._attribution = None
             if self._registry is not None:
                 try:
                     self._registry.close()
@@ -530,9 +545,10 @@ def _health(ctx: AppContext) -> tuple[int, dict]:
         "instances": count,
         "data_dir": str(ctx.data_dir),
         "detection": {
-            "version": "causal-trace-0.14.0",
+            "version": "causal-trace-0.15.0",
             "proof_level": 0,
-            "attribution": "différée à la 0.15 (refus explicite)",
+            "attribution": ("encadrée 0.15 : niveaux 1-3 signés, "
+                            "refus journalisé, je ne sais pas"),
         },
     }
 
@@ -634,6 +650,9 @@ def _create_instance(ctx: AppContext, body: dict) -> tuple[int, dict]:
         profile = ctx.detection.run_reference_profile(
             runtime, reference_request["probe_ids"],
             arm=reference_request["arm"],
+            profile_kind="instance_reelle",
+            protocol_ref=reference_request.get("protocol_ref"),
+            activated_by=reference_request.get("activated_by"),
             session_secrets=ctx.session_secrets)
         return 201, {"instance": _jsonable(instance),
                      "reference_profile": _jsonable(profile)}
@@ -917,7 +936,7 @@ def _instance_llm(ctx: AppContext, instance_id: str, action: str,
 
 
 # ---------------------------------------------------------------------------
-# Détection causale (0.14) — niveau 0 uniquement, attribution refusée
+# Traçabilité causale (0.14 détection, 0.15 attribution encadrée)
 # ---------------------------------------------------------------------------
 
 def _reference_profile_request(raw):
@@ -928,8 +947,10 @@ def _reference_profile_request(raw):
         raw = {}
     if not isinstance(raw, dict):
         raise _bad("« reference_profile » doit valoir true ou un objet "
-                   "{probe_ids?, arm?}.")
-    _reject_unknown(raw, {"probe_ids", "arm"})
+                   "{probe_ids?, arm?, profile_kind?, protocol_ref?, "
+                   "activated_by?}.")
+    _reject_unknown(raw, {"probe_ids", "arm", "profile_kind",
+                          "protocol_ref", "activated_by"})
     probe_ids = raw.get("probe_ids")
     if probe_ids is not None:
         if (not isinstance(probe_ids, list) or not probe_ids
@@ -949,14 +970,27 @@ def _reference_profile_request(raw):
         if probe_id not in known:
             raise _bad(f"sonde inconnue : {probe_id!r} "
                        f"(registre : {', '.join(sorted(known))})")
-    return {"probe_ids": probe_ids, "arm": arm}
+    profile_kind = _str_field(raw, "profile_kind", max_len=30,
+                              default="instance_reelle")
+    if profile_kind not in ("instance_reelle", "clone_isole"):
+        raise _bad("« profile_kind » doit valoir « instance_reelle » "
+                   "ou « clone_isole ».")
+    protocol_ref = raw.get("protocol_ref")
+    if protocol_ref is not None and not isinstance(protocol_ref, dict):
+        raise _bad("« protocol_ref » doit être un objet "
+                   "{protocol_id, protocol_hash, registered_at}.")
+    activated_by = _str_field(raw, "activated_by", max_len=120)
+    return {"probe_ids": probe_ids, "arm": arm,
+            "profile_kind": profile_kind,
+            "protocol_ref": protocol_ref,
+            "activated_by": activated_by}
 
 
 def _causal_probes(ctx: AppContext) -> tuple[int, dict]:
     with ctx.lock:
         detection = ctx.detection
         return 200, {
-            "version": "causal-trace-0.14.0",
+            "version": "causal-trace-0.15.0",
             "probe_registry_version": "neutral-probes-0.14.0",
             "proof_level": 0,
             "probes": _jsonable(detection.probe_definitions()),
@@ -1029,7 +1063,7 @@ def _causal_instance_post(ctx: AppContext, instance_id: str,
     with ctx.lock:
         detection = ctx.detection
         if action == "probe-runs":
-            _reject_unknown(body, {"probe_id", "arm"})
+            _reject_unknown(body, {"probe_id", "arm", "protocol_ref"})
             probe_id = _str_field(body, "probe_id", required=True,
                                   max_len=80)
             arm = _str_field(body, "arm", max_len=40,
@@ -1040,6 +1074,7 @@ def _causal_instance_post(ctx: AppContext, instance_id: str,
             try:
                 run = detection.run_probe(
                     runtime, probe_id, arm=arm,
+                    protocol_ref=body.get("protocol_ref"),
                     session_secrets=ctx.session_secrets)
             except ProbeRunFailed as failed:
                 status = {"not_configured": 409}.get(
@@ -1054,10 +1089,29 @@ def _causal_instance_post(ctx: AppContext, instance_id: str,
         if action == "reference-profile":
             request = _reference_profile_request(
                 body if body else True)
-            runtime = ctx.get_runtime(instance_id)
-            profile = detection.run_reference_profile(
-                runtime, request["probe_ids"], arm=request["arm"],
-                session_secrets=ctx.session_secrets)
+            if ctx.registry.get_instance(instance_id) is None:
+                raise _err(404, "instance_not_found",
+                           f"Instance inconnue : {instance_id}")
+            if request["profile_kind"] == "clone_isole":
+                # Source jamais ouverte : copie lecture seule, sondes
+                # sur le clone uniquement.
+                def _clone_runtime(clone_id):
+                    from integration.runtime import InstanceRuntime
+                    return InstanceRuntime(ctx.registry, clone_id)
+                profile = detection.run_reference_profile_clone(
+                    ctx.registry, instance_id, _clone_runtime,
+                    request["probe_ids"], arm=request["arm"],
+                    protocol_ref=request.get("protocol_ref"),
+                    activated_by=request.get("activated_by"),
+                    session_secrets=ctx.session_secrets)
+            else:
+                runtime = ctx.get_runtime(instance_id)
+                profile = detection.run_reference_profile(
+                    runtime, request["probe_ids"], arm=request["arm"],
+                    profile_kind="instance_reelle",
+                    protocol_ref=request.get("protocol_ref"),
+                    activated_by=request.get("activated_by"),
+                    session_secrets=ctx.session_secrets)
             if profile["status"] == "refuse_sans_modele":
                 return 409, {
                     "error": {
@@ -1076,10 +1130,12 @@ def _causal_instance_post(ctx: AppContext, instance_id: str,
                                    "reference_profile_id",
                                    "reference_run_id", "uncertainty",
                                    "witness_instance_ids",
-                                   "proof_level"})
+                                   "proof_level", "protocol_ref",
+                                   "conclusion", "searched"})
             if "proof_level" in body and body["proof_level"] != 0:
-                raise _bad("Le niveau de preuve est forcé à 0 en "
-                           "0.14 (détection sans attribution).")
+                raise _bad("Le niveau émis par la détection est "
+                           "forcé à 0 ; les niveaux 1-3 passent par "
+                           "POST /api/causal/cards/<id>/level, signés.")
             probe_run_id = _str_field(body, "probe_run_id",
                                       required=True, max_len=64)
             probe_run_id = _uuid(probe_run_id, "probe_run_id")
@@ -1111,36 +1167,147 @@ def _causal_instance_post(ctx: AppContext, instance_id: str,
                 reference_profile_id=reference_profile_id,
                 reference_run_id=reference_run_id,
                 uncertainty=uncertainty,
-                witness_instance_ids=witnesses)
+                witness_instance_ids=witnesses,
+                protocol_ref=body.get("protocol_ref"),
+                conclusion=body.get("conclusion"),
+                searched=body.get("searched"))
             return 201, {"card": _jsonable(card)}
     raise _err(404, "not_found", f"Action causale inconnue : {action}")
 
 
 def _causal_card_get(ctx: AppContext, card_id: str) -> tuple[int, dict]:
     with ctx.lock:
-        card = ctx.detection.get_card(card_id)
-    if card is None:
+        detail = ctx.attribution.card_detail(card_id)
+    if detail is None:
         raise _err(404, "card_not_found", f"Fiche inconnue : {card_id}")
-    return 200, {"card": _jsonable(card)}
+    return 200, _jsonable(detail)
 
 
-def _causal_attribution_refusal(ctx: AppContext, card_id: str,
-                                action: str) -> tuple[int, dict]:
-    # 0.14 : endpoint présent pour un refus explicite, aucune écriture.
-    from experiment.causal_trace import Attribution
-
+def _causal_overview(ctx: AppContext) -> tuple[int, dict]:
     with ctx.lock:
+        return 200, _jsonable(ctx.attribution.overview())
+
+
+def _causal_cards_list(ctx: AppContext) -> tuple[int, dict]:
+    with ctx.lock:
+        cards = ctx.detection.all_cards()
+        return 200, {"cards": _jsonable(cards), "count": len(cards)}
+
+
+def _causal_aggregates(ctx: AppContext, method: str,
+                       body: dict | None) -> tuple[int, dict]:
+    with ctx.lock:
+        if method == "GET":
+            return 200, {"aggregates": _jsonable(
+                ctx.attribution.aggregates())}
+        _reject_unknown(body, {"pattern", "threshold", "occurrences",
+                               "contrary_occurrences", "statistics",
+                               "conclusion", "uncertainty",
+                               "signed_by"})
+        aggregate = ctx.attribution.create_aggregate(
+            pattern=body.get("pattern"), threshold=body.get("threshold"),
+            occurrences=body.get("occurrences"),
+            contrary_occurrences=body.get("contrary_occurrences"),
+            statistics=body.get("statistics"),
+            conclusion=body.get("conclusion")
+            or "association_exploratoire",
+            uncertainty=body.get("uncertainty"),
+            signed_by=body.get("signed_by"))
+        return 201, {"aggregate": _jsonable(aggregate)}
+
+
+def _causal_retro_card(ctx: AppContext, body: dict) -> tuple[int, dict]:
+    _reject_unknown(body, {
+        "source_experiment", "source_artifacts", "reference_kind",
+        "limits", "behavior", "initial_state", "current_state",
+        "conclusion", "uncertainty", "witnesses",
+        "alternative_hypotheses", "protocol_ref", "instance_id",
+        "instance_ids", "model", "interval", "difference", "searched"})
+    with ctx.lock:
+        card = ctx.attribution.retroactive_card(
+            source_experiment=body.get("source_experiment"),
+            source_artifacts=body.get("source_artifacts"),
+            reference_kind=body.get("reference_kind"),
+            limits=body.get("limits"), behavior=body.get("behavior"),
+            initial_state=body.get("initial_state"),
+            current_state=body.get("current_state"),
+            conclusion=body.get("conclusion"),
+            uncertainty=body.get("uncertainty"),
+            witnesses=body.get("witnesses"),
+            alternative_hypotheses=body.get("alternative_hypotheses"),
+            protocol_ref=body.get("protocol_ref"),
+            instance_id=body.get("instance_id"),
+            instance_ids=body.get("instance_ids"),
+            model=body.get("model"), interval=body.get("interval"),
+            difference=body.get("difference"),
+            searched=body.get("searched"))
+    return 201, {"card": _jsonable(card)}
+
+
+def _causal_card_post(ctx: AppContext, card_id: str, action: str,
+                      body: dict) -> tuple[int, dict]:
+    """Attribution encadrée 0.15 : actes signés, refus journalisés."""
+    with ctx.lock:
+        attribution = ctx.attribution
         if ctx.detection.get_card(card_id) is None:
             raise _err(404, "card_not_found",
                        f"Fiche inconnue : {card_id}")
-    try:
+        if action == "hypotheses":
+            _reject_unknown(body, {"statement", "status", "basis",
+                                   "signed_by", "uncertainty",
+                                   "hypothesis_id",
+                                   "supersedes_row_id"})
+            hypothesis = attribution.add_hypothesis(
+                card_id, statement=body.get("statement"),
+                status=body.get("status") or "ouverte",
+                basis=body.get("basis"),
+                signed_by=body.get("signed_by"),
+                uncertainty=body.get("uncertainty"),
+                hypothesis_id=body.get("hypothesis_id"),
+                supersedes_row_id=body.get("supersedes_row_id"))
+            return 201, {"hypothesis": _jsonable(hypothesis)}
+        if action == "validations":
+            _reject_unknown(body, {"kind", "checks", "verdict",
+                                   "signed_by", "statement",
+                                   "uncertainty"})
+            validation = attribution.add_validation(
+                kind=body.get("kind"),
+                subject={"kind": "card", "ref_id": card_id},
+                checks=body.get("checks"), verdict=body.get("verdict"),
+                signed_by=body.get("signed_by"),
+                statement=body.get("statement"),
+                uncertainty=body.get("uncertainty"))
+            return 201, {"validation": _jsonable(validation)}
+        if action == "technical-validation":
+            _reject_unknown(body, set())
+            validation = attribution.technical_validation(card_id)
+            return 201, {"validation": _jsonable(validation)}
         if action == "level":
-            Attribution().set_level(card_id)
-        else:
-            Attribution().add_hypothesis(card_id)
-    except Exception as exc:  # AttributionRefused, message explicite
-        raise _err(409, "attribution_not_in_0_14", str(exc)) from None
-    raise _err(409, "attribution_not_in_0_14", "Attribution refusée.")
+            _reject_unknown(body, {"requested_level", "evidence",
+                                   "validation_ids", "statement",
+                                   "uncertainty", "signed_by"})
+            decision = attribution.request_level(
+                card_id,
+                requested_level=body.get("requested_level"),
+                evidence=body.get("evidence"),
+                validation_ids=body.get("validation_ids"),
+                statement=body.get("statement"),
+                uncertainty=body.get("uncertainty"),
+                signed_by=body.get("signed_by"))
+            # Accord 201, refus 409 — dans les deux cas la décision
+            # est journalisée et rendue, jamais un silence.
+            status = 201 if decision["outcome"] == "accorde" else 409
+            return status, {"level_decision": _jsonable(decision)}
+        if action == "lower-level":
+            _reject_unknown(body, {"to_level", "reason", "signed_by",
+                                   "uncertainty"})
+            decision = attribution.lower_level(
+                card_id, to_level=body.get("to_level"),
+                reason=body.get("reason"),
+                signed_by=body.get("signed_by"),
+                uncertainty=body.get("uncertainty"))
+            return 201, {"level_decision": _jsonable(decision)}
+    raise _err(404, "not_found", f"Action d'attribution inconnue : {action}")
 
 
 def _ab_get_list(ctx: AppContext) -> tuple[int, dict]:
@@ -1367,6 +1534,28 @@ def handle(method: str, path: str, query: dict | None, body: Any,
                     raise _err(405, "method_not_allowed",
                                "Méthode non autorisée.")
                 return _causal_health(ctx)
+            if rest == ["overview"]:
+                if method != "GET":
+                    raise _err(405, "method_not_allowed",
+                               "Méthode non autorisée.")
+                return _causal_overview(ctx)
+            if rest == ["cards"]:
+                if method != "GET":
+                    raise _err(405, "method_not_allowed",
+                               "Méthode non autorisée.")
+                return _causal_cards_list(ctx)
+            if rest == ["aggregates"]:
+                if method not in ("GET", "POST"):
+                    raise _err(405, "method_not_allowed",
+                               "Méthode non autorisée.")
+                return _causal_aggregates(
+                    ctx, method,
+                    _require_object(body) if method == "POST" else None)
+            if rest == ["retro-cards"]:
+                if method != "POST":
+                    raise _err(405, "method_not_allowed",
+                               "Méthode non autorisée.")
+                return _causal_retro_card(ctx, _require_object(body))
             if rest == ["compare"]:
                 if method != "GET":
                     raise _err(405, "method_not_allowed",
@@ -1378,13 +1567,14 @@ def handle(method: str, path: str, query: dict | None, body: Any,
                                "Méthode non autorisée.")
                 return _causal_card_get(ctx, _uuid(rest[1], "card_id"))
             if len(rest) == 3 and rest[0] == "cards" and rest[2] in (
-                    "hypotheses", "level"):
+                    "hypotheses", "level", "lower-level",
+                    "validations", "technical-validation"):
                 if method != "POST":
                     raise _err(405, "method_not_allowed",
                                "Méthode non autorisée.")
-                _require_object(body)
-                return _causal_attribution_refusal(
-                    ctx, _uuid(rest[1], "card_id"), rest[2])
+                return _causal_card_post(
+                    ctx, _uuid(rest[1], "card_id"), rest[2],
+                    _require_object(body))
             if len(rest) == 3 and rest[0] == "instances":
                 causal_instance_id = _uuid(rest[1])
                 causal_action = rest[2]

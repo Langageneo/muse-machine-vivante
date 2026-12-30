@@ -1,8 +1,8 @@
-"""MUSE 0.14 « La détection » — serveur local et Observatoire.
+"""MUSE 0.15 « Attribution encadrée » — serveur local et Observatoire.
 
 Transport HTTP : app.server. Logique de routage/validation testable
 sans socket : app.api. Aucune dépendance externe (stdlib uniquement).
 """
 
 __all__ = ["api", "server"]
-__version__ = "0.14.0"
+__version__ = "0.15.0"

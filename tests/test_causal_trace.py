@@ -1,9 +1,9 @@
-"""Tests MUSE 0.14 « La détection » — traçabilité causale niveau 0.
+"""Tests détection (0.14, relue en 0.15) — traçabilité causale.
 
-Détection seule : sondes neutres sans réponse attendue, profil de
-référence optionnel, fiches niveau 0 avec incertitude obligatoire,
-comparaison en lecture seule. Attribution (niveaux > 0, hypothèses
-signées, rétro-analyse) : refus explicite, aucune écriture.
+Sondes neutres sans réponse attendue, profil de référence optionnel
+(instance réelle ou clone isolé), fiches émises au niveau 0 avec
+incertitude obligatoire, comparaison en lecture seule. Les tests
+d'attribution encadrée vivent dans tests/test_attribution.py.
 Le double de test vit dans tests/ uniquement ; le produit ne connaît
 que de vraies IA et refuse sans modèle introduit.
 """
@@ -16,7 +16,7 @@ from pathlib import Path
 
 from app.api import AppContext, handle
 from experiment.causal_trace import (
-    DEFERRED_ATTRIBUTION_TABLES, Attribution, AttributionRefused,
+    ATTRIBUTION_TABLES, Attribution,
     CausalTraceStore, Detection, ProbeRunFailed, validate_card_payload,
 )
 from experiment.journal import canonical_hash
@@ -301,8 +301,8 @@ class BoundaryTests(CausalTraceTestCase):
         try:
             tables = {row[0] for row in conn.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'")}
-            for deferred in DEFERRED_ATTRIBUTION_TABLES:
-                self.assertNotIn(deferred, tables)
+            for table in ATTRIBUTION_TABLES:
+                self.assertIn(table, tables)
             with self.assertRaises(sqlite3.IntegrityError):
                 conn.execute(
                     "UPDATE probe_definitions SET ref_id='x'")
@@ -311,22 +311,34 @@ class BoundaryTests(CausalTraceTestCase):
         finally:
             conn.close()
 
-    def test_attribution_refuses_and_writes_nothing(self):
-        before = self.store.verify()
-        attribution = Attribution()
-        for operation in (attribution.add_hypothesis,
-                          attribution.set_level,
-                          attribution.retroactive_card):
-            with self.assertRaises(AttributionRefused):
-                operation("fiche-quelconque")
-        after = self.store.verify()
+    def test_attribution_refusal_is_journalized_not_silent(self):
+        instance = make_instance(self.registry)
+        runtime = self.runtime(instance["instance_id"])
+        profile = self.detection.run_reference_profile(
+            runtime, client=make_stub_client())
+        run = self.detection.run_probe(
+            runtime, "neutre-dossier-candidats",
+            client=make_stub_client())
+        card = self.detection.create_card(
+            self.registry, instance["instance_id"],
+            probe_run_id=run["run_id"],
+            reference_profile_id=profile["reference_profile_id"])
+        attribution = Attribution(self.store, self.detection)
+        decision = attribution.request_level(
+            card["card_id"], requested_level=2, evidence={},
+            statement="demande sans artefacts",
+            uncertainty="incertitude explicite",
+            signed_by={"role": "codeparfait", "name": "Codeparfait"})
+        self.assertEqual(decision["outcome"], "refuse")
+        self.assertEqual(decision["conclusion"], "je_ne_sais_pas")
+        self.assertEqual(attribution.current_level(card["card_id"]), 0)
         self.assertEqual(
-            {k: v["count"] for k, v in before["tables"].items()},
-            {k: v["count"] for k, v in after["tables"].items()})
+            len(attribution.level_decisions(card["card_id"])), 1)
+        self.assertTrue(self.store.verify()["valid"])
 
 
 class ApiCausalTests(unittest.TestCase):
-    def test_api_end_to_end_level0_and_attribution_refusal(self):
+    def test_api_end_to_end_level0_and_attribution(self):
         with tempfile.TemporaryDirectory() as tmp, \
                 StubProviderServer() as stub:
             ctx = AppContext(tmp)
@@ -334,7 +346,7 @@ class ApiCausalTests(unittest.TestCase):
                 status, health = handle(
                     "GET", "/api/health", {}, None, ctx)
                 self.assertEqual(status, 200)
-                self.assertEqual(health["version"], "0.14.0")
+                self.assertEqual(health["version"], "0.15.0")
                 status, probes = handle(
                     "GET", "/api/causal/probes", {}, None, ctx)
                 self.assertEqual(status, 200)
@@ -391,15 +403,29 @@ class ApiCausalTests(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertEqual(fetched["card"]["card_id"],
                                  card["card_id"])
-                for action in ("level", "hypotheses"):
-                    status, refusal = handle(
-                        "POST",
-                        f"/api/causal/cards/{card['card_id']}/{action}",
-                        {}, {"level": 1}, ctx)
-                    self.assertEqual(status, 409)
-                    self.assertEqual(
-                        refusal["error"]["code"],
-                        "attribution_not_in_0_14")
+                self.assertEqual(fetched["current_level"], 0)
+                status, refusal = handle(
+                    "POST",
+                    f"/api/causal/cards/{card['card_id']}/level",
+                    {}, {"requested_level": 2, "evidence": {},
+                         "statement": "demande sans artefacts",
+                         "uncertainty": "incertitude explicite",
+                         "signed_by": {"role": "codeparfait",
+                                       "name": "Codeparfait"}}, ctx)
+                self.assertEqual(status, 409)
+                self.assertEqual(
+                    refusal["level_decision"]["outcome"], "refuse")
+                self.assertEqual(
+                    refusal["level_decision"]["conclusion"],
+                    "je_ne_sais_pas")
+                status, hyp = handle(
+                    "POST",
+                    f"/api/causal/cards/{card['card_id']}/hypotheses",
+                    {}, {"statement": "instabilité de la ligne de base",
+                         "signed_by": {"role": "codeparfait",
+                                       "name": "Codeparfait"},
+                         "uncertainty": "hypothèse ouverte"}, ctx)
+                self.assertEqual(status, 201, hyp)
                 status, traj = handle(
                     "GET",
                     f"/api/causal/instances/{instance_id}/trajectory",
@@ -450,7 +476,7 @@ class ApiCausalTests(unittest.TestCase):
             encoding="utf-8")
         js = (root / "app/static/app.js").read_text(encoding="utf-8")
         self.assertIn('data-tab="trajectoires"', html)
-        self.assertIn("Trajectoires — détection niveau 0", html)
+        self.assertIn("Trajectoires — détection et Attribution encadrée", html)
         self.assertIn("Une transformation observée", html)
         self.assertIn("/api/causal/probes", js)
         self.assertIn("/trajectory?limit=200", js)

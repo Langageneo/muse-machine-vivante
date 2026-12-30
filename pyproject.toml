@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "muse-observatoire"
-version = "0.14.0"
-description = "MUSE 0.14 « La détection » — Machine vivante & Observatoire : infrastructure expérimentale d'instance d'IA inscrite dans le temps"
+version = "0.15.0"
+description = "MUSE 0.15 « Attribution encadrée » — Machine vivante & Observatoire : infrastructure expérimentale d'instance d'IA inscrite dans le temps"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Projet de recherche personnel — QAfrica-Intelligence" }

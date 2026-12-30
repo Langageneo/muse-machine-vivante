@@ -42,6 +42,7 @@ conservé et signalé, sans correction.
 | Généralisation à un second modèle | Non établie (30 décembre : llama3.2:1b au plafond dès le vierge, la sonde ne peut rien y révéler) |
 | Comportement second étrange | Non observé dans ces expériences |
 | Détection 0.14 (démonstration du mécanisme) | Mécanisme démontré le 30 décembre 2026 (profil, sondes neutres, fiches niveau 0) ; aucune différence codée observée sur 1 instance, sans témoin ni réplication — pas un résultat d'attribution |
+| Attribution encadrée 0.15 (mécanisme) | Construite le 30 décembre 2026 (hypothèses signées, niveaux 1–3 avec refus journalisé, trois validations distinctes, « je ne sais pas », clone isolé) ; rétro-analyse des expériences d'abord interne, non publiée sans décision séparée |
 | Évolution comportementale durable | À établir |
 | Reproductibilité scientifique | À établir (premières réplications stables) |
 
@@ -55,7 +56,9 @@ d'effet propre sur le comportement mesuré, et les quatre expériences du
 elles sont publiées telles quelles. Laboratoire : 41 instances au
 29 décembre 2026 au soir → 77 instances le 30 décembre 2026 après les
 quatre expériences (health 0.13.0), puis 78 après la démonstration
-de détection 0.14 le même soir (health 0.14.0). Mécanisme ≠ comportement.
+de détection 0.14 le même soir (health 0.14.0), attribution encadrée
+0.15 construite le même soir sans nouvelle instance ni appel modèle.
+Mécanisme ≠ comportement.
 
 ## Expériences
 
