@@ -405,9 +405,13 @@ class InstanceRuntime:
             segments.append({"instance_id": instance_id, **verify})
             valid = valid and verify["valid"]
             total += verify["count"]
+        global_check = self.journal.verify_global()
         return {"valid": valid, "count": total,
                 "head_hash": self._journal_head(),
-                "empty": total == 0, "segments": segments}
+                "empty": total == 0, "segments": segments,
+                "global_single_chain_valid": global_check["valid"],
+                "contract": ("segments+liaison ; global vrai pour clones "
+                             "0.18+, référentiel pour clones historiques")}
 
     def _reconcile_outbox(self) -> None:
         pending = []
@@ -466,7 +470,8 @@ class InstanceRuntime:
                    chronos_type: str = "fact", chronos_key: str | None = None,
                    chronos_data: dict | None = None,
                    tdi002_event: str | None = None,
-                   artifact_refs: tuple = ()) -> dict:
+                   artifact_refs: tuple = (),
+                   chain_seed: dict | None = None) -> dict:
         """Alimente identity + provenance + Chronos + TDI-001 (+TDI-002) puis journal."""
         payload = _jsonable(payload)
         if identity_event:
@@ -481,7 +486,7 @@ class InstanceRuntime:
             self.temporal.record_event(tdi002_event, payload)
         return self.journal.append(
             self.instance_id, event_type, payload,
-            parent_id=parent_id, cause=cause)
+            parent_id=parent_id, cause=cause, chain_seed=chain_seed)
 
     def _begin(self, action: str, payload: dict) -> str:
         return self.journal.outbox_begin(self.instance_id, action, _jsonable(payload))
@@ -3163,6 +3168,24 @@ class InstanceRuntime:
                 )
         finally:
             identity.close()
+        # 0.18 : continuation de chaîne — base = segment parent copié.
+        chain_seed = None
+        snap_journal = snap_dir / "experiment.sqlite"
+        if manifest.get("journal_head") and snap_journal.exists() and \
+                snap_journal.stat().st_size > 0:
+            conn = sqlite3.connect(
+                f"file:{snap_journal}?mode=ro", uri=True)
+            try:
+                row = conn.execute(
+                    "SELECT COUNT(*) FROM journal_events "
+                    "WHERE instance_id=?",
+                    (manifest["instance_id"],)).fetchone()
+                if row and row[0]:
+                    chain_seed = {
+                        "base_revision": int(row[0]),
+                        "prev_hash": manifest["journal_head"]}
+            finally:
+                conn.close()
         clone_runtime = InstanceRuntime(self.registry, clone["instance_id"])
         try:
             clone_runtime._feed_fact(
@@ -3178,6 +3201,7 @@ class InstanceRuntime:
                 cause=origin_type,
                 parent_id=None,
                 artifact_refs=(manifest["snapshot_id"],),
+                chain_seed=chain_seed,
             )
         finally:
             clone_runtime.close()

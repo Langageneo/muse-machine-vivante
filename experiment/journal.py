@@ -1,4 +1,4 @@
-"""Journal unifié append-only de MUSE 0.11 (``experiment.sqlite``).
+"""Journal unifié append-only de MUSE 0.18 (``experiment.sqlite``).
 
 Chaque fait significatif d'une instance y entre une fois, avec une révision
 monotone par instance et une chaîne SHA-256 (``prev_hash``/``hash``) calculée
@@ -138,7 +138,12 @@ class EventJournal:
 
     # -- journal ---------------------------------------------------------
     def append(self, instance_id: str, event_type: str, payload: dict, *,
-               occurred_at=None, parent_id=None, cause=None) -> dict:
+               occurred_at=None, parent_id=None, cause=None,
+               chain_seed: dict | None = None) -> dict:
+        # 0.18 : chain_seed (clonage futur) continue la chaîne du parent :
+        # premier événement propre prev_hash=parent_journal_head et
+        # révision suivante de celle du segment parent copié. Le fichier
+        # devient valide comme chaîne unique. Historiques inchangés.
         if not isinstance(instance_id, str) or not instance_id.strip():
             raise ValueError("instance_id requis")
         if not isinstance(event_type, str) or not event_type.strip():
@@ -157,10 +162,22 @@ class EventJournal:
                     "WHERE instance_id=? ORDER BY revision DESC LIMIT 1",
                     (instance_id,),
                 ).fetchone()
+                if last is None and chain_seed:
+                    base_revision = int(chain_seed["base_revision"])
+                    seed_prev = str(chain_seed["prev_hash"])
+                    if base_revision < 1 or len(seed_prev) != 64:
+                        raise ValueError("chain_seed invalide")
+                    first_revision = base_revision + 1
+                    first_prev = seed_prev
+                elif last is None:
+                    first_revision, first_prev = 1, GENESIS_HASH
+                else:
+                    first_revision = last["revision"] + 1
+                    first_prev = last["hash"]
                 event = {
                     "event_id": str(uuid.uuid4()),
                     "instance_id": instance_id,
-                    "revision": (last["revision"] + 1) if last else 1,
+                    "revision": first_revision,
                     "schema_version": SCHEMA_VERSION,
                     "type": event_type,
                     "occurred_at": occurred,
@@ -168,7 +185,7 @@ class EventJournal:
                     "parent_id": parent_id,
                     "cause": cause,
                     "payload": payload,
-                    "prev_hash": last["hash"] if last else GENESIS_HASH,
+                    "prev_hash": first_prev,
                 }
                 event["hash"] = self._event_hash(event)
                 self._db.execute(
@@ -231,23 +248,66 @@ class EventJournal:
                 "SELECT * FROM journal_events WHERE instance_id=? ORDER BY revision ASC",
                 (instance_id,),
             ).fetchall()
-        prev_hash = GENESIS_HASH
         valid = True
-        for expected_revision, row in enumerate(rows, start=1):
-            event = self._row_to_event(row)
-            if event["revision"] != expected_revision or event["prev_hash"] != prev_hash:
+        if rows:
+            first = self._row_to_event(rows[0])
+            if first["revision"] == 1:
+                prev_hash = GENESIS_HASH
+            elif first["type"] in ("clone", "restored_from_snapshot") and \
+                    first["payload"].get("parent_journal_head") == \
+                    first["prev_hash"]:
+                # Segment de clone 0.18+ : continuation du parent.
+                prev_hash = first["prev_hash"]
+            else:
                 valid = False
-                break
-            if self._event_hash(event) != event["hash"]:
-                valid = False
-                break
-            prev_hash = event["hash"]
+                prev_hash = GENESIS_HASH
+            expected_revision = first["revision"]
+            if valid:
+                for row in rows:
+                    event = self._row_to_event(row)
+                    if event["revision"] != expected_revision or \
+                            event["prev_hash"] != prev_hash:
+                        valid = False
+                        break
+                    if self._event_hash(event) != event["hash"]:
+                        valid = False
+                        break
+                    prev_hash = event["hash"]
+                    expected_revision += 1
         return {
             "valid": valid,
             "count": len(rows),
             "head_hash": rows[-1]["hash"] if rows else None,
             "empty": not rows,
         }
+
+    def verify_global(self) -> dict:
+        """Fichier entier comme chaîne unique (contrat 0.18).
+
+        Vrai pour les instances ordinaires et les clones 0.18+ ;
+        faux, honnêtement, pour les 55 clones historiques dont la
+        liaison parent est référentielle (integrity_unverified).
+        """
+        with self._lock:
+            self._ensure_open()
+            rows = self._db.execute(
+                "SELECT * FROM journal_events ORDER BY revision ASC, rowid ASC"
+            ).fetchall()
+        prev_hash = GENESIS_HASH
+        valid = True
+        for expected_revision, row in enumerate(rows, start=1):
+            event = self._row_to_event(row)
+            if event["revision"] != expected_revision or \
+                    event["prev_hash"] != prev_hash:
+                valid = False
+                break
+            if self._event_hash(event) != event["hash"]:
+                valid = False
+                break
+            prev_hash = event["hash"]
+        return {"valid": valid, "count": len(rows),
+                "head_hash": rows[-1]["hash"] if rows else None,
+                "empty": not rows}
 
     # -- outbox ----------------------------------------------------------
     def outbox_begin(self, instance_id: str, action: str, payload: dict) -> str:

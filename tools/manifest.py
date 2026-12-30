@@ -1,4 +1,4 @@
-"""Génération et vérification du MANIFEST.json de MUSE 0.17.
+"""Génération et vérification du MANIFEST.json de MUSE 0.18.
 
 Le manifeste couvre 100 % des fichiers livrés (code, docs, tests, seed),
 hors données runtime (data/, bases SQLite/WAL/SHM, caches) et hors lui-même.
@@ -17,15 +17,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = ROOT / "MANIFEST.json"
-VERSION = "0.17.0"
+VERSION = "0.18.0"
 
-EXCLUDED_DIRS = {"data", "__pycache__", ".git", ".venv", "venv"}
+EXCLUDED_DIRS = {"__pycache__", ".git", ".venv", "venv"}
 EXCLUDED_SUFFIXES = (".sqlite", ".sqlite-wal", ".sqlite-shm", ".db", ".pyc", ".bak", ".b64")
 EXCLUDED_NAMES = {"MANIFEST.json", ".DS_Store"}
 
 
 def _is_delivered(path: Path) -> bool:
     rel = path.relative_to(ROOT)
+    # 0.18 : seul le data/ racine (runtime) est exclu ; les données
+    # scientifiques publiques docs/dossier/data/ sont couvertes.
+    if rel.parts and rel.parts[0] == "data":
+        return False
     if any(part in EXCLUDED_DIRS for part in rel.parts):
         return False
     if path.name in EXCLUDED_NAMES:
@@ -57,7 +61,7 @@ def build_manifest() -> dict:
     return {
         "project": "MUSE",
         "version": VERSION,
-        "title": "MUSE 0.17 « Organes NEO MUSE » — Machine vivante & Observatoire",
+        "title": "MUSE 0.18 « Infrastructure transversale » — Machine vivante & Observatoire",
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "coverage": "100% des fichiers livrés hors données runtime et hors MANIFEST.json lui-même",
         "file_count": len(files),
