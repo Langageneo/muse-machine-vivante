@@ -139,3 +139,17 @@ la disponibilité, il ne dit pas ce que l'instance « comprend » de sa
 mémoire. RELATION ouvre un canal attribué ; ce que les instances en
 font reste à observer, avec des instruments bornés et des protocoles
 préenregistrés.
+
+## 0.19 — usage exercé et anti-recopie
+
+Comptes MNEMOS calculés à chaque `tick()` (disponibilité, oubliés,
+consolidations) ; oubli et consolidation restent des actes
+explicites journalisés, jamais automatiques ni silencieux. Chaque
+message RELATION reçu est suivi, dans `relations()`, d'une analyse
+de la première production propre ultérieure de la destinataire :
+`recopie` (contenance ≥ 0,60 ou verbatim ≥ 8 mots), `distinct`
+(contenance < 0,35 et verbatim < 5 mots) ou `ambigu` — seuils
+déclarés dans `experiment/relation_exchange.py`. « Distinct » est
+une mesure de surface, pas une preuve d'inférence. Démonstration
+préenregistrée sur copie isolée, modèle réel :
+`docs/dossier/ORGANES_019_PREINREGISTREMENT_2026-12-30.md`.

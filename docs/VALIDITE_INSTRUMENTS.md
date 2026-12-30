@@ -34,7 +34,10 @@ attente, dite dans chaque entrée) :
 | tout autre couple (revue, apprentissage, autre modèle, autre bras) | **non mesuré** | concordance/discordance ponctuelle seulement |
 
 Effet d'ordre inversé (E4-d) : **non mesuré** (abandonné par la
-règle budgétaire), jamais converti en absence d'effet.
+règle budgétaire), jamais converti en absence d'effet. **Décision
+du directeur (2026-12-30)** : « non mesuré » assumé, ne pas
+mesurer ; toute mesure future exigerait un nouveau
+préenregistrement et une nouvelle décision explicite.
 
 ## Trois verdicts, vocabulaire, codage 0.16
 

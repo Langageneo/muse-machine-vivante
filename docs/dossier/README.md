@@ -204,6 +204,17 @@ seulement).
     intégralement en couches datées. La rétro-analyse 0.15 est interne,
     non publiée : signalée seulement, jamais reproduite.
 
+18. Réparations 0.19 (2026-12-30 au soir) — signature Ed25519 pur
+    Python (SHA-256 seul ne prouve pas l'authenticité), CHRONOS v0.4
+    alimenté aux points de cycle, MNEMOS/RELATION exercés et
+    anti-recopie, extraction mesurée, registre d'anomalies :
+    orpheline Phase E `07972ab0-da2e-4c26-a666-074de3fcc8ae`
+    qualifiée et exclue des résultats (jamais supprimée ; son
+    journal montre en fait une action libre complétée non retenue),
+    **E4-d « non mesuré » assumé par décision du directeur — ne pas
+    mesurer**. Démonstration organes préenregistrée :
+    [ORGANES_019_PREINREGISTREMENT_2026-12-30.md](ORGANES_019_PREINREGISTREMENT_2026-12-30.md).
+
 Les chemins locaux ont été neutralisés dans les rapports et données
 publiés (copies publiques ; quand la neutralisation change un hash,
 l'original et la copie sont tous deux documentés ci-dessus et dans les

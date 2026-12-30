@@ -269,17 +269,25 @@ politique, transitions de cycle de vie, audits, dossiers).
 Rôles réels, établis par l'audit et l'expertise Phase A du 2026-12-30 :
 
 - **CHRONOS v0.2/v0.3** : journal et ticks du cycle expérimental, actifs.
-- **CHRONOS v0.4** : calcul de profil à la demande en lecture
-  (`profile()` via l'API), **pas** organe persistant : `trajectory_profiles`
-  contient 0 ligne sur les instances historiques ; aucun snapshot v0.4
-  n'alimente décision, contexte ou fiche. Étiqueté comme tel ; ne pas
-  présenter son bonus comme un effet expérimental.
+- **CHRONOS v0.4** : jusqu'en 0.18, calcul à la demande seulement
+  (`trajectory_profiles` : 0 ligne sur tout le laboratoire). Depuis
+  0.19, alimentation réelle : profil persisté aux points de cycle
+  `tick()`/`advance_time()` quand la trajectoire change, sans
+  doublon, exposé par `trajectory()`/`state()`/Observatoire.
+  L'historique antérieur vide n'est pas rétro-rempli ; le bonus
+  historique reste calculé et affiché, appliqué à aucune décision —
+  ne pas le présenter comme un effet expérimental.
 - **TDI-001** : journal temporel alimenté. **TDI-002** : sessions à bail
   et pression d'échéance, heartbeat en mode réel uniquement.
-- **MNEMOS / RELATION** : mécanismes implémentés et démontrés (démo
-  organes), usage scientifique hors démo non démontré à ce jour.
-- **Runtime / causal_trace** : points de convergence historiques ;
-  0.18 n'extrait pas leurs responsabilités (cartographie dans
-  l'expertise Phase A), elle ajoute la couche transversale à côté,
-  par frontières testées, pour ne pas toucher aux chemins d'écriture
-  de l'historique pendant la consolidation.
+- **MNEMOS / RELATION** : mécanismes implémentés et démontrés ;
+  usage scientifique hors démo non démontré. En 0.19 : comptes
+  MNEMOS exercés au tick, oubli/consolidation explicites démontrés
+  sur copie isolée préenregistrée, échange RELATION distingué de la
+  recopie par mesure lexicale à seuils déclarés.
+- **Runtime / causal_trace** : points de convergence historiques.
+  0.19 extraction mesurée sans changement de comportement :
+  `integration/runtime_support.py`, `runtime_works_read.py`,
+  `runtime_read.py`, `experiment/causal_validation.py`,
+  `experiment/journal_read.py` (noms réexportés, suite verte
+  avant/après). Les chemins d'écriture historiques restent dans
+  `runtime.py`.

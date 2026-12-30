@@ -23,7 +23,7 @@ prend (méthode, chemin, query, corps déjà parsé, contexte) et renvoie
 ``(status, dict)``. Elle est donc testable sans socket. ``app.server``
 ne s'occupe que du transport (Host/Origin, taille du corps, statiques).
 
-Contrat respecté : voir /tmp/muse09-contract.md (section app/).
+Contrat respecté : voir le contrat interne (section app/).
 Erreurs toujours de la forme ``{"error": {"code": ..., "message": ...}}``,
 sans stacktrace. Codes : 400 validation, 404 introuvable, 405 méthode,
 409 conflit d'état, 413 corps trop gros (géré par le transport),
@@ -46,7 +46,7 @@ from typing import Any
 
 from experiment.llm_gateway import LLMError
 
-VERSION = "0.18.0"
+VERSION = "0.19.0"
 ARMS = [
     "present_only",
     "memory",
@@ -594,12 +594,15 @@ def _health(ctx: AppContext) -> tuple[int, dict]:
         "instances": count,
         "counts": counts,
         "transversal": {
-            "version": "transversal-0.18.0",
+            "version": "transversal-0.19.0",
             "capacites": ["identity_graph", "audit", "discovery",
-                          "policy", "lifecycle", "evidence"],
+                          "policy", "lifecycle", "evidence",
+                          "signature_ed25519", "registre_anomalies"],
             "note": ("observe et vérifie sans réécrire ; 55 clones "
                      "historiques integrity_unverified, liaison "
-                     "référentielle ; clones 0.18+ chaîne unique"),
+                     "référentielle ; clones 0.18+ chaîne unique ; "
+                     "signature Ed25519 pur Python disponible, "
+                     "SHA-256 seul ne prouve pas l'authenticité"),
         },
         "data_dir": str(ctx.data_dir),
         "detection": {
@@ -620,6 +623,22 @@ def _health(ctx: AppContext) -> tuple[int, dict]:
             "note": ("SELF-MODEL énoncé par l'instance, MNEMOS "
                      "disponibilité reconstructible, RELATION "
                      "messages attribués des deux côtés"),
+        },
+        "chronos_v04": {
+            "engine": "0.4",
+            "alimentation": ("profil persisté aux points de cycle "
+                             "tick/advance_time quand la trajectoire "
+                             "change (depuis 0.19 ; historique "
+                             "antérieur 0 ligne, non rétro-rempli)"),
+            "bonus_historique": ("calculé et affiché, appliqué à "
+                                 "aucune décision"),
+        },
+        "signature": {
+            "algorithm": "Ed25519",
+            "implementation": "ed25519-pur-python-rfc8032-0.19.0",
+            "note": ("signature des manifestes/dossiers si clé "
+                     "fournie, refus explicite sans clé ; SHA-256 "
+                     "seul ne prouve pas l'authenticité"),
         },
     }
 
@@ -1724,11 +1743,14 @@ def _transversal_overview(ctx: AppContext) -> tuple[int, dict]:
         usage = DiscoveryEngine(ctx.data_dir).usage_summary(registry)
         store_check = ctx.transversal_store.verify()
     return 200, _jsonable({
-        "version": "transversal-0.18.0", "counts": graph["counts"],
+        "version": "transversal-0.19.0", "counts": graph["counts"],
         "status_counts": graph["status_counts"],
         "relations": len(graph["relations"]),
         "snapshots": len(graph["snapshots"]),
         "organ_usage": usage, "transversal_store": store_check,
+        "anomalies_declared": __import__(
+            "transversal.anomalies", fromlist=["declared_anomalies"]
+        ).declared_anomalies(),
         "note": graph["note"]})
 
 

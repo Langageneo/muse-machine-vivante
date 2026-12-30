@@ -191,10 +191,11 @@ Détail : `docs/DETECTION.md`, `docs/ATTRIBUTION.md` et
 `docs/VALIDITE_INSTRUMENTS.md` (registre, plafonds, refus étendu).
 
 
-## Routes transversales (0.18)
+## Routes transversales (0.18, étendues 0.19)
 
 - `GET /api/transversal/overview` — comptes séparés, statuts de
-  vérification, usage journalisé des organes, chaînes transversales.
+  vérification, usage journalisé des organes, chaînes transversales,
+  registre d'anomalies déclarées (0.19).
 - `GET /api/transversal/graph` — Identity Graph complet (nœuds,
   relations de filiation avec statuts, snapshots).
 - `GET /api/transversal/audit/<instance_id>[?record=true]` — audit
@@ -208,4 +209,15 @@ Détail : `docs/DETECTION.md`, `docs/ATTRIBUTION.md` et
 - `GET|POST /api/transversal/lifecycle/<instance_id>` — états séparés
   et transitions append-only.
 - `GET /api/transversal/evidence` — dossier de preuves JSON
-  (positifs et négatifs, manifeste SHA-256).
+  (positifs et négatifs, manifeste SHA-256, anomalies déclarées).
+  Non signé par l'API (aucune clé côté serveur) : **SHA-256 seul ne
+  prouve pas l'authenticité**. Signature Ed25519 hors ligne :
+  `python3 -m tools.sign sign-dossier|verify-dossier|sign-manifest|
+  verify-manifest|keygen` (refus explicite sans clé).
+- `GET /api/health` (0.19) déclare `chronos_v04` (alimentation aux
+  points de cycle, historique antérieur non rétro-rempli) et
+  `signature` (Ed25519 pur Python).
+- Trajectoire d'instance : `chronos_v04.persisted_profiles`,
+  `profile_history` ; `tick` rend `trajectory_persisted` et
+  `mnemos_counts` ; `relations` rend `exchange_analysis`
+  (recopie/distinct/ambigu) par message reçu.

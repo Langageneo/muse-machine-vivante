@@ -1086,3 +1086,27 @@ synthèse complète en version 2).
 *Dossier compilé le 30 décembre 2026, version 1. Prochaine mise à jour
 attendue : verdict temps réel du 5 janvier 2027 et synthèse complète de
 l'analyse de validité des instruments.*
+
+
+---
+
+## Couche datée 0.19 — réparations (2026-12-30 au soir)
+
+Sans réécrire les couches précédentes : signature Ed25519 pur
+Python RFC 8032 pour manifestes et dossiers de preuves (refus
+explicite sans clé ; **SHA-256 seul ne prouve pas l'authenticité**) ;
+CHRONOS v0.4 alimenté réellement aux points de cycle
+tick/advance_time (historique antérieur de 0 ligne non rétro-rempli,
+bonus toujours non appliqué) ; MNEMOS/RELATION exercés dans le
+cycle et démonstration préenregistrée sur copie isolée avec
+distinction recopie/distinct à seuils déclarés ; extraction
+mesurée de runtime/causal_trace sans changement de comportement ;
+registre d'anomalies déclarées. **Orpheline Phase E**
+(`07972ab0-da2e-4c26-a666-074de3fcc8ae`, doublon
+`PHASE-E-fait_sans_regle-differe-r1`) qualifiée, exclue des
+résultats, jamais supprimée ni réécrite — correction honnête : son
+journal contient llm_call + free_action complétés, non enregistrés
+au brut. **E4-d : « non mesuré » assumé par décision du directeur
+(2026-12-30), ne pas mesurer** sans nouveau préenregistrement et
+nouvelle décision ; les mentions antérieures d'une mesure possible
+sont supersédées par cette décision, l'historique restant lisible.

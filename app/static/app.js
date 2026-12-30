@@ -570,7 +570,12 @@ async function loadTrajectory() {
             : s.duration)) + "</td></tr>").join("") + "</tbody></table></div>"
       : emptyState("Aucune session enregistrée pour le moment.");
     const profile = data.profile || {};
-    const entries = Object.entries(profile).slice(0, 16);
+    const v04 = data.chronos_v04 || {};
+    const entries = [["CHRONOS v0.4 profils persistés",
+        v04.persisted_profiles != null ? v04.persisted_profiles
+          : "non mesuré"],
+      ["CHRONOS v0.4 alimentation", v04.alimentation || ""],
+      ...Object.entries(profile)].slice(0, 18);
     $("trajectory-profile").innerHTML = entries.length
       ? kvHtml(entries.map(([k, v]) => [k, esc(fmtValue(v))]))
       : emptyState("Profil temporel pas encore constitué.");
@@ -1963,6 +1968,9 @@ async function loadTransversal() {
       ["Snapshots", esc(fmtNum(o.snapshots))],
       ["Usage journalisé MNEMOS/RELATION/SELF-MODEL",
         esc(fmtNum(u.mnemos)) + " / " + esc(fmtNum(u.relation)) + " / " + esc(fmtNum(u.self_model))],
+      ["Anomalies déclarées",
+        esc(((o.anomalies_declared || {}).anomalies || [])
+          .map((a) => a.id + " (" + a.statut + ")").join(" · ") || "—")],
     ]) + '<p class="hint">' + esc(o.note || "") + "</p>";
   } catch (e) {
     $("transversal-overview").innerHTML =

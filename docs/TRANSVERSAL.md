@@ -28,7 +28,7 @@ les moteurs scientifiques sans réécrire leurs histoires.
 | DISCOVERY ENGINE | `transversal/discovery.py` | P1 | adaptateurs lecture seule par moteur, source originale conservée, déduplication sans effacement |
 | POLICY ENGINE | `transversal/policy.py` | P1 | refus par défaut, RBAC+ABAC léger, autorisations temporaires, journal des décisions append-only |
 | LIFECYCLE | `transversal/lifecycle.py` | P1 | état opérationnel ≠ expérimental ≠ conservation ; transitions append-only |
-| EVIDENCE ENGINE | `transversal/evidence.py` | P1 | dossiers JSON+HTML reproductibles, positifs ET négatifs, manifeste SHA-256 vérifiable par un tiers |
+| EVIDENCE ENGINE | `transversal/evidence.py` | P1 | dossiers JSON+HTML reproductibles, positifs ET négatifs, manifeste SHA-256 + signature Ed25519 optionnelle vérifiable par un tiers (SHA-256 seul ne prouve pas l'authenticité) |
 
 Modèle de preuve commun : `transversal/evidence_model.py`
 (`evidence_id, subject_id, source_engine, event_type, observed_at,
@@ -56,13 +56,25 @@ vérificateur et la liste des contrôles effectivement exécutés.
 ## Technologies
 
 SQLite, UUID, SHA-256, adaptateurs Python, journal append-only,
-interface web existante. **Écart documenté** : Ed25519 n'est ni dans
-la stdlib Python ni dans les bibliothèques présentes sur la machine
-(vérifié le 2026-12-30 : ni `nacl` ni `cryptography`) ; aucune
-dépendance lourde ajoutée. Les manifestes sont hashés SHA-256 et
-l'interface `sign_manifest()` refuse explicitement tant qu'aucune
-bibliothèque Ed25519 n'est installée — jamais de fausse signature.
-Pas de Kafka, Kubernetes ni Neo4j.
+interface web existante. **Signature (0.19)** : ni `nacl` ni
+`cryptography` ne sont présents (vérifié le 2026-12-30) et aucune
+dépendance lourde n'est ajoutée ; Ed25519 est implémenté en pur
+Python (`transversal/ed25519.py`, RFC 8032, vecteurs exacts,
+interopérabilité OpenSSL vérifiée dans les deux sens). Manifestes
+et dossiers de preuves sont signables (`python3 -m tools.sign`),
+vérifiables par un tiers, avec refus explicite sans clé — jamais de
+fausse signature. **SHA-256 seul ne prouve pas l'authenticité** :
+sans signature, `verify_dossier` rend
+`authenticity=non_prouvee_sha256_seul` ; avec signature, l'émission
+n'est authentifiée que si la clé publique vient d'un canal
+indépendant (`--trusted-key`). Pas de Kafka, Kubernetes ni Neo4j.
+
+**Registre d'anomalies (0.19)** : `transversal/anomalies.py`
+qualifie les anomalies déclarées (55 clones `integrity_unverified`,
+orpheline Phase E `07972ab0-da2e-4c26-a666-074de3fcc8ae` exclue des
+résultats et jamais supprimée, E4-d non mesuré assumé, historique
+CHRONOS v0.4 vide) ; inclus dans les dossiers de preuves et
+`GET /api/transversal/overview`.
 
 ## Schéma de clonage futur (0.18)
 

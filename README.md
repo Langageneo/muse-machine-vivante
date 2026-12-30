@@ -1,4 +1,4 @@
-# MUSE 0.18 — Infrastructure transversale, Machine vivante & Observatoire
+# MUSE 0.19 — Réparations NEO MUSE, Machine vivante & Observatoire
 
 **QAfrica-Intelligence · projet de recherche de Parfait Guiri**
 
@@ -404,8 +404,37 @@ réécrire leurs histoires. Détail : `docs/TRANSVERSAL.md`.
   opérationnel / expérimental / conservation séparés.
 - MANIFEST couvrant aussi les données scientifiques publiques
   (`docs/dossier/data/`).
-- Ed25519 indisponible sans bibliothèque : manifestes SHA-256,
-  écart documenté, aucune fausse signature.
+- Ed25519 : en 0.18, indisponible sans bibliothèque ; en 0.19,
+  implémentation pur Python RFC 8032 (voir section 0.19).
+
+## Réparations NEO MUSE (0.19)
+
+Chantiers 3 à 8 du 2026-12-30 au soir, preuves palpables, historiques
+inchangés :
+
+- **Signature Ed25519 pur Python** (`transversal/ed25519.py`, RFC 8032,
+  vecteurs de test exacts, interopérabilité OpenSSL vérifiée) :
+  manifestes et dossiers de preuves signables (`tools/sign.py`),
+  vérification par tiers, refus explicite sans clé, jamais de fausse
+  signature. **SHA-256 seul ne prouve pas l'authenticité** — il
+  détecte une modification non recalculée ; l'authenticité exige une
+  clé publique obtenue par un canal indépendant.
+- **CHRONOS v0.4 alimenté** : un profil est persisté dans
+  `trajectory_profiles` aux points de cycle `tick()`/`advance_time()`
+  quand la trajectoire change (dédupliqué). L'historique antérieur
+  (0 ligne) n'est pas rétro-rempli ; le bonus historique reste
+  calculé et affiché, appliqué à aucune décision.
+- **MNEMOS/RELATION exercés** : comptes MNEMOS au tick, oubli et
+  consolidation explicites, échange RELATION classé
+  recopie/distinct/ambigu par mesure lexicale à seuils déclarés
+  (`experiment/relation_exchange.py`), démonstration préenregistrée
+  sur copie isolée avec modèle réel.
+- **Extraction mesurée** : `runtime.py` et `causal_trace.py` allégés
+  par modules réexportés, sans changement de comportement.
+- **Registre d'anomalies** (`transversal/anomalies.py`) : orpheline
+  Phase E qualifiée (jamais supprimée), E4-d « non mesuré » assumé
+  par décision du directeur — ne pas mesurer sans nouveau
+  préenregistrement et nouvelle décision.
 
 ## Les organes NEO MUSE (0.17)
 
@@ -506,7 +535,7 @@ avec répétitions pour mesurer sa variance.
 python3 -m unittest discover -s tests -t . -v
 ```
 
-308 tests verts au 30 décembre 2026 au soir (MUSE 0.18.0). Une seule
+Tests verts au 30 décembre 2026 au soir (MUSE 0.19.0, compte exact dans le rapport de réparations). Une seule
 commande lance toute la suite depuis la racine : les tests
 d'origine adaptés plus les tests de la machine, du protocole et de la Porte
 des IA (serveurs HTTP locaux de test par format de provider, erreurs

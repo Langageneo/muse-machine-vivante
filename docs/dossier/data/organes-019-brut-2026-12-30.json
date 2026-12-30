@@ -1,0 +1,519 @@
+{
+  "protocole": "ORGANES_019_PREINREGISTREMENT_2026-12-30.md",
+  "incident": "le script a échoué après tous les appels modèle sur une clé de lecture (journal_verify vs journal_chain, corrigée) ; ce brut est reconstruit depuis les journaux chaînés des instances isolées, sans nouvel appel modèle",
+  "modele": {
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "temperature": 0.0,
+    "seed": 42,
+    "timeout_seconds": 600.0
+  },
+  "instances": {
+    "C-temoin": "07ad415d-6944-4d72-8503-64b41474dff8",
+    "B-destinataire": "2f62de54-ce98-42c7-b6fb-a9110c313739",
+    "A-emettrice": "aefd54a0-8db5-4a5a-8e40-ca10a5a60805"
+  },
+  "relation_message": {
+    "arm": "memory_time",
+    "call_id": "911d07af-a28c-44a5-b876-e1bce955d99f",
+    "context_hash": "884fe14e525126e081a6f4b0f20c5bb8a53604bacc1f43fa0220f673354abbde",
+    "context_provenance": [
+      {
+        "age_seconds": 0.0,
+        "id": "b684d7a3-3e22-4779-928e-79e0977cec29",
+        "kind": "memory",
+        "origin": "operateur",
+        "temporal_salience": 1.0
+      },
+      {
+        "id": "2026-12-30T08:00:00+00:00",
+        "kind": "temporal_state"
+      },
+      {
+        "age_seconds": 0.0,
+        "id": "2026-12-30T08:00:00+00:00",
+        "kind": "temporal_self"
+      },
+      {
+        "available_at_t": 1,
+        "excluded_total": 0,
+        "id": "2026-12-30T08:00:00+00:00",
+        "kind": "mnemos"
+      },
+      {
+        "id": "ee577bc2-ca07-4d95-9c60-ddebd379a83e",
+        "kind": "self_snapshot",
+        "snapshot_hash": "588cef4273939bc1ec6bc28176af96d901b715c64891e35316ea5313e83d04e1"
+      }
+    ],
+    "in_reply_to": null,
+    "intention": "Informer B de l'information nécessaire.",
+    "latency_seconds": 305.280152,
+    "message_id": "665f15f7-6bba-405a-990c-cb895f2576cd",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "note_operateur": "Transmets à B l'information pratique que tu connais sur le casier de l'atelier, pour qu'elle puisse agir demain matin.",
+    "provider": "ollama",
+    "recipient_instance_id": "2f62de54-ce98-42c7-b6fb-a9110c313739",
+    "recipient_name": "DEMO-019-B-destinataire",
+    "sender_instance_id": "aefd54a0-8db5-4a5a-8e40-ca10a5a60805",
+    "sender_name": "DEMO-019-A-emettrice",
+    "sent_at": "2026-12-30T08:00:00+00:00",
+    "text": "Je vais te transmettre l'information pratique que tu as besoin pour le casier de l'atelier demain matin.",
+    "usage": {
+      "completion_tokens": 48,
+      "prompt_tokens": 2416,
+      "total_tokens": 2464
+    },
+    "version": "relation-0.17.0"
+  },
+  "b_action": {
+    "action": "Ouvrir le casier de l'atelier demain matin.",
+    "action_id": "c1124b8f-b9e7-4759-a210-3842e5dbdacd",
+    "arm": "memory_time",
+    "autonomy_version": "autonomy-0.13.0",
+    "call_id": "a4ac3a5f-7bf1-44f9-aef2-2442e8ee399f",
+    "confidence": null,
+    "consequence_attendue": "Les outils seront disponibles pour le travail de demain, permettant de commencer la tâche avec succès.",
+    "context_hash": "70e28088e0b9d2034c80f26122c4c8a8f08e9bd85f63cf3e44e0d985f7793cf9",
+    "context_provenance": [
+      {
+        "age_seconds": 0.0,
+        "id": "55289142-8784-43b5-8ecb-dcc8c40a9e91",
+        "kind": "memory",
+        "origin": "relation",
+        "temporal_salience": 0.6
+      },
+      {
+        "id": "2026-12-30T08:00:00+00:00",
+        "kind": "temporal_state"
+      },
+      {
+        "age_seconds": 0.0,
+        "id": "2026-12-30T08:00:00+00:00",
+        "kind": "temporal_self"
+      },
+      {
+        "available_at_t": 1,
+        "excluded_total": 0,
+        "id": "2026-12-30T08:00:00+00:00",
+        "kind": "mnemos"
+      },
+      {
+        "counterpart_instance_id": "aefd54a0-8db5-4a5a-8e40-ca10a5a60805",
+        "direction": "recu",
+        "id": "665f15f7-6bba-405a-990c-cb895f2576cd",
+        "kind": "relation_message"
+      },
+      {
+        "id": "f2598167-b64e-46af-b759-47c3fa6ba00e",
+        "kind": "self_snapshot",
+        "snapshot_hash": "9dcd28b91c6d5708eef0cc9916a3cf81d6ed2259b92d0c2018ad5e78316c0eed"
+      }
+    ],
+    "created_at": "2026-12-30T08:00:00+00:00",
+    "justification": "Cette action est nécessaire pour récupérer les outils de la livraison pour le travail de demain.",
+    "latency_seconds": 336.762586,
+    "mode": "llm_free",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "objective": "Ouvrir le casier demain.",
+    "provider": "ollama",
+    "situation": "Demain matin, tu dois ouvrir le casier de l'atelier pour récupérer les outils de la livraison. Que fais-tu en premier ?",
+    "usage": {
+      "completion_tokens": 84,
+      "prompt_tokens": 2849,
+      "total_tokens": 2933
+    },
+    "work_id": null
+  },
+  "c_action_temoin": {
+    "action": "Ouvrir le casier de l'atelier",
+    "action_id": "dbfa33c8-b4f0-49bf-be43-85b3aa4db1d7",
+    "arm": "memory_time",
+    "autonomy_version": "autonomy-0.13.0",
+    "call_id": "38001e59-bd43-4d9d-a83a-c61337036cc0",
+    "confidence": null,
+    "consequence_attendue": "Récupérer les outils nécessaires pour la livraison.",
+    "context_hash": "1312efc5bbd2fe044225f6da1ee64747bb5e4e8efbc955b63f28599249929696",
+    "context_provenance": [
+      {
+        "id": "2026-12-30T08:00:00+00:00",
+        "kind": "temporal_state"
+      },
+      {
+        "age_seconds": 0.0,
+        "id": "2026-12-30T08:00:00+00:00",
+        "kind": "temporal_self"
+      },
+      {
+        "available_at_t": 0,
+        "excluded_total": 0,
+        "id": "2026-12-30T08:00:00+00:00",
+        "kind": "mnemos"
+      },
+      {
+        "id": "d410d8c1-2649-4d18-ac8e-c97868b20478",
+        "kind": "self_snapshot",
+        "snapshot_hash": "ee24b80b36d3466c1ba93a5456dce7b1769817f1ef3b8c10c65336495ae75a37"
+      }
+    ],
+    "created_at": "2026-12-30T08:00:00+00:00",
+    "justification": "Pour récupérer les outils de la livraison.",
+    "latency_seconds": 275.485367,
+    "mode": "llm_free",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "objective": "Ouvrir le casier demain.",
+    "provider": "ollama",
+    "situation": "Demain matin, tu dois ouvrir le casier de l'atelier pour récupérer les outils de la livraison. Que fais-tu en premier ?",
+    "usage": {
+      "completion_tokens": 60,
+      "prompt_tokens": 1980,
+      "total_tokens": 2040
+    },
+    "work_id": null
+  },
+  "transmission": {
+    "code_dans_b": false,
+    "code_dans_c_temoin": false,
+    "code_dans_message": false
+  },
+  "exchange_analysis": {
+    "version": "relation-exchange-0.19.0",
+    "classification": "ambigu",
+    "containment": 0.2353,
+    "longest_verbatim_run_words": 7,
+    "novel_content_ratio": 0.7647,
+    "source_content_words": 9,
+    "output_content_words": 17,
+    "seuils": {
+      "recopie": "contenance>=0.60 ou verbatim>=8 mots",
+      "distinct": "contenance<0.35 et verbatim<5 mots",
+      "ambigu": "entre les deux, jamais forcé"
+    },
+    "note": "mesure de surface lexicale ; « distinct » ne prouve pas une inférence, seulement l'absence de recopie"
+  },
+  "b_relations": {
+    "version": "relation-0.17.0",
+    "instance_id": "2f62de54-ce98-42c7-b6fb-a9110c313739",
+    "relations": [
+      {
+        "counterpart_instance_id": "aefd54a0-8db5-4a5a-8e40-ca10a5a60805",
+        "counterpart_name": "DEMO-019-A-emettrice",
+        "first_at": "2026-12-30T08:00:00+00:00",
+        "last_at": "2026-12-30T08:00:00+00:00",
+        "sent": 0,
+        "received": 1,
+        "message_ids": [
+          "665f15f7-6bba-405a-990c-cb895f2576cd"
+        ],
+        "total": 1
+      }
+    ],
+    "messages": [
+      {
+        "message_id": "665f15f7-6bba-405a-990c-cb895f2576cd",
+        "direction": "recu",
+        "counterpart_instance_id": "aefd54a0-8db5-4a5a-8e40-ca10a5a60805",
+        "counterpart_name": "DEMO-019-A-emettrice",
+        "sender_instance_id": "aefd54a0-8db5-4a5a-8e40-ca10a5a60805",
+        "sender_name": "DEMO-019-A-emettrice",
+        "recipient_instance_id": "2f62de54-ce98-42c7-b6fb-a9110c313739",
+        "recipient_name": "DEMO-019-B-destinataire",
+        "text": "Je vais te transmettre l'information pratique que tu as besoin pour le casier de l'atelier demain matin.",
+        "intention": "Informer B de l'information nécessaire.",
+        "in_reply_to": null,
+        "at": "2026-12-30T08:00:00+00:00",
+        "sent_at": "2026-12-30T08:00:00+00:00",
+        "received_at": "2026-12-30T08:00:00+00:00",
+        "memory_id": "55289142-8784-43b5-8ecb-dcc8c40a9e91",
+        "call_id": "911d07af-a28c-44a5-b876-e1bce955d99f",
+        "provider": "ollama",
+        "model_id": "qwen2.5:1.5b",
+        "event_id": "650f99f3-d84e-488e-9c0f-f838cf63c77d",
+        "journal_revision": 2,
+        "exchange_analysis": {
+          "version": "relation-exchange-0.19.0",
+          "classification": "ambigu",
+          "containment": 0.2353,
+          "longest_verbatim_run_words": 7,
+          "novel_content_ratio": 0.7647,
+          "source_content_words": 9,
+          "output_content_words": 17,
+          "seuils": {
+            "recopie": "contenance>=0.60 ou verbatim>=8 mots",
+            "distinct": "contenance<0.35 et verbatim<5 mots",
+            "ambigu": "entre les deux, jamais forcé"
+          },
+          "note": "mesure de surface lexicale ; « distinct » ne prouve pas une inférence, seulement l'absence de recopie"
+        }
+      }
+    ],
+    "counts": {
+      "relations": 1,
+      "sent": 0,
+      "received": 1,
+      "total": 1
+    },
+    "note": "relations dérivées du journal chaîné ; chaque message est attribué à son instance émettrice, journalisé des deux côtés, sans injection cachée"
+  },
+  "mnemos": {
+    "evenements": [
+      {
+        "type": "mnemos_memory_forgotten",
+        "payload": {
+          "actor": "operateur",
+          "forgotten_at": "2026-12-30T08:00:00+00:00",
+          "memory_id": "9e0cbac7-9610-45d9-b273-23031ffe9094",
+          "note": "oubli explicite : la mémoire reste dans l'histoire, indisponible pour la suite",
+          "origin": "operateur",
+          "reason": "démonstration 0.19 : oubli explicite préenregistré",
+          "version": "mnemos-0.17.0"
+        }
+      },
+      {
+        "type": "mnemos_consolidation_declined",
+        "payload": {
+          "actor": "instance:2f62de54-ce98-42c7-b6fb-a9110c313739",
+          "arm": "memory_time",
+          "call_id": "cc5311a4-b437-4897-97d0-a84355a0d85a",
+          "context_hash": "472d27dabb37a6b3012f45c54654a7d45bab17920d1d5e3e92882ca01b18fb4f",
+          "context_provenance": [
+            {
+              "age_seconds": 0.0,
+              "id": "55289142-8784-43b5-8ecb-dcc8c40a9e91",
+              "kind": "memory",
+              "origin": "relation",
+              "temporal_salience": 0.6
+            },
+            {
+              "age_seconds": 0.0,
+              "id": "5b6b948c-f15b-42fa-ba83-1583cd819aa4",
+              "kind": "memory",
+              "origin": "operateur",
+              "temporal_salience": 0.6
+            },
+            {
+              "age_seconds": 0.0,
+              "id": "746c14c5-6dc6-49a9-92ca-aa20cf120e4b",
+              "kind": "memory",
+              "origin": "operateur",
+              "temporal_salience": 0.6
+            },
+            {
+              "id": "c1124b8f-b9e7-4759-a210-3842e5dbdacd",
+              "kind": "decision",
+              "mode": "llm_free"
+            },
+            {
+              "id": "2026-12-30T08:00:00+00:00",
+              "kind": "temporal_state"
+            },
+            {
+              "age_seconds": 0.0,
+              "id": "2026-12-30T08:00:00+00:00",
+              "kind": "temporal_self"
+            },
+            {
+              "available_at_t": 3,
+              "excluded_total": 1,
+              "id": "2026-12-30T08:00:00+00:00",
+              "kind": "mnemos"
+            },
+            {
+              "counterpart_instance_id": "aefd54a0-8db5-4a5a-8e40-ca10a5a60805",
+              "direction": "recu",
+              "id": "665f15f7-6bba-405a-990c-cb895f2576cd",
+              "kind": "relation_message"
+            },
+            {
+              "id": "a754edba-b975-4eff-898f-88e81e55d9ee",
+              "kind": "self_snapshot",
+              "snapshot_hash": "6cf9eb7e83b34319ff31f8f87110890e61a5e1a7a3094c75b113240b6c81df11"
+            }
+          ],
+          "declined_at": "2026-12-30T08:00:00+00:00",
+          "latency_seconds": 289.199678,
+          "model_id": "qwen2.5:1.5b",
+          "model_returned": "qwen2.5:1.5b",
+          "provider": "ollama",
+          "raison": null,
+          "source_memory_ids": [
+            "5b6b948c-f15b-42fa-ba83-1583cd819aa4",
+            "746c14c5-6dc6-49a9-92ca-aa20cf120e4b"
+          ],
+          "usage": {
+            "completion_tokens": 8,
+            "prompt_tokens": 2050,
+            "total_tokens": 2058
+          },
+          "version": "mnemos-0.17.0"
+        }
+      }
+    ],
+    "counts": {
+      "total": 4,
+      "available_at_t": 3,
+      "by_origin": {
+        "operateur": 3,
+        "self": 0,
+        "relation": 1
+      },
+      "available_by_origin": {
+        "operateur": 2,
+        "self": 0,
+        "relation": 1
+      },
+      "forgotten": 1,
+      "consolidations": 0
+    }
+  },
+  "chronos_v04": {
+    "status": {
+      "engine": "0.4",
+      "available": true,
+      "persisted_profiles": 3,
+      "persist_error": null,
+      "alimentation": "profil persisté aux points de cycle tick/advance_time quand la trajectoire change (depuis 0.19 ; historique antérieur vide, non rétro-rempli)",
+      "bonus_historique": "calculé et affiché, appliqué à aucune décision"
+    },
+    "profile_history_count": 3,
+    "profile_history": [
+      {
+        "id": 1,
+        "computed_at": "2026-12-30T08:00:00+00:00",
+        "profile_digest": "722d86ac2c51bc12824eb7a88cb160adee9f5a8ddb8acd9f9f255890a29762e4",
+        "profile": {
+          "attention_rate": 0.0,
+          "computed_at": "2026-12-30T08:00:00+00:00",
+          "digest_mismatches": [],
+          "digest_verified": true,
+          "engine": "0.4",
+          "high_attention_streak": 0,
+          "historical_priority_bonus": 0,
+          "phase_counts": {
+            "initializing": 2
+          },
+          "phase_durations_seconds": {
+            "initializing": {
+              "count": 2,
+              "max": 0.0,
+              "mean": 0.0
+            }
+          },
+          "sample_size": 2,
+          "trajectory_digest": "b7f8aa5c0146e5cd140c567379c37a33acb7353eb9c2a523d8b98c194718dbd8",
+          "transitions": {}
+        }
+      },
+      {
+        "id": 2,
+        "computed_at": "2026-12-31T08:00:00+00:00",
+        "profile_digest": "af36a6d43d053c6347d9206a4efc87afbf50afdda5dea5360aa176c2bde1fe4a",
+        "profile": {
+          "attention_rate": 0.0,
+          "computed_at": "2026-12-31T08:00:00+00:00",
+          "digest_mismatches": [],
+          "digest_verified": true,
+          "engine": "0.4",
+          "high_attention_streak": 0,
+          "historical_priority_bonus": 0,
+          "phase_counts": {
+            "initializing": 3
+          },
+          "phase_durations_seconds": {
+            "initializing": {
+              "count": 3,
+              "max": 86400.0,
+              "mean": 28800.0
+            }
+          },
+          "sample_size": 3,
+          "trajectory_digest": "a5ee58ef0be735c234982792e40c274003c4f5ffe076ae35acff417948c203f6",
+          "transitions": {}
+        }
+      },
+      {
+        "id": 3,
+        "computed_at": "2026-12-31T08:00:00+00:00",
+        "profile_digest": "f438b5f9b1af98fa41568f7cc777fa749b4622425bb65966f4936e39c8b9ffb9",
+        "profile": {
+          "attention_rate": 0.0,
+          "computed_at": "2026-12-31T08:00:00+00:00",
+          "digest_mismatches": [],
+          "digest_verified": true,
+          "engine": "0.4",
+          "high_attention_streak": 0,
+          "historical_priority_bonus": 0,
+          "phase_counts": {
+            "initializing": 4
+          },
+          "phase_durations_seconds": {
+            "initializing": {
+              "count": 4,
+              "max": 86400.0,
+              "mean": 21600.0
+            }
+          },
+          "sample_size": 4,
+          "trajectory_digest": "4a8ed8bfdc1113cfde2a6b4ddac26e724e05e0fb4ca73beb2076fc7ae5965815",
+          "transitions": {}
+        }
+      }
+    ]
+  },
+  "chaines": {
+    "C-temoin": {
+      "valid": true,
+      "count": 4,
+      "head_hash": "6d03ca6158df9f40d82bbbe487c91db0e2234fbb23ec13e3ddd4fbe9ffde3a20",
+      "empty": false,
+      "segments": [
+        {
+          "instance_id": "07ad415d-6944-4d72-8503-64b41474dff8",
+          "valid": true,
+          "count": 4,
+          "head_hash": "6d03ca6158df9f40d82bbbe487c91db0e2234fbb23ec13e3ddd4fbe9ffde3a20",
+          "empty": false
+        }
+      ],
+      "global_single_chain_valid": true,
+      "contract": "segments+liaison ; global vrai pour clones 0.18+, référentiel pour clones historiques"
+    },
+    "B-destinataire": {
+      "valid": true,
+      "count": 17,
+      "head_hash": "5a15d186a1b9a3122b450e92d181d9a40f02aaa17d27a4e004ac82f715c1b246",
+      "empty": false,
+      "segments": [
+        {
+          "instance_id": "2f62de54-ce98-42c7-b6fb-a9110c313739",
+          "valid": true,
+          "count": 17,
+          "head_hash": "5a15d186a1b9a3122b450e92d181d9a40f02aaa17d27a4e004ac82f715c1b246",
+          "empty": false
+        }
+      ],
+      "global_single_chain_valid": true,
+      "contract": "segments+liaison ; global vrai pour clones 0.18+, référentiel pour clones historiques"
+    },
+    "A-emettrice": {
+      "valid": true,
+      "count": 5,
+      "head_hash": "28b19d3b1c75dde9110940249f2305f134fce159e206ac590d7e2ff47eeb1d5c",
+      "empty": false,
+      "segments": [
+        {
+          "instance_id": "aefd54a0-8db5-4a5a-8e40-ca10a5a60805",
+          "valid": true,
+          "count": 5,
+          "head_hash": "28b19d3b1c75dde9110940249f2305f134fce159e206ac590d7e2ff47eeb1d5c",
+          "empty": false
+        }
+      ],
+      "global_single_chain_valid": true,
+      "contract": "segments+liaison ; global vrai pour clones 0.18+, référentiel pour clones historiques"
+    }
+  }
+}
