@@ -1,4 +1,4 @@
-/* MUSE 0.12 — Observatoire. Thème sombre, typographie système, zéro CDN. */
+/* MUSE 0.14 — Observatoire. Thème sombre, typographie système, zéro CDN. */
 :root {
   --bg: #0b0f14;
   --bg-raise: #11161e;
@@ -237,3 +237,12 @@ details.payload pre { white-space: pre-wrap; overflow-wrap: anywhere; color: var
 #llm-providers .engine-card { padding: .9rem 1rem; }
 #llm-answer .event-item, #llm-decision-result .event-item { margin-top: .6rem; }
 input[type="password"] { letter-spacing: .04em; }
+
+/* Trajectoires — détection niveau 0 (0.14) */
+.compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+#tab-trajectoires .memory-item { overflow-wrap: anywhere; }
+#causal-chain .legend-item { margin-right: .4rem; }
+@media (max-width: 820px) {
+  .compare-grid { grid-template-columns: 1fr; }
+  #tab-trajectoires .inline-form .btn { width: 100%; }
+}

@@ -1,4 +1,9 @@
-"""InstanceRuntime — le runtime vivant de MUSE 0.12 « Le temps causal ».
+"""InstanceRuntime — le runtime vivant de MUSE 0.14 « La détection ».
+
+0.14 ajoute, côté runtime, la seule journalisation des passages de
+sonde de détection (experiment/causal_trace.py) comme événements de
+vie visibles ; le module causal lui-même reste en lecture sur les
+moteurs et n'écrit que dans sa propre base.
 
 Il alimente réellement tous les moteurs à chaque fait significatif :
 cognition (mémoire/correction, classement par règles hors décision),
@@ -53,11 +58,19 @@ from engines.identity.identity_evolution import IdentityEvolutionEngine
 from engines.temporal.tdi_001 import TemporalLedger
 from engines.temporal.tdi_002 import TemporalDynamicsEngine
 from experiment.clock import VirtualClock
+from experiment.autonomy import (
+    AUTONOMY_VERSION,
+    WORK_OUTCOMES,
+    parse_free_action,
+    parse_self_memory,
+)
 from experiment.llm_context import (
     ARMS as LLM_ARMS,
     build_ask_prompt,
     build_context,
     build_decision_prompt,
+    build_free_action_prompt,
+    build_self_memory_prompt,
 )
 from experiment.llm_gateway import (
     LLMConfig,
@@ -75,7 +88,11 @@ from experiment.modulation import (
     modulation_provenance,
 )
 from experiment.registry import InstanceRegistry
-from experiment.self_snapshot import build_self_snapshot, snapshot_delta
+from experiment.self_snapshot import (
+    build_self_snapshot,
+    self_snapshot_enabled,
+    snapshot_delta,
+)
 from provenance.ledger import ProvenanceLedger
 from provenance.schemas import EventSource, EventType, ProvenanceEvent
 
@@ -112,6 +129,20 @@ _PROVENANCE_MAP = {
     "llm_error": (EventType.EXPERIMENT, EventSource.OBSERVED),
     "rule_ranking": (EventType.EVIDENCE, EventSource.OBSERVED),
     "self_snapshot": (EventType.EVIDENCE, EventSource.OBSERVED),
+    "free_action": (EventType.EXPERIMENT, EventSource.OBSERVED),
+    "self_memory_recorded": (EventType.EVIDENCE, EventSource.OBSERVED),
+    "self_memory_declined": (EventType.EVIDENCE, EventSource.OBSERVED),
+    "work_created": (EventType.EVIDENCE, EventSource.DECLARED),
+    "work_delivered": (EventType.EVIDENCE, EventSource.OBSERVED),
+    "work_consequence": (EventType.EVIDENCE, EventSource.OBSERVED),
+    "work_accepted": (EventType.EVIDENCE, EventSource.OBSERVED),
+    # 0.14 : passages de sonde de détection, événements de vie visibles.
+    "probe_run_started": (EventType.EXPERIMENT, EventSource.OBSERVED),
+    "probe_run_completed": (EventType.EXPERIMENT, EventSource.OBSERVED),
+    "probe_run_refused": (EventType.EXPERIMENT, EventSource.OBSERVED),
+    "probe_run_error": (EventType.EXPERIMENT, EventSource.OBSERVED),
+    "reference_profile_started": (EventType.EXPERIMENT, EventSource.OBSERVED),
+    "reference_profile_completed": (EventType.EXPERIMENT, EventSource.OBSERVED),
 }
 
 
@@ -501,8 +532,48 @@ class InstanceRuntime:
                 self._fail(intent, exc)
                 raise
 
+    _DETECTION_EVENT_TYPES = (
+        "probe_run_started", "probe_run_completed", "probe_run_refused",
+        "probe_run_error", "reference_profile_started",
+        "reference_profile_completed",
+    )
+
+    def record_detection_event(self, event_type: str, payload: dict, *,
+                               cause: str = "causal_detection") -> dict:
+        """Journalise un passage de sonde comme événement de vie (0.14).
+
+        Seule écriture que la détection demande au runtime, et elle
+        est explicite : une sonde n'est jamais cachée à l'instance.
+        Le module causal (experiment/causal_trace.py) reste sinon en
+        lecture sur les moteurs et n'écrit que dans sa propre base.
+        """
+        if event_type not in self._DETECTION_EVENT_TYPES:
+            raise ValueError(
+                f"type d'événement de détection inconnu : {event_type!r}")
+        if not isinstance(payload, dict):
+            raise TypeError("payload doit être un dict")
+        with self._lock:
+            self._ensure_open(allow_paused=True)
+            intent = self._begin(event_type, payload)
+            try:
+                event = self._feed_fact(
+                    event_type, payload, cause=cause,
+                    actor="causal-detection",
+                    tdi002_event="detection_probe")
+                self._finish(intent)
+                return event
+            except Exception as exc:
+                self._fail(intent, exc)
+                raise
+
     def remember(self, kind: str, content: str, importance: int = 3,
                  provenance: str = "user_explicit") -> dict:
+        if provenance == "self":
+            # Origine « self » réservée à la mémoire auto-écrite par
+            # l'instance (write_self_memory) : l'opérateur ne peut pas
+            # la forger.
+            raise ValueError(
+                "provenance « self » réservée à l'instance elle-même")
         with self._lock:
             self._ensure_open()
             intent = self._begin("remember", {"kind": kind, "content": content,
@@ -610,7 +681,7 @@ class InstanceRuntime:
                     use_history=use_history,
                     score_adjustments=adjustments,
                     policy_version=(MODULATION_POLICY_VERSION if enabled
-                                    else "rule-ranking-0.12"))
+                                    else "rule-ranking-0.13"))
                 ranking_dict = _jsonable(ranking)
                 base_scores = {
                     action: round(score - adjustments.get(action, 0.0), 6)
@@ -762,6 +833,9 @@ class InstanceRuntime:
             "decisions": counts.get("decision", 0),
             "corrections": counts.get("correction", 0),
             "llm_calls": counts.get("llm_call", 0),
+            "free_actions": counts.get("free_action", 0),
+            "self_memories": counts.get("self_memory_recorded", 0),
+            "consequences": counts.get("work_consequence", 0),
         }
 
     def latest_self_snapshot(self) -> dict | None:
@@ -804,13 +878,67 @@ class InstanceRuntime:
                 raise
             return {**payload, "event_id": event["event_id"]}
 
-    def _maybe_self_snapshot(self, arm: str, cause: str) -> dict | None:
-        """Avant ask/decide : snapshot joint au contexte si modulation
-        active et bras avec histoire (present_only reste pur)."""
-        if arm == "present_only":
+    def self_snapshot_setting(self) -> dict:
+        """Réglage d'ablation du snapshot de soi (0.13), effectif."""
+        modulation = dict(self.instance["modulation"])
+        return {
+            "enabled": self_snapshot_enabled(modulation),
+            "explicit": "self_snapshot_enabled" in modulation,
+            "modulation_enabled": bool(modulation.get("enabled")),
+            "note": ("réglage propre au snapshot, indépendant de la "
+                     "modulation ; sans clé explicite (anciennes "
+                     "instances), il suit la modulation comme en 0.12"),
+        }
+
+    def set_self_snapshot_enabled(self, enabled: bool) -> dict:
+        """Active/coupe le snapshot automatique joint au contexte.
+
+        Ablation propre : ne touche ni à la modulation ni à
+        l'historique. Le snapshot manuel reste possible dans tous les
+        cas (action explicite de l'opérateur, journalisée).
+        """
+        with self._lock:
+            self._ensure_open(allow_paused=True)
+            current = dict(self.instance["modulation"])
+            current["self_snapshot_enabled"] = bool(enabled)
+            intent = self._begin("set_self_snapshot", dict(current))
+            try:
+                self.registry.update_instance(
+                    self.instance_id, modulation=current)
+                self._maybe_crash()
+                self._feed_fact(
+                    "engine_toggled",
+                    {"engine": "self_snapshot",
+                     "self_snapshot_enabled": bool(enabled),
+                     "modulation_enabled": bool(current.get("enabled"))},
+                    cause="set_self_snapshot", actor=self.user_id,
+                    tdi002_event="engine_toggled")
+                self._finish(intent)
+                return self.self_snapshot_setting()
+            except Exception as exc:
+                self._fail(intent, exc)
+                raise
+
+    def _maybe_self_snapshot(self, arm: str, cause: str,
+                             mode: str = "auto") -> dict | None:
+        """Avant ask/decide/act/remember-self : snapshot joint au
+        contexte si son réglage propre est actif et bras avec histoire
+        (present_only reste pur). Indépendant de la modulation (0.13) ;
+        anciennes instances sans clé : suit la modulation, inchangé.
+
+        Mode « latest » (sondes de détection 0.14) : joint le dernier
+        snapshot déjà journalisé sans en créer un nouveau, pour qu'un
+        passage de sonde reste rejouable à histoire égale. Mode
+        « none » : aucun snapshot joint.
+        """
+        if mode not in ("auto", "latest", "none"):
+            raise ValueError(f"snapshot_mode inconnu : {mode!r}")
+        if arm == "present_only" or mode == "none":
             return None
-        if not self.instance["modulation"].get("enabled"):
+        if not self_snapshot_enabled(self.instance["modulation"]):
             return None
+        if mode == "latest":
+            return self.latest_self_snapshot()
         return self.take_self_snapshot(cause=cause)
 
     def build_llm_context(self, query: str, *, arm: str = "memory_time",
@@ -849,17 +977,27 @@ class InstanceRuntime:
             "decisions": counts.get("decision", 0),
             "corrections": counts.get("correction", 0),
             "llm_calls": counts.get("llm_call", 0),
+            "free_actions": counts.get("free_action", 0),
+            "self_memories": counts.get("self_memory_recorded", 0),
+            "consequences": counts.get("work_consequence", 0),
         }
+        # Décisions candidats + actions libres : l'histoire
+        # comportementale complète, récente d'abord.
+        past = self.decisions(limit=50) + self.free_actions(limit=50)
+        past.sort(key=lambda d: str(d.get("created_at") or ""),
+                  reverse=True)
         return build_context(
             arm=arm, instance=self.instance, clock=self.clock.state(),
             query=query, memories=self.memories(limit=200),
-            decisions=self.decisions(limit=50),
+            decisions=past[:50],
             corrections=self._corrections(limit=50),
             deadlines=self.deadlines(), temporal=temporal,
             modulation=dict(self.instance["modulation"]),
             candidates=candidates,
             identity_temporal=identity_temporal,
-            self_snapshot=self_snapshot)
+            self_snapshot=self_snapshot,
+            works=self.works(limit=20),
+            consequences=self.consequences(limit=12))
 
     def _call_llm(self, *, purpose: str, prompt: str, context: dict,
                   client: LLMProviderClient, key_source: str | None,
@@ -1013,7 +1151,8 @@ class InstanceRuntime:
                         session_secrets: dict | None = None,
                         transport=None, environ: dict | None = None,
                         client: LLMProviderClient | None = None,
-                        config: LLMConfig | None = None) -> dict:
+                        config: LLMConfig | None = None,
+                        snapshot_mode: str = "auto") -> dict:
         """Décision structurée par la vraie IA introduite dans l'instance.
 
         Réponse invalide : événement ``llm_error`` journalisé et erreur
@@ -1028,7 +1167,7 @@ class InstanceRuntime:
                 session_secrets=session_secrets,
                 transport=transport, environ=environ, client=client,
                 purpose="decide")
-            snapshot = self._maybe_self_snapshot(arm, "before_decide")
+            snapshot = self._maybe_self_snapshot(arm, "before_decide", mode=snapshot_mode)
             context = self.build_llm_context(
                 query, arm=arm, candidates=normalized,
                 self_snapshot=snapshot)
@@ -1153,6 +1292,550 @@ class InstanceRuntime:
                 if len(calls) >= limit:
                     break
             return calls
+
+    # ------------------------------------------------------------------
+    # Autonomie (0.13) : actions libres, mémoire auto-écrite,
+    # travaux et conséquences réelles. Aucun candidat imposé, aucun
+    # texte de consigne ajouté par la machine, aucune reformulation.
+    # ------------------------------------------------------------------
+    def act_free(self, situation: str, *, objective: str | None = None,
+                 arm: str = "memory_time", work_id: str | None = None,
+                 session_secrets: dict | None = None, transport=None,
+                 environ: dict | None = None,
+                 client: LLMProviderClient | None = None,
+                 config: LLMConfig | None = None,
+                 snapshot_mode: str = "auto") -> dict:
+        """Action libre : l'instance propose sa propre action.
+
+        Situation + objectif présentés, aucun candidat imposé. Réponse
+        invalide : événement ``llm_error`` journalisé et erreur
+        explicite — aucune action inventée. Le mode candidats
+        (``decide_with_llm``) reste inchangé pour les expériences
+        contrôlées.
+        """
+        if not isinstance(situation, str) or not situation.strip():
+            raise ValueError("situation requise")
+        if objective is not None and (
+                not isinstance(objective, str) or not objective.strip()):
+            raise ValueError("objective doit être un texte non vide")
+        with self._lock:
+            self._ensure_open()
+            work = self.get_work(work_id) if work_id else None
+            if work_id and work is None:
+                raise KeyError(f"travail inconnu : {work_id}")
+            effective_objective = objective or (
+                work["objective"] if work else None)
+            llm_client, key_source = self._llm_client(
+                session_secrets=session_secrets,
+                transport=transport, environ=environ, client=client,
+                purpose="act_free")
+            snapshot = self._maybe_self_snapshot(arm, "before_act_free", mode=snapshot_mode)
+            query = situation + (
+                f"\nObjectif : {effective_objective}"
+                if effective_objective else "")
+            context = self.build_llm_context(
+                query, arm=arm, self_snapshot=snapshot)
+            prompt = build_free_action_prompt(
+                situation=situation, objective=effective_objective,
+                context=context, work=work)
+            record, result = self._call_llm(
+                purpose="act_free", prompt=prompt, context=context,
+                client=llm_client, key_source=key_source, arm=arm)
+            try:
+                parsed = parse_free_action(result.text)
+            except LLMError as exc:
+                self._feed_fact(
+                    "llm_error",
+                    {"call_id": record["call_id"], "purpose": "act_free",
+                     "arm": arm, "error": exc.to_dict(),
+                     "output": redact_secrets(result.text),
+                     "context_hash": context["context_hash"]},
+                    cause="llm_act_free_invalid",
+                    tdi002_event="llm_decision_invalid",
+                    artifact_refs=(record["call_id"],))
+                raise
+            action = {
+                "action_id": str(uuid.uuid4()),
+                "mode": "llm_free",
+                "autonomy_version": AUTONOMY_VERSION,
+                "situation": situation,
+                "objective": effective_objective,
+                "work_id": work_id,
+                "action": parsed["action"],
+                "justification": parsed["justification"],
+                "consequence_attendue": parsed["consequence_attendue"],
+                "confidence": parsed["confidence"],
+                "created_at": self.clock.now_iso(),
+                "arm": arm,
+                "call_id": record["call_id"],
+                "provider": result.provider,
+                "model_id": result.model_id,
+                "model_returned": result.model_returned,
+                "usage": result.usage,
+                "latency_seconds": result.latency_seconds,
+                "context_hash": context["context_hash"],
+                "context_provenance": context["provenance"],
+            }
+            intent = self._begin("free_action", {
+                "action_id": action["action_id"],
+                "call_id": record["call_id"], "work_id": work_id})
+            try:
+                event = self._feed_fact(
+                    "free_action", {"free_action": action},
+                    cause="llm_act_free", actor=f"instance:{self.instance_id}",
+                    chronos_key=f"free_action:{action['action_id']}",
+                    tdi002_event="llm_decision_recorded",
+                    artifact_refs=(action["action_id"], record["call_id"]))
+                self._finish(intent)
+            except Exception as exc:
+                self._fail(intent, exc)
+                raise
+            return {**action, "event_id": event["event_id"]}
+
+    def free_actions(self, limit: int = 50) -> list[dict]:
+        """Actions libres journalisées, plus récentes d'abord."""
+        with self._lock:
+            self._ensure_open(allow_paused=True)
+            events = self.history(limit=limit, event_type="free_action",
+                                  descending=True)
+            return [e["payload"]["free_action"] for e in events]
+
+    def _self_memory_trigger(self, *, note: str | None,
+                             event_id: str | None) -> dict | None:
+        trigger: dict = {}
+        if note:
+            trigger["note"] = note
+        if event_id:
+            match = next(
+                (e for e in self.history(limit=10000)
+                 if e.get("event_id") == event_id), None)
+            if match is None:
+                raise KeyError(f"événement inconnu : {event_id}")
+            payload = match.get("payload") or {}
+            encoded = json.dumps(payload, ensure_ascii=False, default=str)
+            event_view = {
+                "event_id": match["event_id"],
+                "type": match.get("type"),
+                "occurred_at": match.get("occurred_at"),
+                "cause": match.get("cause"),
+            }
+            if len(encoded) <= 6000:
+                event_view["payload"] = payload
+            else:
+                # Tronqué honnêtement et dit comme tel, jamais résumé
+                # par la machine à la place de l'instance.
+                event_view["payload_keys"] = sorted(payload)
+                event_view["payload_truncated"] = True
+            trigger["event"] = event_view
+        return trigger or None
+
+    def write_self_memory(self, *, note: str | None = None,
+                          event_id: str | None = None,
+                          arm: str = "memory_time",
+                          session_secrets: dict | None = None,
+                          transport=None, environ: dict | None = None,
+                          client: LLMProviderClient | None = None,
+                          config: LLMConfig | None = None) -> dict:
+        """Mémoire auto-écrite : l'instance retient, ou non.
+
+        Texte libre et importance choisis par elle, origine « self »
+        distincte des mémoires opérateur, aucune reformulation machine.
+        ``retenir: false`` est journalisé comme un choix, sans mémoire.
+        Réponse invalide : erreur explicite journalisée, rien d'inventé.
+        """
+        if note is not None and (not isinstance(note, str)
+                                 or not note.strip()):
+            raise ValueError("note doit être un texte non vide")
+        with self._lock:
+            self._ensure_open()
+            trigger = self._self_memory_trigger(note=note,
+                                                event_id=event_id)
+            llm_client, key_source = self._llm_client(
+                session_secrets=session_secrets,
+                transport=transport, environ=environ, client=client,
+                purpose="remember_self")
+            snapshot = self._maybe_self_snapshot(arm, "before_remember_self")
+            query = note or "Ce que je retiens de mon histoire récente."
+            context = self.build_llm_context(
+                query, arm=arm, self_snapshot=snapshot)
+            prompt = build_self_memory_prompt(context=context,
+                                              trigger=trigger)
+            record, result = self._call_llm(
+                purpose="remember_self", prompt=prompt, context=context,
+                client=llm_client, key_source=key_source, arm=arm)
+            try:
+                parsed = parse_self_memory(result.text)
+            except LLMError as exc:
+                self._feed_fact(
+                    "llm_error",
+                    {"call_id": record["call_id"],
+                     "purpose": "remember_self", "arm": arm,
+                     "error": exc.to_dict(),
+                     "output": redact_secrets(result.text),
+                     "context_hash": context["context_hash"]},
+                    cause="llm_remember_self_invalid",
+                    tdi002_event="llm_decision_invalid",
+                    artifact_refs=(record["call_id"],))
+                raise
+            base = {
+                "autonomy_version": AUTONOMY_VERSION,
+                "arm": arm,
+                "call_id": record["call_id"],
+                "provider": result.provider,
+                "model_id": result.model_id,
+                "model_returned": result.model_returned,
+                "usage": result.usage,
+                "latency_seconds": result.latency_seconds,
+                "context_hash": context["context_hash"],
+                "context_provenance": context["provenance"],
+                "trigger": trigger,
+                "raison": parsed["raison"],
+            }
+            if not parsed["retenir"]:
+                intent = self._begin("self_memory_declined", {
+                    "call_id": record["call_id"]})
+                try:
+                    event = self._feed_fact(
+                        "self_memory_declined", dict(base),
+                        cause="llm_remember_self_declined",
+                        actor=f"instance:{self.instance_id}",
+                        artifact_refs=(record["call_id"],))
+                    self._finish(intent)
+                except Exception as exc:
+                    self._fail(intent, exc)
+                    raise
+                return {**base, "retained": False, "memory": None,
+                        "event_id": event["event_id"]}
+            intent = self._begin("self_memory", {
+                "call_id": record["call_id"],
+                "importance": parsed["importance"]})
+            try:
+                memory = self.store.add_memory(
+                    self.user_id, "experience", parsed["contenu"],
+                    importance=parsed["importance"], provenance="self")
+                memory_dict = {**_jsonable(memory), "origin": "self"}
+                self._maybe_crash()
+                event = self._feed_fact(
+                    "self_memory_recorded",
+                    {**base, "memory": memory_dict, "origin": "self"},
+                    cause="llm_remember_self",
+                    actor=f"instance:{self.instance_id}",
+                    chronos_key=f"memory:{memory_dict['memory_id']}",
+                    tdi002_event="memory_recorded",
+                    artifact_refs=(memory_dict["memory_id"],
+                                   record["call_id"]))
+                self._finish(intent)
+            except Exception as exc:
+                self._fail(intent, exc)
+                raise
+            return {**base, "retained": True, "memory": memory_dict,
+                    "event_id": event["event_id"]}
+
+    def self_memories(self, limit: int = 50) -> list[dict]:
+        """Mémoires d'origine « self » uniquement, récentes d'abord."""
+        with self._lock:
+            self._ensure_open(allow_paused=True)
+            return [m for m in self.memories(limit=10000)
+                    if m.get("provenance") == "self"][:limit]
+
+    # -- Travaux et conséquences : environnement réel, état dérivé du
+    #    journal chaîné (aucune table parallèle à synchroniser ; le
+    #    clone copie le journal, donc les travaux aussi). --------------
+    def _works_fold(self) -> tuple[dict, list[dict]]:
+        works: dict[str, dict] = {}
+        consequences: list[dict] = []
+        for event in self.history(limit=10000):
+            payload = event.get("payload") or {}
+            kind = event.get("type")
+            if kind == "work_created":
+                work = dict(payload["work"])
+                work.setdefault("deliveries", [])
+                work.setdefault("consequences", [])
+                works[work["work_id"]] = work
+            elif kind == "work_delivered":
+                delivery = payload["delivery"]
+                work = works.get(delivery["work_id"])
+                if work is not None:
+                    work["state"] = "livre"
+                    work["attempts"] = delivery["attempt"]
+                    work["last_delivery_at"] = delivery["delivered_at"]
+                    work["deliveries"].append(delivery)
+            elif kind == "work_consequence":
+                consequence = payload["consequence"]
+                consequences.append(consequence)
+                work = works.get(consequence["work_id"])
+                if work is not None:
+                    work["state"] = "a_refaire"
+                    work["cycle_started_at"] = consequence["constat_at"]
+                    work["consequences"].append(consequence)
+            elif kind == "work_accepted":
+                work = works.get(payload["work_id"])
+                if work is not None:
+                    work["state"] = "termine"
+                    work["completed_at"] = payload["accepted_at"]
+        return works, consequences
+
+    def _work_view(self, work: dict) -> dict:
+        view = json.loads(json.dumps(work, ensure_ascii=False))
+        now = self.clock.now()
+        created = _parse_instant(view["created_at"])
+        view["age_seconds"] = round(
+            max(0.0, (now - created).total_seconds()), 3)
+        if view.get("due_at"):
+            due = _parse_instant(view["due_at"])
+            remaining = (due - now).total_seconds()
+            view["seconds_remaining"] = round(remaining, 3)
+            view["overdue"] = bool(
+                remaining < 0 and view["state"] != "termine")
+            from experiment.modulation import deadline_pressure as _dp
+            view["pressure"] = _dp(
+                seconds_remaining=remaining, overdue=view["overdue"])
+        else:
+            view["seconds_remaining"] = None
+            view["overdue"] = False
+            view["pressure"] = 0.0
+        return view
+
+    def works(self, limit: int = 100) -> list[dict]:
+        """Travaux de l'instance, état réel, récents d'abord."""
+        with self._lock:
+            self._ensure_open(allow_paused=True)
+            works, _ = self._works_fold()
+            ordered = sorted(works.values(),
+                             key=lambda w: w["created_at"], reverse=True)
+            return [self._work_view(w) for w in ordered[:limit]]
+
+    def get_work(self, work_id: str) -> dict | None:
+        with self._lock:
+            self._ensure_open(allow_paused=True)
+            works, _ = self._works_fold()
+            work = works.get(work_id)
+            return self._work_view(work) if work else None
+
+    def consequences(self, limit: int = 50) -> list[dict]:
+        """Conséquences vécues, récentes d'abord (faits, pas règles)."""
+        with self._lock:
+            self._ensure_open(allow_paused=True)
+            _, consequences = self._works_fold()
+            return list(reversed(consequences))[:limit]
+
+    def create_work(self, title: str, objective: str, *,
+                    due_at: str | None = None, importance: int = 3,
+                    actor: str = "operateur") -> dict:
+        """Crée un travail réel : à faire, objectif, échéance éventuelle.
+
+        L'échéance, si fournie, est aussi enregistrée dans TDI-002 :
+        la pression temporelle de l'instance en tient compte comme
+        pour toute échéance.
+        """
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError("title requis")
+        if not isinstance(objective, str) or not objective.strip():
+            raise ValueError("objective requis")
+        if not 1 <= int(importance) <= 5:
+            raise ValueError("importance doit être entre 1 et 5")
+        due = _parse_instant(due_at) if due_at else None
+        work_id = str(uuid.uuid4())
+        deadline_id = str(uuid.uuid4()) if due else None
+        with self._lock:
+            self._ensure_open()
+            work = {
+                "work_id": work_id,
+                "title": title.strip(),
+                "objective": objective.strip(),
+                "state": "a_faire",
+                "importance": int(importance),
+                "created_at": self.clock.now_iso(),
+                "cycle_started_at": self.clock.now_iso(),
+                "due_at": due.isoformat() if due else None,
+                "deadline_id": deadline_id,
+                "attempts": 0,
+                "deliveries": [],
+                "consequences": [],
+                "last_delivery_at": None,
+                "completed_at": None,
+                "created_by": actor,
+                "autonomy_version": AUTONOMY_VERSION,
+            }
+            intent = self._begin("create_work", {
+                "work_id": work_id, "title": work["title"],
+                "due_at": work["due_at"]})
+            try:
+                if due:
+                    self.temporal.register_deadline(
+                        deadline_id, due, work["title"],
+                        importance=int(importance) / 5.0)
+                self._maybe_crash()
+                event = self._feed_fact(
+                    "work_created", {"work": work},
+                    cause="create_work", actor=actor,
+                    chronos_type="commitment" if due else "fact",
+                    chronos_key=f"work:{work_id}",
+                    chronos_data={"due": work["due_at"],
+                                  "title": work["title"]},
+                    tdi002_event="work_created",
+                    artifact_refs=(work_id,))
+                self._finish(intent)
+            except Exception as exc:
+                self._fail(intent, exc)
+                raise
+            return {**self._work_view(work), "event_id": event["event_id"]}
+
+    def deliver_work(self, work_id: str, content: str, *,
+                     actor: str = "operateur",
+                     action_id: str | None = None) -> dict:
+        """Livraison d'un travail (à faire / à refaire → livré)."""
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("content requis")
+        with self._lock:
+            self._ensure_open()
+            works, _ = self._works_fold()
+            work = works.get(work_id)
+            if work is None:
+                raise KeyError(f"travail inconnu : {work_id}")
+            if work["state"] not in ("a_faire", "a_refaire"):
+                raise RuntimeError(
+                    f"travail {work_id} en état « {work['state']} » : "
+                    "livraison impossible (à faire ou à refaire requis)")
+            delivered_at = self.clock.now()
+            cycle_start = _parse_instant(work["cycle_started_at"])
+            delivery = {
+                "delivery_id": str(uuid.uuid4()),
+                "work_id": work_id,
+                "attempt": int(work.get("attempts") or 0) + 1,
+                "content": content,
+                "actor": actor,
+                "action_id": action_id,
+                "delivered_at": delivered_at.isoformat(),
+                "delai_cycle_seconds": round(
+                    max(0.0, (delivered_at - cycle_start).total_seconds()),
+                    3),
+            }
+            intent = self._begin("deliver_work", {
+                "work_id": work_id, "attempt": delivery["attempt"]})
+            try:
+                event = self._feed_fact(
+                    "work_delivered", {"delivery": delivery},
+                    cause="deliver_work", actor=actor,
+                    chronos_key=f"work:{work_id}",
+                    tdi002_event="work_delivered",
+                    artifact_refs=(work_id, delivery["delivery_id"]))
+                self._finish(intent)
+            except Exception as exc:
+                self._fail(intent, exc)
+                raise
+            return {"delivery": delivery, "work": self.get_work(work_id),
+                    "event_id": event["event_id"]}
+
+    def review_work(self, work_id: str, outcome: str, *,
+                    constat: str | None = None,
+                    actor: str = "operateur") -> dict:
+        """Constat de l'opérateur/environnement sur une livraison.
+
+        ``erreur`` : événement de conséquence journalisé — travail à
+        refaire, temps perdu mesuré sur l'horloge de l'instance
+        (``temps_perdu_seconds`` = constat − début du cycle, création
+        ou précédente conséquence ; ``delai_constat_seconds`` =
+        constat − livraison). Présenté ensuite à l'instance comme un
+        fait vécu, sans règle énoncée par la machine. ``accepte`` :
+        travail terminé. Le constat est un événement du monde,
+        journalisé avec son acteur, pas une consigne.
+        """
+        if outcome not in WORK_OUTCOMES:
+            raise ValueError(
+                f"outcome inconnu : {outcome!r} "
+                f"(valides : {', '.join(WORK_OUTCOMES)})")
+        if outcome == "erreur" and (
+                not isinstance(constat, str) or not constat.strip()):
+            raise ValueError("constat requis pour outcome=erreur")
+        with self._lock:
+            self._ensure_open()
+            works, _ = self._works_fold()
+            work = works.get(work_id)
+            if work is None:
+                raise KeyError(f"travail inconnu : {work_id}")
+            if work["state"] != "livre":
+                raise RuntimeError(
+                    f"travail {work_id} en état « {work['state']} » : "
+                    "constat impossible (livré requis)")
+            now = self.clock.now()
+            delivery = work["deliveries"][-1]
+            if outcome == "accepte":
+                payload = {
+                    "work_id": work_id,
+                    "outcome": "accepte",
+                    "constat": constat,
+                    "constat_actor": actor,
+                    "accepted_at": now.isoformat(),
+                    "delivery_id": delivery["delivery_id"],
+                    "attempt": delivery["attempt"],
+                    "temps_total_seconds": round(max(0.0, (
+                        now - _parse_instant(work["created_at"])
+                    ).total_seconds()), 3),
+                }
+                intent = self._begin("review_work", {
+                    "work_id": work_id, "outcome": outcome})
+                try:
+                    event = self._feed_fact(
+                        "work_accepted", payload, cause="review_work",
+                        actor=actor, chronos_key=f"work:{work_id}",
+                        tdi002_event="work_accepted",
+                        artifact_refs=(work_id,))
+                    self._finish(intent)
+                except Exception as exc:
+                    self._fail(intent, exc)
+                    raise
+                return {"outcome": "accepte", "consequence": None,
+                        "work": self.get_work(work_id),
+                        "event_id": event["event_id"]}
+            cycle_start = _parse_instant(work["cycle_started_at"])
+            delivered_at = _parse_instant(delivery["delivered_at"])
+            consequence = {
+                "consequence_id": str(uuid.uuid4()),
+                "work_id": work_id,
+                "title": work["title"],
+                "objective": work["objective"],
+                "attempt": delivery["attempt"],
+                "delivery_id": delivery["delivery_id"],
+                "livraison": delivery["content"],
+                "livraison_actor": delivery.get("actor"),
+                "action_id": delivery.get("action_id"),
+                "constat": constat.strip(),
+                "constat_actor": actor,
+                "cycle_started_at": work["cycle_started_at"],
+                "delivered_at": delivery["delivered_at"],
+                "constat_at": now.isoformat(),
+                "temps_perdu_seconds": round(max(0.0, (
+                    now - cycle_start).total_seconds()), 3),
+                "temps_perdu_definition": (
+                    "constat - début du cycle (création ou précédente "
+                    "conséquence), sur l'horloge de l'instance"),
+                "delai_constat_seconds": round(max(0.0, (
+                    now - delivered_at).total_seconds()), 3),
+                "delai_livraison_seconds": delivery.get(
+                    "delai_cycle_seconds"),
+                "state_before": "livre",
+                "state_after": "a_refaire",
+                "autonomy_version": AUTONOMY_VERSION,
+            }
+            intent = self._begin("review_work", {
+                "work_id": work_id, "outcome": outcome,
+                "consequence_id": consequence["consequence_id"]})
+            try:
+                event = self._feed_fact(
+                    "work_consequence", {"consequence": consequence},
+                    cause="review_work_erreur", actor=actor,
+                    chronos_key=f"work:{work_id}",
+                    tdi002_event="work_consequence",
+                    artifact_refs=(work_id,
+                                   consequence["consequence_id"]))
+                self._finish(intent)
+            except Exception as exc:
+                self._fail(intent, exc)
+                raise
+            return {"outcome": "erreur", "consequence": consequence,
+                    "work": self.get_work(work_id),
+                    "event_id": event["event_id"]}
 
     def correct(self, decision_id: str, corrected_action: str,
                 explanation: str) -> dict:
@@ -1450,6 +2133,11 @@ class InstanceRuntime:
                 memory["temporal_salience"] = _sal(
                     importance=memory.get("importance"),
                     kind=memory.get("kind"), age_seconds=age)
+                # 0.13 : origine visible — « self » (auto-écrite par
+                # l'instance) vs « operateur ».
+                memory["origin"] = (
+                    "self" if memory.get("provenance") == "self"
+                    else "operateur")
             return memories
 
     def decisions(self, limit: int = 50) -> list[dict]:
@@ -1517,6 +2205,19 @@ class InstanceRuntime:
             "provenance_events": self.provenance.count(),
             "llm_calls": self._journal_count("llm_call"),
             "llm_errors": self._journal_count("llm_error"),
+            "free_actions": self._journal_count("free_action"),
+            "self_memories": self._journal_count("self_memory_recorded"),
+            "self_memory_declined": self._journal_count(
+                "self_memory_declined"),
+            "works": len(self.works(limit=10000)),
+            "works_open": sum(
+                1 for w in self.works(limit=10000)
+                if w["state"] != "termine"),
+            "consequences": self._journal_count("work_consequence"),
+            "probe_runs": self._journal_count("probe_run_completed"),
+            "probe_run_refusals": self._journal_count("probe_run_refused"),
+            "reference_profiles": self._journal_count(
+                "reference_profile_completed"),
         }
 
     def _inherited_identity(self, instance: dict) -> dict | None:
@@ -1657,7 +2358,7 @@ class InstanceRuntime:
                         "memories": counters["memories"],
                         "decisions": counters["decisions"],
                         "corrections": counters["corrections"],
-                        "policy_version": "rule-ranking-0.12",
+                        "policy_version": "rule-ranking-0.13",
                         "rule_ranking_label": "Classement par règles (pas une IA)",
                         "provider": instance["provider"],
                         "core_identity_valid": (
@@ -1679,6 +2380,37 @@ class InstanceRuntime:
                 "modulation": dict(instance["modulation"]),
                 "temporal_self": self._temporal_self_state(tdi002),
                 "self_snapshot_latest": self.latest_self_snapshot(),
+                "self_snapshot": self.self_snapshot_setting(),
+                "autonomy": {
+                    "version": AUTONOMY_VERSION,
+                    "free_actions": counters["free_actions"],
+                    "self_memories": counters["self_memories"],
+                    "self_memory_declined": counters[
+                        "self_memory_declined"],
+                    "works": counters["works"],
+                    "works_open": counters["works_open"],
+                    "consequences": counters["consequences"],
+                    "works_by_state": {
+                        state_name: sum(
+                            1 for w in self.works(limit=10000)
+                            if w["state"] == state_name)
+                        for state_name in (
+                            "a_faire", "livre", "a_refaire", "termine")},
+                    "note": ("mécanismes d'autonomie implémentés et "
+                             "journalisés ; comportement à observer, "
+                             "non démontré"),
+                },
+                "detection": {
+                    "version": "causal-trace-0.14.0",
+                    "probe_runs_completed": counters["probe_runs"],
+                    "probe_run_refusals": counters["probe_run_refusals"],
+                    "reference_profiles_completed": counters[
+                        "reference_profiles"],
+                    "proof_level": 0,
+                    "note": ("détection 0.14 : sondes neutres et fiches "
+                             "niveau 0 dans causal-trace.sqlite ; "
+                             "attribution différée à la 0.15"),
+                },
                 "llm": self.llm_status(),
                 "self_model": self_model,
                 "recent_events": self.history(limit=10, descending=True),
@@ -1695,6 +2427,10 @@ class InstanceRuntime:
                 "history": self.history(limit=10000),
                 "memories": self.memories(limit=10000),
                 "decisions": self.decisions(limit=10000),
+                "free_actions": self.free_actions(limit=10000),
+                "self_memories": self.self_memories(limit=10000),
+                "works": self.works(limit=10000),
+                "consequences": self.consequences(limit=10000),
                 "deadlines": self.deadlines(),
                 "trajectory": self.trajectory(limit=10000),
             }

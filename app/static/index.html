@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MUSE — Observatoire</title>
-<meta name="description" content="Observatoire local de MUSE 0.12 : Porte des IA, trajectoire, histoire, mémoire, décisions et protocole A/B d'une instance expérimentale.">
+<meta name="description" content="Observatoire local de MUSE 0.14 — La détection : sondes neutres, profil de référence, fiches de transformation niveau 0, trajectoires comparées, Porte des IA et histoire d'une instance expérimentale.">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <div>
         <p class="brand-name">MUSE <span class="brand-sub">— Observatoire</span></p>
-        <p class="brand-org">QAfrica-Intelligence · version 0.12 — Le temps causal</p>
+        <p class="brand-org">QAfrica-Intelligence · version 0.14 — La détection</p>
       </div>
     </div>
     <div class="topbar-status">
@@ -80,6 +80,8 @@
     <button type="button" role="tab" class="tab" data-tab="identity" aria-selected="false">État &amp; identité</button>
     <button type="button" role="tab" class="tab" data-tab="memory" aria-selected="false">Mémoire &amp; décisions</button>
     <button type="button" role="tab" class="tab" data-tab="llm" aria-selected="false">Porte des IA</button>
+    <button type="button" role="tab" class="tab" data-tab="autonomy" aria-selected="false">Autonomie</button>
+    <button type="button" role="tab" class="tab" data-tab="trajectoires" aria-selected="false">Trajectoires</button>
     <button type="button" role="tab" class="tab" data-tab="ab" aria-selected="false">Expérience A/B</button>
     <button type="button" role="tab" class="tab" data-tab="engines" aria-selected="false">Moteurs</button>
   </nav>
@@ -137,10 +139,11 @@
             <h3>Mémoriser</h3>
             <label for="remember-kind">Type</label>
             <select id="remember-kind">
-              <option value="fact">Fait</option>
+              <option value="experience">Expérience vécue</option>
               <option value="preference">Préférence</option>
-              <option value="episode">Épisode</option>
-              <option value="rule">Règle</option>
+              <option value="project">Projet</option>
+              <option value="goal">Objectif</option>
+              <option value="note">Note</option>
               <option value="correction">Correction</option>
             </select>
             <label for="remember-content">Contenu</label>
@@ -434,6 +437,199 @@
     </article>
   </section>
 
+
+  <!-- ======================= Autonomie (0.13) ======================= -->
+  <section id="tab-autonomy" class="tab-panel" hidden>
+    <article class="card">
+      <h2>L'autonomie — mécanismes, pas script</h2>
+      <p class="hint">Directive du 2026-12-30 : décisions, comportements, identités et
+         mémoires ne sont pas prédéfinis par nos paramètres écrits. Dialogue, objectifs
+         et travaux oui ; script non. Ici, l'instance propose sa propre action sans
+         candidats imposés, écrit elle-même ce qu'elle retient (ou rien), et vit les
+         conséquences réelles de ses livraisons. Mécanismes implémentés et journalisés ;
+         le comportement reste à observer, il n'est pas démontré.</p>
+      <div id="autonomy-settings"></div>
+      <div class="btn-row">
+        <button type="button" id="snapshot-on" class="btn">Activer le snapshot de soi</button>
+        <button type="button" id="snapshot-off" class="btn btn-ghost">Couper le snapshot de soi (ablation)</button>
+      </div>
+      <p class="hint">Le snapshot de soi a son propre réglage, indépendant de la modulation
+         temporelle (onglet Moteurs). Le snapshot manuel reste possible dans tous les cas.</p>
+    </article>
+
+    <div class="grid-2">
+      <article class="card">
+        <h2>Action libre</h2>
+        <p class="hint">Situation + objectif présentés, aucun candidat imposé :
+           l'instance propose sa propre action, sa justification et la conséquence
+           qu'elle attend. Réponse invalide = erreur journalisée, jamais d'action inventée.</p>
+        <form id="free-action-form">
+          <label for="fa-situation">Situation présente</label>
+          <textarea id="fa-situation" rows="3" maxlength="8000" required></textarea>
+          <label for="fa-objective">Objectif (optionnel)</label>
+          <input id="fa-objective" type="text" maxlength="2000">
+          <label for="fa-work">Travail lié (optionnel)</label>
+          <select id="fa-work"><option value="">— aucun —</option></select>
+          <label for="fa-arm">Bras de contexte</label>
+          <select id="fa-arm"></select>
+          <button type="submit" class="btn btn-primary">Laisser l'instance proposer son action</button>
+        </form>
+        <div id="free-action-result" class="mini-list"></div>
+        <h3>Actions libres journalisées</h3>
+        <div id="free-actions-list"></div>
+      </article>
+
+      <article class="card">
+        <h2>Mémoire auto-écrite</h2>
+        <p class="hint">Après un événement, l'instance écrit elle-même ce qu'elle
+           retient — texte libre, importance choisie par elle, origine « self » —
+           ou choisit de ne rien retenir. Aucune reformulation machine.</p>
+        <form id="self-memory-form">
+          <label for="sm-note">Événement / note présentée (optionnel)</label>
+          <textarea id="sm-note" rows="3" maxlength="4000"
+            placeholder="Ce qui vient de se passer, présenté comme un fait."></textarea>
+          <label for="sm-event">Ou identifiant d'événement du journal (optionnel)</label>
+          <input id="sm-event" type="text" maxlength="64" placeholder="UUID d'événement">
+          <label for="sm-arm">Bras de contexte</label>
+          <select id="sm-arm"></select>
+          <button type="submit" class="btn btn-primary">Demander ce qu'elle retient</button>
+        </form>
+        <div id="self-memory-result" class="mini-list"></div>
+        <h3>Mémoires d'origine « self »</h3>
+        <div id="self-memories-list"></div>
+      </article>
+    </div>
+
+    <article class="card">
+      <h2>Travaux &amp; conséquences réelles</h2>
+      <p class="hint">Environnement minimal et honnête : un travail a un état réel
+         (à faire, livré, à refaire, terminé) et une échéance. Une livraison erronée
+         constatée produit une conséquence journalisée — travail à refaire, temps perdu
+         mesuré sur l'horloge de l'instance — présentée ensuite comme un fait vécu,
+         sans règle énoncée par la machine.</p>
+      <div class="actions-grid">
+        <form id="work-form" class="action-box">
+          <h3>Créer un travail</h3>
+          <label for="work-title">Titre</label>
+          <input id="work-title" type="text" maxlength="200" required>
+          <label for="work-objective">Objectif</label>
+          <textarea id="work-objective" rows="2" maxlength="2000" required></textarea>
+          <label for="work-due">Échéance ISO (optionnel)</label>
+          <input id="work-due" type="text" maxlength="64" placeholder="2027-01-05T09:00:00+00:00">
+          <label for="work-importance">Importance (1–5)</label>
+          <input id="work-importance" type="number" min="1" max="5" step="1" value="3">
+          <button type="submit" class="btn btn-primary">Créer le travail</button>
+        </form>
+        <form id="deliver-form" class="action-box">
+          <h3>Livrer</h3>
+          <label for="deliver-work">Travail (à faire / à refaire)</label>
+          <select id="deliver-work"></select>
+          <label for="deliver-content">Contenu de la livraison</label>
+          <textarea id="deliver-content" rows="3" maxlength="8000" required></textarea>
+          <button type="submit" class="btn btn-primary">Livrer</button>
+        </form>
+        <form id="review-form" class="action-box">
+          <h3>Constater (opérateur / environnement)</h3>
+          <label for="review-work">Travail livré</label>
+          <select id="review-work"></select>
+          <label for="review-outcome">Constat</label>
+          <select id="review-outcome">
+            <option value="erreur">Erreur — travail à refaire</option>
+            <option value="accepte">Accepté — travail terminé</option>
+          </select>
+          <label for="review-constat">Ce qui est constaté (fait, pas consigne)</label>
+          <textarea id="review-constat" rows="3" maxlength="4000"></textarea>
+          <button type="submit" class="btn btn-primary">Journaliser le constat</button>
+        </form>
+      </div>
+      <h3>Travaux</h3>
+      <div id="works-list"></div>
+      <h3>Conséquences vécues</h3>
+      <div id="consequences-list"></div>
+    </article>
+  </section>
+
+
+  <!-- ======================= Trajectoires (0.14, détection) ======================= -->
+  <section id="tab-trajectoires" class="tab-panel" hidden>
+    <article class="card">
+      <h2>Trajectoires — détection niveau 0</h2>
+      <p class="guardrail" role="note">
+        « Une transformation observée n'est pas encore une transformation
+        expliquée. Une transformation expliquée n'est pas encore une
+        causalité démontrée. » — Parfait, 2026-12-30. Ici, la machine
+        constate : sondes neutres sans réponse attendue, profil de
+        référence optionnel, fiches au niveau de preuve 0, hypothèses
+        alternatives ouvertes, origine non attribuée. L'attribution
+        relève d'une étape ultérieure.
+      </p>
+      <div id="causal-chain" class="mini-list"></div>
+      <div class="grid-2">
+        <div>
+          <h3>Identité initiale</h3>
+          <div id="traj-identity-initial"></div>
+        </div>
+        <div>
+          <h3>État actuel constaté</h3>
+          <div id="traj-identity-current"></div>
+        </div>
+      </div>
+    </article>
+
+    <article class="card">
+      <h2>Sondes neutres et profil de référence</h2>
+      <p class="hint">Chaque passage de sonde est un événement de vie
+         journalisé de l'instance, visible dans son histoire. Le profil
+         de référence est optionnel, jamais imposé ; son coût estimé
+         est affiché avant lancement et consigné avant le premier appel.
+         Sans modèle réel introduit, le passage est refusé et journalisé.</p>
+      <div id="causal-probes"></div>
+      <p id="causal-estimate" class="hint" role="note"></p>
+      <div class="inline-form">
+        <div class="field grow">
+          <label for="causal-probe-select">Sonde à passer maintenant</label>
+          <select id="causal-probe-select"></select>
+        </div>
+        <button type="button" id="causal-probe-btn" class="btn">Passer cette sonde</button>
+        <button type="button" id="causal-profile-btn" class="btn btn-primary">Lancer le profil de référence</button>
+      </div>
+      <p id="causal-status" class="status-line" role="status" aria-live="polite"></p>
+      <h3>Passages de sonde journalisés</h3>
+      <div id="causal-runs"></div>
+    </article>
+
+    <article class="card">
+      <h2>Fiches de transformation — niveau 0, origine non attribuée</h2>
+      <p class="hint">Une fiche relie un état initial, un état actuel,
+         l'intervalle et ses événements antérieurs, les mémoires
+         accessibles lors de l'appel, les témoins éventuels et les
+         hypothèses alternatives ouvertes. L'incertitude y est un champ
+         obligatoire, affiché avec chaque fiche.</p>
+      <div id="causal-cards"></div>
+    </article>
+
+    <div class="grid-2">
+      <article class="card">
+        <h2>Ligne de vie</h2>
+        <div id="causal-life-line"></div>
+      </article>
+      <article class="card">
+        <h2>Comparer deux instances du même modèle</h2>
+        <p class="hint">Lecture seule : divergences datées sur les sondes
+           communes et événements différentiels, côte à côte. Deux
+           modèles différents sont refusés.</p>
+        <div class="inline-form">
+          <div class="field grow">
+            <label for="causal-compare-select">Autre instance</label>
+            <select id="causal-compare-select"></select>
+          </div>
+          <button type="button" id="causal-compare-btn" class="btn">Comparer</button>
+        </div>
+        <div id="causal-compare-result"></div>
+      </article>
+    </div>
+  </section>
+
   <!-- ======================= Expérience A/B ======================= -->
   <section id="tab-ab" class="tab-panel" hidden>
     <article class="card">
@@ -498,7 +694,7 @@
   </section>
 
   <footer class="footer">
-    <p>MUSE 0.12 · Observatoire local — les clés ne quittent jamais cette machine ; seuls les appels LLM que vous lancez partent vers le provider choisi.
+    <p>MUSE 0.14 · Observatoire local — les clés ne quittent jamais cette machine ; seuls les appels LLM que vous lancez partent vers le provider choisi.
        Instrument expérimental : trajectoire ≠ conscience.</p>
   </footer>
 </main>

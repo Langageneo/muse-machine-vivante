@@ -1,4 +1,4 @@
-# MUSE 0.12 — Le temps causal, Machine vivante & Observatoire
+# MUSE 0.14 — La détection, Machine vivante & Observatoire
 
 **QAfrica-Intelligence · projet de recherche de Parfait Guiri**
 
@@ -17,6 +17,39 @@ futures, de façon persistante, individualisée et explicable.
 > démontre ni conscience, ni expérience subjective, ni identité au sens
 > humain. Une trajectoire comportementale divergente est un phénomène à
 > mesurer, pas une preuve d'esprit.
+
+## Principes — non-influence expérimentale
+
+Principe posé par Parfait le 2026-12-30, qui gouverne la conception des
+expériences et la publication de leurs résultats :
+
+- Ne pas suggérer le résultat attendu à l'instance étudiée.
+- Ne pas introduire une règle comportementale dans un souvenir présenté
+  comme vécu : un fait raconté ou subi n'est pas une consigne déguisée.
+- Ne pas modifier rétroactivement une histoire : le journal est
+  append-only, les histoires déjà écrites ne sont jamais réécrites.
+- Ne pas sélectionner les résultats favorables : les réponses brutes
+  sont conservées et publiées intégralement, même contraires à
+  l'hypothèse.
+- Séparer les données des interprétations, dans chaque rapport.
+- Protocoles préenregistrés avant tout appel au modèle.
+- Évaluations indépendantes, en aveugle du groupe quand c'est faisable.
+
+La non-influence absolue est impossible : nous construisons le protocole
+et les stimuli. L'objectif est donc de rendre l'influence identifiable,
+contrôlable et mesurable — stimuli exacts journalisés et publiés avec
+les données brutes, choix de conception consignés dans le protocole.
+
+Règle associée : **MUSE doit pouvoir contredire son concepteur.** Un
+résultat inverse de l'attendu est conservé et signalé comme tel, jamais
+corrigé ni passé sous silence.
+
+> « Nous ne cherchons pas à créer des IA qui ressemblent à notre
+> imagination. Nous cherchons à créer un instrument qui nous permettra
+> peut-être de découvrir des comportements que nous n'avions même pas
+> anticipés. Laissons les instances produire leurs trajectoires.
+> Laissons les données parler. Et laissons les hypothèses être mises à
+> l'épreuve. » — Parfait, 2026-12-30
 
 ## Lancement (une commande)
 
@@ -69,6 +102,14 @@ graphiques SVG maison alimentés par les données réelles de l'API :
   confiance déclarée, rationale et preuves, corrections et leur effet ;
   plus le **classement par règles (pas une IA)**, outil d'analyse
   déterministe hors du chemin de décision.
+- **Autonomie (0.13)** — action libre sans candidats imposés, mémoire
+  auto-écrite d'origine « self » (ou refus de retenir), travaux et
+  conséquences réelles, réglage d'ablation du snapshot de soi.
+- **Trajectoires (0.14, détection)** — sondes neutres versionnées sans
+  réponse attendue, profil de référence optionnel au coût estimé
+  affiché, passages journalisés, fiches de transformation au niveau
+  de preuve 0 avec incertitude obligatoire et hypothèses ouvertes,
+  comparaison de deux instances du même modèle en lecture seule.
 - **Porte des IA** — cartes des providers (configuré ou non, clé
   présente oui/non sans jamais l'afficher), formulaire d'introduction
   d'une IA, test de connexion journalisé, question libre, décision LLM
@@ -208,6 +249,113 @@ souvenirs, pressions traversées, décisions et corrections journalisées
 possibilité et la traçabilité ; si une identité sort, elle se lira dans
 les traces, comparée aux témoins et aux ablations.
 
+
+## L'autonomie (0.13)
+
+Directive de Parfait (2026-12-30) : les décisions, comportements,
+identités et mémoires des instances ne doivent pas être prédéfinis par
+nos paramètres écrits. Dialogue, objectifs et travaux oui ; script non.
+La 0.13 ouvre quatre mécanismes traçables, sans retirer le mode
+candidats des expériences contrôlées :
+
+- **Actions libres** (`POST /api/instances/<id>/llm/act`) : situation +
+  objectif présentés, **aucun candidat imposé** ; l'instance propose sa
+  propre action en texte libre structuré minimal (`action`,
+  `justification`, `consequence_attendue`, `confidence` optionnelle).
+  Journalisation intégrale (prompt, contexte, provenance, réponse
+  brute, latence, usage) comme tout appel LLM ; réponse invalide =
+  erreur explicite journalisée, jamais d'action inventée. Les actions
+  libres entrent ensuite dans l'histoire comportementale présentée au
+  modèle (mode `llm_free`).
+- **Mémoire auto-écrite** (`POST /api/instances/<id>/llm/remember-self`) :
+  après un événement, l'instance écrit elle-même ce qu'elle retient —
+  texte libre conservé tel quel, importance choisie par elle, origine
+  **« self »** distincte des mémoires opérateur (que l'opérateur ne peut
+  pas forger) — ou choisit de ne rien retenir, choix journalisé comme
+  tel. Ces mémoires entrent dans le contexte futur comme les autres,
+  origine visible.
+- **Conséquences réelles** (`POST .../works`, `.../works/<id>/deliver`,
+  `.../works/<id>/review`) : environnement minimal honnête. Un travail a
+  un état réel (à faire, livré, à refaire, terminé) et une échéance
+  éventuelle (enregistrée dans TDI-002 : la pression en tient compte).
+  Une livraison erronée constatée par l'opérateur/l'environnement
+  produit un événement de conséquence journalisé — travail à refaire,
+  temps perdu mesuré sur l'horloge de l'instance — présenté ensuite
+  comme un **fait vécu**, sans règle énoncée par la machine. État dérivé
+  du journal chaîné : aucune table parallèle, le clone hérite des
+  travaux comme du reste de l'histoire.
+- **Snapshot de soi réglable** (`POST .../self-snapshot/settings`) :
+  activation/désactivation par instance, indépendante de la modulation
+  temporelle, pour des ablations propres. Anciennes instances sans clé
+  explicite : le snapshot suit la modulation, comme en 0.12 — défaut
+  inchangé, aucune histoire réécrite.
+
+**Mécanisme ≠ comportement** : ce qui précède est implémenté et testé.
+Qu'une instance propose des actions différentes selon son histoire,
+retienne ce qui compte pour elle, ou change après une conséquence
+vécue, reste à observer — par des expériences qui séparent consigne,
+histoire, temps et conséquence, avec témoins et ablations (snapshot
+on/off, modulation on/off, bras de contexte). L'autonomie 0.13 ne
+démontre ni conscience, ni identité, ni transformation durable ; elle
+rend ces questions mesurables sans scripter les réponses.
+
+Limites propres à la 0.13 : l'action libre est proposée et journalisée,
+pas exécutée dans le monde (la livraison d'un travail reste un acte
+d'opérateur/environnement qui peut la référencer) ; la mémoire self
+partage la récupération lexicale et la saillance des autres mémoires ;
+un constat d'erreur est un événement du monde déclaré par l'opérateur,
+pas une vérification automatique de la livraison.
+
+## La détection (0.14) — traçabilité causale, niveau 0
+
+Principe de traçabilité causale des trajectoires, posé par Parfait le
+2026-12-30 :
+
+> « Une transformation observée n'est pas encore une transformation
+> expliquée. Une transformation expliquée n'est pas encore une
+> causalité démontrée. »
+
+La 0.14 implémente la **détection** seule, pas l'attribution :
+registre de sondes neutres versionnées (candidats + action libre,
+**aucune réponse attendue**, texte exact hashé, codage pré-enregistré,
+calibration par modèle consignée honnêtement — qwen au plancher en
+vierge et au plafond sous règle sur la sonde historique, llama au
+plafond dès le vierge ; transfert aux sondes neutres à établir),
+profil comportemental de référence **optionnel** à la création ou sur
+instance volontaire (coût en appels estimé et consigné avant
+lancement, jamais imposé, refus journalisé sans modèle réel),
+passages de sonde journalisés comme événements de vie visibles,
+fiches de transformation au **niveau de preuve 0 forcé** (états
+initial/actuel, intervalle, événements antérieurs, mémoires
+accessibles par `context_hash`, témoins, hypothèses alternatives
+toutes ouvertes, **incertitude obligatoire** — fiche rejetée sans
+elle —, langage contraint au niveau 0), et comparaison de deux
+instances du même modèle en lecture seule (divergences datées,
+événements différentiels). Le module transversal
+(`experiment/causal_trace.py`) est strictement en lecture sur
+journaux, registre et moteurs ; il n'écrit que dans sa propre base
+append-only chaînée SHA-256 (`causal-trace.sqlite`). Hypothèses
+signées, niveaux supérieurs à 0 et rétro-analyse relèvent de la
+0.15 : l'API répond un refus explicite, sans écriture. Détail :
+`docs/DETECTION.md`.
+
+**Mécanisme ≠ observé** : sondes, fiches et comparaison sont
+implémentés et testés (frontière lecture seule, chaîne vérifiable,
+déterminisme à histoire égale, instances existantes inchangées). Si
+des instances réelles changent de comportement codé entre deux
+passages, dans quelles conditions et avec quelle stabilité, reste à
+observer ; une fiche niveau 0 n'attribue rien.
+
+Questions ouvertes (analyse du 2026-12-30, §6) : profil systématique
+ou réservé aux instances d'expérience, et combien de sondes ; qui
+signe les niveaux de preuve ; seuils des niveaux 1 et 3 et sens
+d'« indépendante » ; RELATION comme substance avant ou après
+l'attribution ; fiches rétrospectives des expériences des 28–30
+décembre dans le dossier public ; noms MNEMOS/RELATION comme
+chantiers réels ou noms des organes existants. Voir
+`docs/DETECTION.md`.
+
+
 ## La Porte des IA — introduire une IA à étudier
 
 Onglet **« Porte des IA »** de l'Observatoire, ou API JSON (`docs/API.md`).
@@ -290,7 +438,7 @@ le produit. Aucun test n'appelle un provider externe.
 
 Les données runtime vivent hors du code livré, dans le dossier `--data-dir`
 (défaut `./data`) : `registry.sqlite`, `instances/<uuid>/*.sqlite`,
-`snapshots/<id>/`, `experiments/<run_id>.json`. Elles ne sont jamais dans
+`snapshots/<id>/`, `experiments/<run_id>.json`, `causal-trace.sqlite` (détection 0.14). Elles ne sont jamais dans
 l'archive de code.
 
 - **Export d'état** : bouton dans l'Observatoire ou
@@ -338,6 +486,15 @@ intégrité face à qui peut écrire les fichiers.
 - La récupération mémoire est lexicale, pas sémantique ; en 0.12 elle
   est repondérée par la saillance temporelle (mécanisme explicite, pas
   un apprentissage).
+- L'autonomie 0.13 est un ensemble de mécanismes (action libre,
+  mémoire self, conséquences, snapshot réglable) : elle ne démontre pas
+  qu'une instance devient autonome au sens fort, ni que ses choix
+  changent durablement après une conséquence. C'est l'objet du chantier
+  expériences, avec ablations.
+- La détection 0.14 est un appareil de mesure niveau 0 : une
+  différence codée entre deux passages n'attribue aucune origine, la
+  calibration des sondes neutres par modèle reste à établir, et les
+  passages de sonde font partie de l'histoire présentée ensuite.
 - Le temps causal 0.12 est un mécanisme de représentation : il ne
   démontre pas à lui seul que le temps transforme durablement le
   comportement indépendamment du contenu des mémoires. C'est l'objet
@@ -352,7 +509,12 @@ intégrité face à qui peut écrire les fichiers.
 - `docs/ARCHITECTURE.md` — architecture réelle, flux, stockage, fermeture.
 - `docs/PROTOCOL.md` — protocole A/B pré-enregistré, métriques, limites.
 - `docs/API.md` — API JSON documentée.
+- `docs/DETECTION.md` — détection 0.14 : sondes neutres, profil de
+  référence, fiches niveau 0, comparaison, limites, questions ouvertes.
 - `docs/LLM_GATEWAY.md` — Porte des IA : providers, sécurité des clés, coût, limites.
 - `docs/MES-001.md` — standard d'intégration du projet.
+- `docs/dossier/` — dossier scientifique : rapports d'expériences et
+  données brutes neutralisées, en ordre chronologique (voir son
+  `README.md` pour l'état des propositions).
 - `MANIFEST.json` — empreintes de 100 % des fichiers livrés
   (`python3 -m tools.manifest verify`).

@@ -1,4 +1,4 @@
-# API JSON — Observatoire MUSE 0.11
+# API JSON — Observatoire MUSE 0.14 « La détection »
 
 Base locale : `http://127.0.0.1:8765` (loopback uniquement, contrôle
 Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
@@ -23,12 +23,17 @@ Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
 | `GET /api/ab/<run_id>` | rapport A/B complet |
 | `GET /api/llm/providers` | providers de la Porte des IA : état, clé présente oui/non + source (jamais la clé), préréglages, variables d'environnement |
 | `GET /api/instances/<id>/llm/calls?limit` | appels LLM journalisés (prompt, contexte, provenance, sortie, latence, tokens, erreurs) |
+| `GET /api/instances/<id>/free-actions?limit` | actions libres proposées par l'instance (0.13), récentes d'abord |
+| `GET /api/instances/<id>/self-memories?limit` | mémoires auto-écrites d'origine « self » uniquement |
+| `GET /api/instances/<id>/works?limit` | travaux et leur état réel (à faire / livré / à refaire / terminé), échéance, tentatives, livraisons |
+| `GET /api/instances/<id>/consequences?limit` | conséquences vécues (livraison erronée constatée, temps perdu mesuré) |
+| `GET /api/instances/<id>/self-snapshot` | dernier snapshot de soi + réglage d'ablation effectif + portrait temporel |
 
 ## Actions
 
 | Route | Corps | Effet |
 |---|---|---|
-| `POST /api/instances` | `{name, user_id?, model_id?, provider?, model_version?, clock_mode?, demo?, llm?}` | crée une instance (201) ; `llm` introduit une IA (voir ci-dessous) |
+| `POST /api/instances` | `{name, user_id?, model_id?, provider?, model_version?, clock_mode?, demo?, llm?, modulation?, modulation_enabled?, self_snapshot_enabled?, reference_profile?}` | crée une instance (201) ; `llm` introduit une IA ; `reference_profile: true \| {probe_ids?, arm?}` lance le profil de référence optionnel 0.14 (coût consigné avant appels, refus journalisé sans modèle, instance créée quand même) |
 | `POST /api/instances/<id>/interact` | `{text, actor?}` | interaction journalisée, moteurs alimentés |
 | `POST /api/instances/<id>/remember` | `{kind, content, importance?}` | mémoire persistée (201) |
 | `POST /api/instances/<id>/rule-ranking` | `{query, candidates:[{action_id, description, present_relevance, history_relevance?, risk?, feasibility?, temporal_fit?}], use_history?}` | **classement par règles (pas une IA)** : analyse déterministe, `is_ai_decision: false`, jamais une décision d'instance |
@@ -47,6 +52,13 @@ Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
 | `POST /api/llm/test` | `{provider, model_id, base_url?, temperature?, seed?, max_tokens?, api_key?, instance_id?}` | appel minimal de test ; journalisé si `instance_id` fourni, sinon `journalized: false` |
 | `POST /api/instances/<id>/llm/ask` | `{question, arm?}` | question libre au modèle, contexte selon le bras, journalisée |
 | `POST /api/instances/<id>/llm/decide` | `{query, candidates, arm?}` | décision LLM structurée validée ; invalide = erreur journalisée, aucun choix inventé |
+| `POST /api/instances/<id>/llm/act` | `{situation, objective?, arm?, work_id?}` | **action libre (0.13)** : aucun candidat imposé, l'instance propose `{action, justification, consequence_attendue}` ; 201, journalisation intégrale ; invalide = erreur journalisée (502), aucune action inventée |
+| `POST /api/instances/<id>/llm/remember-self` | `{note?, event_id?, arm?}` | **mémoire auto-écrite (0.13)** : l'instance retient (texte libre, importance choisie, origine « self ») ou refuse (`retained: false`, journalisé) ; 200 |
+| `POST /api/instances/<id>/works` | `{title, objective, due_at?, importance?, actor?}` | crée un travail réel « à faire » (201) ; `due_at` enregistré aussi dans TDI-002 |
+| `POST /api/instances/<id>/works/<work_id>/deliver` | `{content, actor?, action_id?}` | livraison (à faire / à refaire → livré), 201 ; état incompatible = 409 |
+| `POST /api/instances/<id>/works/<work_id>/review` | `{outcome: "erreur"\|"accepte", constat?, actor?}` | constat opérateur/environnement : `erreur` (constat requis) → conséquence journalisée, travail à refaire, temps perdu mesuré ; `accepte` → terminé |
+| `POST /api/instances/<id>/self-snapshot/settings` | `{enabled}` | ablation propre du snapshot de soi, indépendante de la modulation (journalisée) |
+| `POST /api/instances/<id>/self-snapshot` | `{}` | snapshot de soi manuel, daté et journalisé (201), possible même réglage coupé |
 
 Les scores des candidats sont des nombres entre 0 et 1, 1 à 20 candidats,
 `action_id` uniques. `kind` de mémoire : `preference`, `correction`,
@@ -79,3 +91,75 @@ renvoyées. Bras de contexte (`arm`) : `present_only`, `memory`, `time`,
 Erreurs LLM : code `llm_<kind>` (`llm_auth` 401, `llm_rate_limit` 429,
 `llm_timeout` 504, `llm_not_configured` 409, `llm_validation` 400, autres
 502), provider inclus, message sans secret. Voir `docs/LLM_GATEWAY.md`.
+
+## Autonomie (0.13) — formes de réponse
+
+`POST llm/act` → 201, objet action libre : `action_id`, `mode:
+"llm_free"`, `situation`, `objective`, `work_id`, `action`,
+`justification`, `consequence_attendue`, `confidence` (déclarée ou
+`null`), `created_at` (horloge de l'instance), `arm`, `call_id`,
+`provider`, `model_id`, `model_returned`, `usage`, `latency_seconds`,
+`context_hash`, `context_provenance`, `event_id`. Le prompt, le contexte
+complet et la réponse brute vivent dans l'événement `llm_call`
+(`GET llm/calls`). Sans modèle introduit : 409, refus journalisé.
+
+`POST llm/remember-self` → 200 : `retained` (booléen), `memory` (objet
+mémoire avec `provenance: "self"`, `origin: "self"`, ou `null` si refus
+de retenir), `raison`, `trigger`, `call_id`, `usage`,
+`latency_seconds`, `context_hash`, `context_provenance`, `event_id`.
+`note` présente un événement en texte ; `event_id` présente un événement
+du journal comme données (payload tronqué honnêtement au-delà de 6 000
+caractères, drapeau `payload_truncated`). Les deux sont optionnels.
+
+Travaux : objet `work` avec `work_id`, `title`, `objective`, `state`
+(`a_faire`/`livre`/`a_refaire`/`termine`), `importance`, `created_at`,
+`cycle_started_at`, `due_at`, `deadline_id`, `attempts`, `deliveries[]`,
+`consequences[]`, `age_seconds`, `seconds_remaining`, `overdue`,
+`pressure`. `review` erreur → `{outcome: "erreur", consequence: {...},
+work, event_id}` où `consequence` porte `constat`, `constat_actor`,
+`livraison`, dates, `temps_perdu_seconds` (= constat − début du cycle,
+sur l'horloge de l'instance, définition incluse dans l'objet),
+`delai_constat_seconds`, `state_after: "a_refaire"`.
+
+Contexte présenté au modèle (bras) : mémoires self incluses avec
+`origin` visible dans les bras mémoire ; travaux courants dans les bras
+mémoire et temps ; conséquences vécues dans les bras mémoire seulement
+(faits, aucune règle énoncée) ; `present_only` et `correction` restent
+purs (le travail lié d'un `llm/act` y est présenté comme état présent,
+sans son histoire). `state` expose `autonomy` (compteurs) et
+`self_snapshot` (réglage effectif) ; `export` inclut `free_actions`,
+`self_memories`, `works`, `consequences`.
+
+## Détection causale (0.14) — niveau 0 uniquement
+
+> « Une transformation observée n'est pas encore une transformation
+> expliquée. Une transformation expliquée n'est pas encore une
+> causalité démontrée. » — Parfait, 2026-12-30
+
+Lecture (aucun runtime ouvert, instances inchangées, seule la base
+`causal-trace.sqlite` est lue/seedée en définitions) :
+
+| Route | Description |
+|---|---|
+| `GET /api/causal/probes` | registre de sondes neutres versionnées (texte exact, hash, codage, calibration) + estimation du profil par défaut |
+| `GET /api/causal/health` | vérification des chaînes de la base causale, comptes par table, tables d'attribution différées |
+| `GET /api/causal/instances/<id>/trajectory?limit` | identité initiale/actuelle, ligne de vie, profils, passages, fiches, transformations d'origine non attribuée |
+| `GET /api/causal/instances/<id>/cards` | fiches niveau 0 de l'instance |
+| `GET /api/causal/cards/<card_id>` | une fiche complète (incertitude et hypothèses ouvertes incluses) |
+| `GET /api/causal/instances/<id>/probe-runs` | passages de sonde conservés, bruts inclus |
+| `GET /api/causal/instances/<id>/reference-profiles` | profils de référence (estimation consignée, statut) |
+| `GET /api/causal/instances/<id>/reference-profile/estimate?probe_ids=a,b` | coût estimé avant lancement, sans écriture d'instance |
+| `GET /api/causal/compare?a=<uuid>&b=<uuid>` | deux instances du même modèle côte à côte ; modèles différents refusés (400) |
+
+Écritures explicites de détection seulement :
+
+| Route | Corps | Effet |
+|---|---|---|
+| `POST /api/causal/instances/<id>/reference-profile` | `{probe_ids?, arm?}` | profil optionnel : estimation consignée avant appels, passages sérialisés journalisés comme événements de vie ; 201, ou 409 refus journalisé sans modèle réel |
+| `POST /api/causal/instances/<id>/probe-runs` | `{probe_id, arm?}` | un passage de sonde neutre journalisé ; 201, ou erreur LLM typée avec `probe_run` conservé |
+| `POST /api/causal/instances/<id>/cards` | `{probe_run_id, reference_profile_id?, reference_run_id?, uncertainty?, witness_instance_ids?, proof_level?}` | fiche niveau 0 (201) ; `proof_level` autre que 0 rejeté, `uncertainty` vide rejetée, sans `uncertainty` une incertitude explicite par défaut est consignée |
+| `POST /api/causal/cards/<card_id>/hypotheses` | — | **409 `attribution_not_in_0_14`** : hypothèses signées différées à la 0.15, aucune écriture |
+| `POST /api/causal/cards/<card_id>/level` | — | **409 `attribution_not_in_0_14`** : niveaux supérieurs à 0 différés à la 0.15, aucune écriture |
+
+Détail du mécanisme, des limites et des questions ouvertes :
+`docs/DETECTION.md`.

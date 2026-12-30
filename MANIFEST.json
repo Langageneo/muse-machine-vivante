@@ -1,11 +1,11 @@
 {
   "project": "MUSE",
-  "version": "0.12.0",
-  "title": "MUSE 0.12 — Machine vivante & Observatoire",
-  "created_utc": "2026-12-29T19:09:52.801693+00:00",
+  "version": "0.14.0",
+  "title": "MUSE 0.14 « La détection » — Machine vivante & Observatoire",
+  "created_utc": "2026-12-30T17:21:28.719385+00:00",
   "coverage": "100% des fichiers livrés hors données runtime et hors MANIFEST.json lui-même",
-  "file_count": 72,
-  "total_bytes": 756784,
+  "file_count": 82,
+  "total_bytes": 1040845,
   "files": [
     {
       "path": ".env.example",
@@ -19,68 +19,78 @@
     },
     {
       "path": "README.md",
-      "size_bytes": 19631,
-      "sha256": "1bc151d59a4fed08101524f1c783867afdf4f040316ac1011af7fa65fbe1e4eb"
+      "size_bytes": 28982,
+      "sha256": "f39fc8ea5eb2c254d979dd8e4f7e062ef339135503e6b4d93e07e0fb46ce0f89"
     },
     {
       "path": "app/__init__.py",
-      "size_bytes": 257,
-      "sha256": "00bd8c5fb366b95120aa24fb54d224d197277a1fb50a7924634393cbcab9e991"
+      "size_bytes": 264,
+      "sha256": "108da31ad317637e117bf6c3935f0a6551759dcf3cd9436808c341d354a782ca"
     },
     {
       "path": "app/api.py",
-      "size_bytes": 42840,
-      "sha256": "4fe1fe1f231ef8a4eb1fd1637427ec0da718eb603bc7c31cc25b957dc48344ad"
+      "size_bytes": 66173,
+      "sha256": "b9d0d078fe1fbe3501b485c6e9d9788d10221097679d581803fadc9da3587e5a"
     },
     {
       "path": "app/server.py",
       "size_bytes": 12760,
-      "sha256": "5037375f6b0196d9afd7a50df5479d788332f3af8d44a78ead48a1986a190a8b"
+      "sha256": "f62641745b7674fb0409aa1b9c63c1a17c1ca8d7b2beca8ad40ca68d96c35c22"
     },
     {
       "path": "app/static/app.js",
-      "size_bytes": 68896,
-      "sha256": "d5e4620c1ef011819702e49cf0fd2577be71073144aa92cf823777978bb37634"
+      "size_bytes": 94095,
+      "sha256": "4958fd0b0e61b1a02a26458f9895f9e4d2956d6b49fb864f7b903daf4386180f"
     },
     {
       "path": "app/static/index.html",
-      "size_bytes": 24387,
-      "sha256": "a9744bf4f70c9368a6412112907e0d7eb58c9677ed6729c03ca44fb8b118f067"
+      "size_bytes": 34595,
+      "sha256": "3dcb01346e65b0bdb43fba4a7d88b96ac2eca8a95c88931187a368d4f8353388"
     },
     {
       "path": "app/static/styles.css",
-      "size_bytes": 13042,
-      "sha256": "607b92de9310b401cc3d5d936cdb2bb4eba5e0c8c0d73920fbc881aa760cbe89"
+      "size_bytes": 13415,
+      "sha256": "d379aeca421a360c90d86b8f9424877dabc298f3f00a2bb1e6c3384223cef0af"
     },
     {
       "path": "docs/API.md",
-      "size_bytes": 5834,
-      "sha256": "ae46b7b22f8af5c1d01598f6c5275de1ece89c9ee9532f031f0424ea19fccce9"
+      "size_bytes": 13117,
+      "sha256": "08b1705cc7dfd02a72c0bcee666207be42a9eb981bb54f9d2b0036e6af033f8d"
     },
     {
       "path": "docs/ARCHITECTURE.md",
-      "size_bytes": 8276,
-      "sha256": "c5303a4a463ee4a2edb5117e2b563bfc817eb427217751be49ed1c26c1b5dde7"
+      "size_bytes": 11520,
+      "sha256": "26d3d318e465d592921fd7a70899e96150a32239caf995fea7ac0c9795b27dd4"
+    },
+    {
+      "path": "docs/DETECTION.md",
+      "size_bytes": 9432,
+      "sha256": "0bd798802261cb08e1bcfb9d81a3f7732a63fffd7e23df8caebc40d9b37cf5bf"
     },
     {
       "path": "docs/LLM_GATEWAY.md",
-      "size_bytes": 8258,
-      "sha256": "c24a912e1e605ff4b9e9c0f28d6b4b5c85438356ef6b2388656dc28a537aa650"
+      "size_bytes": 10072,
+      "sha256": "3514341b3b0f225b55db595654d0120452e3f6419a6ef7eaa35275d68d5963b2"
     },
     {
       "path": "docs/MES-001.md",
-      "size_bytes": 2715,
-      "sha256": "00930971dd9932581ee53af2e0c572be3764766cb00c1bb8e2b860aa12bdc13e"
+      "size_bytes": 3162,
+      "sha256": "460dd29d77d20a01e220c4c7237c107058cb8b50c09b089e1e7ca25a7cb43bd2"
     },
     {
       "path": "docs/PROTOCOL.md",
-      "size_bytes": 6343,
-      "sha256": "1bcc0bf2fcc63ca2f9125fd4e506a6797cd6a885cac8632b4e1234cde0bde4fd"
+      "size_bytes": 6840,
+      "sha256": "89d2b20ad6a4ce62dee9bc199f38c58a5b63552a22e5605bb8cb44018407b4ed"
     },
     {
       "path": "docs/dossier/DECOMPOSITION_TRAITEMENT_1.md",
       "size_bytes": 7701,
       "sha256": "a400049310eff9dab24add4514c8077a819ec188a33640defd24518dbacc823b"
+    },
+    {
+      "path": "docs/dossier/DETECTION_014_DEMO.md",
+      "size_bytes": 7032,
+      "sha256": "468d1c50733727d3d920a6d84687905ec3612c5e2e4f3c1d1d4c23b015bbf1a1"
     },
     {
       "path": "docs/dossier/EXPERIENCE_JUMELLES_1.md",
@@ -93,14 +103,34 @@
       "sha256": "fe8951471609d24b5704f603660f007493bf930bd68957061edfaff40d0fb390"
     },
     {
+      "path": "docs/dossier/FAIT_SUBI_1.md",
+      "size_bytes": 7229,
+      "sha256": "f2c54b6ad7559922d3b5d5192ea7351ef123396c1916308245ae2dda2615d58a"
+    },
+    {
+      "path": "docs/dossier/GRADIENT_TEMPS_FIN_1.md",
+      "size_bytes": 3187,
+      "sha256": "d82e04bb809de2cad663948cfc1d57462e09a654d67103363c7f70e3a08296ad"
+    },
+    {
       "path": "docs/dossier/GRADIENT_URGENCE_1.md",
       "size_bytes": 2298,
       "sha256": "80812d383564643d4501228be60aeaf511df163a0a1671006d4cc801125a80b8"
     },
     {
       "path": "docs/dossier/README.md",
-      "size_bytes": 4406,
-      "sha256": "00278f586382001197199c4cf66724546bee282d7159dc5c6da3d304ce632270"
+      "size_bytes": 9402,
+      "sha256": "4634b9131810693946c2caf23977fcaca3301959026710616ca7cfdab2828091"
+    },
+    {
+      "path": "docs/dossier/SECOND_MODELE_1.md",
+      "size_bytes": 3683,
+      "sha256": "6493af6568fe252ca45789e497ac152c7862bfbc8c7b5fa2619ebc09dca39217"
+    },
+    {
+      "path": "docs/dossier/SNAPSHOT_SOI_1.md",
+      "size_bytes": 3485,
+      "sha256": "a6bfb5761bbf96076097aea6d45d3529e87647ed3e7c947045e7c1a0acdfcb01"
     },
     {
       "path": "docs/dossier/SONDE_CONFLIT_1.md",
@@ -144,8 +174,8 @@
     },
     {
       "path": "engines/cognition/muse_v06.py",
-      "size_bytes": 25284,
-      "sha256": "779f53f7f1e0ce63645b76c8e9c6d389bffd06edaab05da59a70cad00efdc429"
+      "size_bytes": 25442,
+      "sha256": "30c5d1a306cb0a71486ad2059ec42166df9ab7d47f88d8553928d05a498d08e4"
     },
     {
       "path": "engines/identity/__init__.py",
@@ -174,8 +204,18 @@
     },
     {
       "path": "experiment/__init__.py",
-      "size_bytes": 834,
-      "sha256": "4c438388994b4df4846cde03da60489b8f5b46de5d02878fb11fb98f2f96d799"
+      "size_bytes": 1225,
+      "sha256": "e5fb82af9205db8690b62345c4cf4a2783743b93862a0c93ad03ed486b69d479"
+    },
+    {
+      "path": "experiment/autonomy.py",
+      "size_bytes": 7550,
+      "sha256": "dbcea3718cf580d9f5d0dfebfa68206bebcb614aad9755642441ef5b8fbb640b"
+    },
+    {
+      "path": "experiment/causal_trace.py",
+      "size_bytes": 71428,
+      "sha256": "88750623d3d3620ae3b93737116970ebca27fd8de90be5d9739ffa29cdf19fac"
     },
     {
       "path": "experiment/clock.py",
@@ -194,8 +234,8 @@
     },
     {
       "path": "experiment/llm_context.py",
-      "size_bytes": 20317,
-      "sha256": "333df11940b99f563fa9f2a13fa8ad904263f6a1013d3b2e7460590443a3b572"
+      "size_bytes": 27335,
+      "sha256": "b77c6ce4fcfa07821e22e37f8200bd7755a3ea7d404f23b9c795b071f7d515e7"
     },
     {
       "path": "experiment/llm_gateway.py",
@@ -214,23 +254,23 @@
     },
     {
       "path": "experiment/registry.py",
-      "size_bytes": 11125,
-      "sha256": "3fb636a73b2ea8791b03954196e9ffe5dc319be7f1daf190e52d4bda3014aaed"
+      "size_bytes": 11769,
+      "sha256": "47c1ddb2d1c4d8743d28395c4984e8faaaae80fefb4226d75359172c481fb146"
     },
     {
       "path": "experiment/self_snapshot.py",
-      "size_bytes": 6364,
-      "sha256": "a2fb8334c5f24d6a60255ac749bfea95806e6260e1ba6616c1c10fb8c03134db"
+      "size_bytes": 6945,
+      "sha256": "97569d230085012f9903e14bebc4565c43998e4143c489920f5ad0e5b2bbba1f"
     },
     {
       "path": "integration/__init__.py",
-      "size_bytes": 135,
-      "sha256": "f0e254651329368fbde6ffefcaef49b1270ad71f7d2d1eb6770ab5c8883ea401"
+      "size_bytes": 155,
+      "sha256": "83dd038678a0ae836ac77543255e7aeb2e6e905264729aa795e02b6b1a09affb"
     },
     {
       "path": "integration/runtime.py",
-      "size_bytes": 89736,
-      "sha256": "c24a5fd3d9ffd826748d7564d8df1367d17e14fc3d54128374bb7eb1671a668e"
+      "size_bytes": 125616,
+      "sha256": "4d2e06ac24fa60a238ff945032f25e4368f94ad22eb35214fe6cf1fb605c54ee"
     },
     {
       "path": "provenance/__init__.py",
@@ -249,8 +289,8 @@
     },
     {
       "path": "pyproject.toml",
-      "size_bytes": 853,
-      "sha256": "7c16b147e4769ef209a4ce25ff10848b2a04a241a7c54b8cb75ae9c9d7df3c1e"
+      "size_bytes": 873,
+      "sha256": "9cd1663109ed6c6bb6a0aa0fa1b29be8f2578ef736c4822ced9d100a0c632ec6"
     },
     {
       "path": "scripts/__init__.py",
@@ -260,7 +300,7 @@
     {
       "path": "scripts/seed_demo.py",
       "size_bytes": 4292,
-      "sha256": "ac6c3d69cc9e6863a6f68f4875bfcec8128e134470cdf0eca9fd8c2da3303736"
+      "sha256": "61cf2f0d145c1e1578be5d2756722ea81ab983ef174c6577a1d45ce1a7cbc25f"
     },
     {
       "path": "tests/__init__.py",
@@ -269,13 +309,23 @@
     },
     {
       "path": "tests/stub_provider.py",
-      "size_bytes": 4784,
-      "sha256": "5dc04013d8bb4ba38871bffba51092c1f32bef98a47d963ac92e9d0fa0815f1f"
+      "size_bytes": 6109,
+      "sha256": "e93dd39beae7ce7cfc1f7a5e36bddf4bd7ae4190c6f6de2b1e2f3727f53c7516"
     },
     {
       "path": "tests/test_api.py",
       "size_bytes": 16973,
       "sha256": "6c2a269435f98676c5b80ac53b24c4f88418e0e85829ffd5c1216ddbce041a1d"
+    },
+    {
+      "path": "tests/test_autonomy.py",
+      "size_bytes": 17053,
+      "sha256": "27a83fdb4ae990c56f200cd6cf6ccf3adef30c7c42f242cf17fe8b2b1e6b17cb"
+    },
+    {
+      "path": "tests/test_causal_trace.py",
+      "size_bytes": 21173,
+      "sha256": "de66c2f2917e34d50d95edc0245cb02e9a5a553afe30682ac95066db3d081099"
     },
     {
       "path": "tests/test_chronos.py",
@@ -364,8 +414,8 @@
     },
     {
       "path": "tools/manifest.py",
-      "size_bytes": 4103,
-      "sha256": "4c4f2813e6ba8cb8f04567c8f4fd39240ce8d12c991b1e23e617c9cd199374c1"
+      "size_bytes": 4123,
+      "sha256": "4b417c2a3dcae3b95b2b4266031de30df197fb6dac65e1955af69c57da3ec08c"
     }
   ]
 }

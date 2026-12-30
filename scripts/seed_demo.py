@@ -1,4 +1,4 @@
-"""Seed de démonstration MUSE 0.12 — DÉMO étiquetée, reproductible.
+"""Seed de démonstration MUSE 0.14 — DÉMO étiquetée, reproductible.
 
 Scénario fixe, horloge virtuelle de départ 2026-12-20T08:00:00+00:00 :
 interactions, mémoires, échéance, absence de 3 jours puis reprise,
@@ -35,7 +35,7 @@ def seed_demo(data_dir: str | Path) -> str:
             demo=True,
             clock_mode="virtual",
             start_at=DEMO_START,
-            config={"demo": True, "scenario": "seed_demo-0.12",
+            config={"demo": True, "scenario": "seed_demo-0.14",
                     "scientific_claim": False,
                     "model_state": "aucun_modele_introduit"},
         )
@@ -43,7 +43,7 @@ def seed_demo(data_dir: str | Path) -> str:
         try:
             runtime.interact(
                 "Bonjour, je suis Parfait. Ceci est une démonstration de "
-                "MUSE 0.12 : une instance qui vit dans le temps virtuel, "
+                "MUSE 0.14 : une instance qui vit dans le temps virtuel, "
                 "en attente d'une vraie IA.")
             runtime.remember(
                 "preference",
@@ -66,7 +66,7 @@ def seed_demo(data_dir: str | Path) -> str:
                 "documentée vaut mieux qu'une réponse immédiate.",
                 importance=5)
             runtime.register_deadline(
-                "Revue de la démonstration MUSE 0.12",
+                "Revue de la démonstration MUSE 0.14",
                 "2026-12-23T08:00:00+00:00", importance=4)
             runtime.advance_time(hours=5)
             runtime.interact(
@@ -90,7 +90,7 @@ def seed_demo(data_dir: str | Path) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Seed de démonstration MUSE 0.12 (DÉMO, temps virtuel, "
+        description="Seed de démonstration MUSE 0.14 (DÉMO, temps virtuel, "
                     "en attente d'une vraie IA).")
     parser.add_argument("--data-dir", default="data",
                         help="répertoire de données (défaut : data)")

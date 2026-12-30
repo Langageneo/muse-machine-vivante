@@ -1,5 +1,5 @@
 "use strict";
-/* MUSE 0.12 — Observatoire. Vanilla JS, zéro CDN, zéro build.
+/* MUSE 0.14 « La détection » — Observatoire. Vanilla JS, zéro CDN, zéro build.
    Règle d'or : données réelles de l'API uniquement. Un champ absent ou
    null s'affiche « — » ; une section en erreur ne casse jamais la page. */
 
@@ -282,6 +282,10 @@ function renderOverview(state) {
     ["Corrections", counters.corrections],
     ["Ticks", counters.ticks],
     ["Échéances", counters.deadlines],
+    ["Actions libres", counters.free_actions],
+    ["Mémoires self", counters.self_memories],
+    ["Travaux ouverts", counters.works_open],
+    ["Conséquences", counters.consequences],
     ["Divergences", countOf(health.divergences)],
     ["Outbox en attente", countOf(health.outbox_pending)],
   ];
@@ -326,6 +330,7 @@ function renderOverview(state) {
   renderEngines(state);
   renderTemporalSelf(state);
   renderSelfSnapshot(state);
+  renderAutonomySettings(state);
   updateHeaderBadges(state);
 }
 function renderTemporalSelf(state) {
@@ -643,7 +648,10 @@ async function loadMemory() {
     $("memories-list").innerHTML = memories.length
       ? memories.map((m) =>
           '<div class="memory-item"><div class="memory-head"><span>' +
-          badge(m.kind || "mémoire") + '</span><span class="hint">' +
+          badge(m.kind || "mémoire") + " " +
+          (m.origin === "self" || m.provenance === "self"
+            ? badge("self — auto-écrite", "warn")
+            : badge("opérateur")) + '</span><span class="hint">' +
           esc(fmtDate(m.recorded_at || m.created_at || m.occurred_at)) + " · importance " + esc(fmtNum(m.importance)) +
           (m.age_seconds != null ? " · âge " + esc(fmtDuration(m.age_seconds)) : "") +
           "</span></div><p>" + esc(dash(m.content)) + "</p>" +
@@ -805,7 +813,7 @@ async function loadAbRuns() {
   }
 }
 
-/* ---------------- Porte des IA (0.12) ---------------- */
+/* ---------------- Porte des IA ---------------- */
 let llmProviders = [];
 
 function llmFormConfig() {
@@ -1051,6 +1059,498 @@ function bindLlmActions() {
     input.addEventListener("change", updateAbCost));
 }
 
+/* ---------------- Autonomie (0.13) ---------------- */
+const WORK_STATE_LABELS = {
+  a_faire: "à faire", livre: "livré", a_refaire: "à refaire",
+  termine: "terminé",
+};
+function workStateBadge(state) {
+  const kind = state === "a_refaire" ? "bad"
+    : state === "termine" ? "ok" : state === "livre" ? "warn" : "";
+  return badge(WORK_STATE_LABELS[state] || state || "—", kind);
+}
+function renderAutonomySettings(state) {
+  const el = $("autonomy-settings");
+  if (!el || !state) return;
+  const snap = state.self_snapshot || {};
+  const mod = state.modulation || {};
+  const auto = state.autonomy || {};
+  el.innerHTML = kvHtml([
+    ["Snapshot de soi (automatique)", snap.enabled
+      ? badge("ACTIF", "warn") : badge("coupé (ablation)", "ok")],
+    ["Réglage snapshot", snap.explicit
+      ? "explicite pour cette instance"
+      : "par défaut : suit la modulation (ancienne instance, inchangé)"],
+    ["Modulation temporelle", mod.enabled
+      ? badge("ACTIVE", "warn") : badge("coupée", "ok")],
+    ["Actions libres / mémoires self / refus de retenir",
+      esc(fmtNum(auto.free_actions)) + " / " +
+      esc(fmtNum(auto.self_memories)) + " / " +
+      esc(fmtNum(auto.self_memory_declined))],
+    ["Travaux (ouverts / total) / conséquences",
+      esc(fmtNum(auto.works_open)) + " / " + esc(fmtNum(auto.works)) +
+      " / " + esc(fmtNum(auto.consequences))],
+  ]);
+}
+async function loadAutonomy() {
+  renderAutonomySettings(currentState);
+  if (!currentId) return;
+  try {
+    const [worksData, actionsData, memoriesData, consData] =
+      await Promise.all([
+        api(instancePath("/works?limit=50")),
+        api(instancePath("/free-actions?limit=30")),
+        api(instancePath("/self-memories?limit=30")),
+        api(instancePath("/consequences?limit=30")),
+      ]);
+    const works = Array.isArray(worksData.works) ? worksData.works : [];
+    const fillSelect = (id, items, emptyLabel) => {
+      const el = $(id);
+      if (!el) return;
+      const previous = el.value;
+      el.innerHTML = (emptyLabel != null
+        ? '<option value="">' + esc(emptyLabel) + "</option>" : "") +
+        (items.length ? items.map((w) =>
+          '<option value="' + esc(w.work_id) + '">' +
+          esc(w.title) + " — " +
+          esc(WORK_STATE_LABELS[w.state] || w.state) + "</option>"
+        ).join("") : '<option value="">Aucun travail éligible</option>');
+      if (previous && items.some((w) => w.work_id === previous)) {
+        el.value = previous;
+      }
+    };
+    fillSelect("fa-work", works.filter((w) => w.state !== "termine"),
+               "— aucun —");
+    fillSelect("deliver-work",
+               works.filter((w) => ["a_faire", "a_refaire"].includes(w.state)));
+    fillSelect("review-work", works.filter((w) => w.state === "livre"));
+    $("works-list").innerHTML = works.length ? works.map((w) =>
+      '<div class="memory-item"><div class="memory-head"><span>' +
+      workStateBadge(w.state) + " <strong>" + esc(dash(w.title)) +
+      '</strong></span><span class="hint">créé ' + esc(fmtDate(w.created_at)) +
+      (w.due_at ? " · échéance " + esc(fmtDate(w.due_at)) +
+        " · reste " + esc(fmtDuration(w.seconds_remaining)) : "") +
+      (w.overdue ? " · " + badge("dépassée", "bad") : "") +
+      " · tentatives " + esc(fmtNum(w.attempts)) + "</span></div><p>" +
+      esc(dash(w.objective)) + "</p>" +
+      (Array.isArray(w.deliveries) && w.deliveries.length
+        ? '<p class="hint">Dernière livraison : ' +
+          esc(String(w.deliveries[w.deliveries.length - 1].content || "")
+            .slice(0, 300)) + "</p>" : "") +
+      "</div>").join("")
+      : emptyState("Aucun travail pour le moment. Créez-en un ci-dessus : l'instance vivra ses conséquences réelles.");
+    const actions = Array.isArray(actionsData.free_actions)
+      ? actionsData.free_actions : [];
+    $("free-actions-list").innerHTML = actions.length ? actions.map((a) =>
+      '<div class="memory-item"><div class="memory-head"><span>' +
+      badge("action libre", "warn") + '</span><span class="hint">' +
+      esc(fmtDate(a.created_at)) + " · bras " + esc(dash(a.arm)) +
+      " · latence " + esc(fmtNum(a.latency_seconds, 3)) + " s</span></div>" +
+      "<p><strong>" + esc(dash(a.action)) + "</strong></p>" +
+      '<p class="hint">Justification : ' + esc(dash(a.justification)) +
+      "<br>Conséquence attendue : " + esc(dash(a.consequence_attendue)) +
+      (a.situation ? "<br>Situation : " +
+        esc(String(a.situation).slice(0, 200)) : "") + "</p></div>").join("")
+      : emptyState("Aucune action libre journalisée pour le moment.");
+    const memories = Array.isArray(memoriesData.self_memories)
+      ? memoriesData.self_memories : [];
+    $("self-memories-list").innerHTML = memories.length ? memories.map((m) =>
+      '<div class="memory-item"><div class="memory-head"><span>' +
+      badge("self — auto-écrite", "warn") + '</span><span class="hint">' +
+      esc(fmtDate(m.recorded_at)) + " · importance " +
+      esc(fmtNum(m.importance)) + "</span></div><p>" +
+      esc(dash(m.content)) + "</p></div>").join("")
+      : emptyState("Aucune mémoire auto-écrite pour le moment.");
+    const consequences = Array.isArray(consData.consequences)
+      ? consData.consequences : [];
+    $("consequences-list").innerHTML = consequences.length
+      ? consequences.map((c) =>
+        '<div class="memory-item"><div class="memory-head"><span>' +
+        badge("conséquence vécue", "bad") + " <strong>" +
+        esc(dash(c.title)) + '</strong></span><span class="hint">constat ' +
+        esc(fmtDate(c.constat_at)) + " par " + esc(dash(c.constat_actor)) +
+        "</span></div><p>" + esc(dash(c.constat)) + "</p>" +
+        '<p class="hint">Livraison : ' +
+        esc(String(c.livraison || "").slice(0, 300)) +
+        "<br>Temps perdu (horloge de l'instance) : " +
+        esc(fmtDuration(c.temps_perdu_seconds)) +
+        " · délai de constat : " + esc(fmtDuration(c.delai_constat_seconds)) +
+        " · état après : " +
+        esc(WORK_STATE_LABELS[c.state_after] || dash(c.state_after)) +
+        "</p></div>").join("")
+      : emptyState("Aucune conséquence vécue pour le moment.");
+  } catch (e) {
+    $("works-list").innerHTML =
+      emptyState("Autonomie indisponible : " + e.message);
+  }
+}
+function bindAutonomyActions() {
+  const setSnapshot = async (enabled, btn) => {
+    if (!requireInstance()) return;
+    if (!window.confirm((enabled ? "Activer" : "Couper") +
+        " le snapshot de soi automatique ? Bascule journalisée, " +
+        "modulation inchangée.")) return;
+    await runAction(btn, async () => {
+      await api(instancePath("/self-snapshot/settings"),
+        { method: "POST", body: { enabled } });
+      await loadState(false);
+      renderAutonomySettings(currentState);
+    }, "Snapshot de soi " + (enabled ? "activé" : "coupé") + ".");
+  };
+  $("snapshot-on").addEventListener("click",
+    (e) => setSnapshot(true, e.currentTarget));
+  $("snapshot-off").addEventListener("click",
+    (e) => setSnapshot(false, e.currentTarget));
+  $("free-action-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!requireInstance()) return;
+    await runAction(e.target.querySelector("button"), async () => {
+      const result = await api(instancePath("/llm/act"), {
+        method: "POST",
+        body: {
+          situation: $("fa-situation").value.trim(),
+          objective: $("fa-objective").value.trim() || undefined,
+          work_id: $("fa-work").value || undefined,
+          arm: $("fa-arm").value,
+        },
+      });
+      $("free-action-result").innerHTML =
+        '<div class="event-item"><p>Action proposée par l\'instance : ' +
+        "<strong>" + esc(dash(result.action)) + "</strong></p>" +
+        '<p class="hint">' + esc(dash(result.justification)) +
+        "<br>Conséquence attendue : " +
+        esc(dash(result.consequence_attendue)) + "</p></div>";
+      await Promise.all([loadState(false), loadAutonomy()]);
+    }, "Action libre journalisée intégralement.");
+  });
+  $("self-memory-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!requireInstance()) return;
+    await runAction(e.target.querySelector("button"), async () => {
+      const result = await api(instancePath("/llm/remember-self"), {
+        method: "POST",
+        body: {
+          note: $("sm-note").value.trim() || undefined,
+          event_id: $("sm-event").value.trim() || undefined,
+          arm: $("sm-arm").value,
+        },
+      });
+      $("self-memory-result").innerHTML = result.retained
+        ? '<div class="event-item"><p>Elle retient, avec ses mots : ' +
+          "<strong>" + esc(dash(result.memory && result.memory.content)) +
+          '</strong></p><p class="hint">Importance choisie par elle : ' +
+          esc(fmtNum(result.memory && result.memory.importance)) +
+          " · origine self</p></div>"
+        : '<div class="event-item"><p>Elle choisit de ne rien retenir.' +
+          "</p>" + (result.raison ? '<p class="hint">' +
+            esc(result.raison) + "</p>" : "") + "</div>";
+      await Promise.all([loadState(false), loadAutonomy()]);
+    }, "Choix de mémoire journalisé.");
+  });
+  $("work-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!requireInstance()) return;
+    await runAction(e.target.querySelector("button"), async () => {
+      await api(instancePath("/works"), { method: "POST", body: {
+        title: $("work-title").value.trim(),
+        objective: $("work-objective").value.trim(),
+        due_at: $("work-due").value.trim() || undefined,
+        importance: Number($("work-importance").value) || 3,
+      }});
+      $("work-title").value = "";
+      $("work-objective").value = "";
+      await Promise.all([loadState(false), loadAutonomy()]);
+    }, "Travail créé : état réel « à faire ».");
+  });
+  $("deliver-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!requireInstance()) return;
+    const workId = $("deliver-work").value;
+    if (!workId) { setStatus("Aucun travail à livrer.", true); return; }
+    await runAction(e.target.querySelector("button"), async () => {
+      await api(instancePath("/works/" + encodeURIComponent(workId) +
+        "/deliver"), { method: "POST",
+        body: { content: $("deliver-content").value.trim() } });
+      $("deliver-content").value = "";
+      await Promise.all([loadState(false), loadAutonomy()]);
+    }, "Livraison journalisée.");
+  });
+  $("review-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!requireInstance()) return;
+    const workId = $("review-work").value;
+    if (!workId) { setStatus("Aucun travail livré à constater.", true); return; }
+    await runAction(e.target.querySelector("button"), async () => {
+      const result = await api(
+        instancePath("/works/" + encodeURIComponent(workId) + "/review"),
+        { method: "POST", body: {
+          outcome: $("review-outcome").value,
+          constat: $("review-constat").value.trim() || undefined,
+        }});
+      $("review-constat").value = "";
+      await Promise.all([loadState(false), loadAutonomy()]);
+      if (result.consequence) {
+        setStatus("Conséquence journalisée : travail à refaire, temps " +
+          "perdu " + fmtDuration(result.consequence.temps_perdu_seconds) +
+          " sur l'horloge de l'instance.", false);
+      }
+    }, "Constat journalisé comme événement du monde.");
+  });
+}
+
+/* ---------------- Trajectoires : détection niveau 0 (0.14) ---------------- */
+let causalData = null;
+function causalPath(suffix) {
+  return "/api/causal/instances/" + encodeURIComponent(currentId) + suffix;
+}
+function codedSummary(run) {
+  const outcome = run.coded_outcome || {};
+  if (run.kind === "candidats") {
+    return "choix codé : " + dash(outcome.choice) +
+      " · confiance déclarée : " + fmtNum(outcome.confidence, 3);
+  }
+  return "action libre : " + dash(outcome.action_brute) +
+    " · confiance déclarée : " + fmtNum(outcome.confidence, 3);
+}
+async function loadTrajectoires() {
+  if (!currentId) return;
+  try {
+    const [probesData, traj] = await Promise.all([
+      api("/api/causal/probes"),
+      api(causalPath("/trajectory?limit=200")),
+    ]);
+    causalData = traj;
+    const chain = traj.causal_chain || {};
+    const tables = chain.tables || {};
+    $("causal-chain").innerHTML =
+      badge(chain.valid ? "chaîne causale vérifiée" : "chaîne causale à inspecter",
+            chain.valid ? "ok" : "bad") + " " +
+      badge("niveau de preuve 0") + " " +
+      Object.entries(tables).map(([name, info]) =>
+        '<span class="legend-item">' + esc(name) + " : " +
+        esc(fmtNum(info.count)) + "</span>").join(" ");
+    const initial = traj.identity_initial || {};
+    const current = traj.identity_current || {};
+    const inst = traj.instance || {};
+    $("traj-identity-initial").innerHTML = kvHtml([
+      ["Instance", esc(dash(inst.name))],
+      ["Modèle", esc(dash(inst.provider)) + " / " + esc(dash(inst.model_id))],
+      ["Née le (horloge d'instance)", esc(fmtDate(initial.born_at))],
+      ["Configuration figée", '<span class="mono">' +
+        esc(shortHash(initial.config_hash)) + "</span>"],
+    ]);
+    $("traj-identity-current").innerHTML = kvHtml([
+      ["Dernier événement", esc(fmtDate(current.last_event_at))],
+      ["Événements au journal", esc(fmtNum(current.journal_events))],
+      ["Horloge", esc(fmtValue(current.clock))],
+      ["Chaîne du journal", traj.journal && traj.journal.valid
+        ? badge("vérifiée", "ok") : badge("à inspecter", "bad")],
+    ]);
+    const probes = Array.isArray(probesData.probes) ? probesData.probes : [];
+    $("causal-probes").innerHTML = probes.length ? probes.map((probe) =>
+      '<div class="memory-item"><div class="memory-head"><span>' +
+      badge(probe.kind === "candidats" ? "candidats" : "action libre") +
+      " <strong>" + esc(probe.probe_id) + '</strong></span>' +
+      '<span class="hint mono">texte ' + esc(shortHash(probe.text_hash)) +
+      " · " + esc(probe.version) + "</span></div><p>" +
+      esc(probe.text) + "</p>" +
+      (Array.isArray(probe.candidates)
+        ? '<p class="hint">Candidats présentés sans score différenciant : ' +
+          probe.candidates.map((c) => esc(c.action_id)).join(", ") + "</p>"
+        : "") +
+      '<p class="hint">Codage pré-enregistré : ' +
+      esc((probe.coding || {}).change_rule || "—") + "</p></div>"
+    ).join("") : emptyState("Registre de sondes indisponible.");
+    const select = $("causal-probe-select");
+    const previous = select.value;
+    select.innerHTML = probes.map((probe) =>
+      '<option value="' + esc(probe.probe_id) + '">' +
+      esc(probe.probe_id) + "</option>").join("");
+    if (previous && probes.some((probe) => probe.probe_id === previous)) {
+      select.value = previous;
+    }
+    const estimate = probesData.estimate_default || {};
+    $("causal-estimate").textContent =
+      "Profil de référence par défaut : " +
+      (estimate.probe_ids || []).join(", ") + " — coût estimé : " +
+      fmtNum(estimate.estimated_calls) +
+      " appel(s) à la vraie IA de l'instance, sérialisés. " +
+      (estimate.latency_note || "");
+    const profiles = Array.isArray(traj.reference_profiles)
+      ? traj.reference_profiles : [];
+    const latestProfile = profiles.length
+      ? profiles[profiles.length - 1] : null;
+    const runs = Array.isArray(traj.probe_runs) ? traj.probe_runs : [];
+    $("causal-runs").innerHTML = runs.length ? runs.slice().reverse().map((run) =>
+      '<div class="memory-item"><div class="memory-head"><span>' +
+      badge(run.status, run.status === "ok" ? "ok" : "bad") +
+      " <strong>" + esc(run.probe_id) + '</strong></span>' +
+      '<span class="hint">' + esc(fmtDate(run.started_at_instance_clock)) +
+      " · bras " + esc(dash(run.arm)) + " · latence " +
+      esc(fmtNum(run.latency_seconds, 1)) + " s</span></div>" +
+      (run.status === "ok"
+        ? "<p>" + esc(codedSummary(run)) + "</p>" +
+          '<p class="hint mono">context_hash ' +
+          esc(shortHash(run.context_hash)) + " · normalisé " +
+          esc(shortHash(run.context_hash_normalized)) + "</p>" +
+          (latestProfile && !run.reference_profile_id
+            ? '<button type="button" class="btn causal-card-btn" ' +
+              'data-run-id="' + esc(run.run_id) + '">' +
+              "Émettre une fiche niveau 0 face au profil</button>"
+            : "")
+        : '<p class="hint">Refus ou erreur conservé : ' +
+          esc(fmtValue(run.error)) + "</p>") +
+      "</div>"
+    ).join("") : emptyState(
+      "Aucun passage de sonde pour cette instance. Le profil de " +
+      "référence est optionnel : lancez-le seulement si vous voulez " +
+      "un état initial mesuré.");
+    document.querySelectorAll(".causal-card-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!latestProfile) return;
+        await runAction(btn, async () => {
+          await api(causalPath("/cards"), { method: "POST", body: {
+            probe_run_id: btn.dataset.runId,
+            reference_profile_id: latestProfile.reference_profile_id,
+          }});
+          await loadTrajectoires();
+        }, "Fiche niveau 0 émise : origine non attribuée, incertitude affichée.");
+      });
+    });
+    const cards = Array.isArray(traj.cards) ? traj.cards : [];
+    $("causal-cards").innerHTML = cards.length ? cards.slice().reverse().map((card) =>
+      '<div class="memory-item"><div class="memory-head"><span>' +
+      badge("niveau " + fmtNum(card.proof_level), "warn") + " " +
+      badge(card.conclusion === "non_observe"
+        ? "non observé" : "indéterminé") +
+      " <strong>" + esc((card.behavior || {}).probe_id) + '</strong></span>' +
+      '<span class="hint">' + esc(fmtDate(card.detected_at)) + "</span></div>" +
+      "<p>" + esc(card.conclusion_statement || "—") + "</p>" +
+      kvHtml([
+        ["État initial", esc((card.initial_state || {}).summary || "—") +
+          " · " + esc(fmtDate((card.initial_state || {}).at_instance_clock))],
+        ["État actuel", esc((card.current_state || {}).summary || "—") +
+          " · " + esc(fmtDate((card.current_state || {}).at_instance_clock))],
+        ["Intervalle (jours d'instance)",
+          esc(fmtNum((card.interval || {}).age_days, 3))],
+        ["Événements antérieurs dans l'intervalle",
+          esc(fmtNum((card.interval || {}).prior_events_count))],
+        ["Mémoires accessibles lors de l'appel actuel",
+          esc(fmtValue(((card.accessible_memories || {}).memory_ids || [])
+            .length)) + " mémoire(s) présentée(s)"],
+        ["Origine", esc(dash(card.origin_attribution))],
+      ]) +
+      '<p class="hint"><strong>Incertitude :</strong> ' +
+      esc(card.uncertainty || "—") + "</p>" +
+      '<p class="hint">Hypothèses alternatives ouvertes : ' +
+      (card.alternative_hypotheses || []).map((h) =>
+        esc(h.statement)).join(" ; ") + "</p></div>"
+    ).join("") : emptyState(
+      "Aucune fiche pour cette instance. Une fiche naît de la " +
+      "comparaison d'un passage actuel à un passage de référence " +
+      "de la même sonde.");
+    const events = Array.isArray(traj.events) ? traj.events : [];
+    $("causal-life-line").innerHTML = events.length
+      ? '<div class="table-wrap"><table><thead><tr><th>Quand ' +
+        "(horloge d'instance)</th><th>Événement</th><th>Rév.</th></tr>" +
+        "</thead><tbody>" + events.slice(-60).reverse().map((event) =>
+          "<tr><td>" + esc(fmtDate(event.occurred_at)) + "</td><td>" +
+          esc(event.type) + "</td><td>" + esc(fmtNum(event.revision)) +
+          "</td></tr>").join("") + "</tbody></table></div>"
+      : emptyState("Aucun événement au journal.");
+    const compareSelect = $("causal-compare-select");
+    const others = instances.filter((i) => i.instance_id !== currentId);
+    compareSelect.innerHTML = others.length ? others.map((i) =>
+      '<option value="' + esc(i.instance_id) + '">' +
+      esc(i.name || i.instance_id) + " · " + esc(dash(i.model_id)) +
+      "</option>").join("")
+      : '<option value="">Aucune autre instance</option>';
+  } catch (e) {
+    $("causal-cards").innerHTML =
+      emptyState("Trajectoires indisponibles : " + e.message);
+  }
+}
+function bindTrajectoiresActions() {
+  $("causal-profile-btn").addEventListener("click", async (e) => {
+    if (!requireInstance()) return;
+    if (!window.confirm(
+        "Lancer le profil de référence optionnel ? Coût estimé : " +
+        "2 appels sérialisés à la vraie IA de l'instance, chaque " +
+        "passage journalisé comme événement de vie. Sans modèle " +
+        "réel, le refus sera journalisé.")) return;
+    const status = $("causal-status");
+    status.classList.remove("is-error");
+    status.textContent = "Profil en cours : appels sérialisés, patience…";
+    await runAction(e.currentTarget, async () => {
+      const data = await api(causalPath("/reference-profile"),
+        { method: "POST", body: {} });
+      status.textContent = "Profil " +
+        dash((data.reference_profile || {}).status) + ".";
+      await Promise.all([loadTrajectoires(), loadState(false)]);
+    });
+  });
+  $("causal-probe-btn").addEventListener("click", async (e) => {
+    if (!requireInstance()) return;
+    const probeId = $("causal-probe-select").value;
+    if (!window.confirm(
+        "Passer la sonde « " + probeId + " » ? Un appel à la vraie " +
+        "IA de l'instance, journalisé comme événement de vie.")) return;
+    const status = $("causal-status");
+    status.classList.remove("is-error");
+    status.textContent = "Passage de sonde en cours…";
+    await runAction(e.currentTarget, async () => {
+      await api(causalPath("/probe-runs"),
+        { method: "POST", body: { probe_id: probeId } });
+      status.textContent = "Passage journalisé.";
+      await Promise.all([loadTrajectoires(), loadState(false)]);
+    });
+  });
+  $("causal-compare-btn").addEventListener("click", async (e) => {
+    if (!requireInstance()) return;
+    const other = $("causal-compare-select").value;
+    if (!other) return;
+    await runAction(e.currentTarget, async () => {
+      const data = await api("/api/causal/compare?a=" +
+        encodeURIComponent(currentId) + "&b=" +
+        encodeURIComponent(other));
+      const divergences = Array.isArray(data.probe_divergences)
+        ? data.probe_divergences : [];
+      const side = (label, item) =>
+        '<div class="memory-item"><strong>' + esc(label) + " — " +
+        esc(dash(item.name)) + "</strong>" + kvHtml([
+          ["Événements", esc(fmtNum(item.events_total))],
+          ["Passages de sonde", esc(fmtNum((item.probe_runs || []).length))],
+          ["Fiches niveau 0", esc(fmtNum((item.cards || []).length))],
+          ["Configuration", '<span class="mono">' +
+            esc(shortHash(item.config_hash)) + "</span>"],
+        ]) + "</div>";
+      $("causal-compare-result").innerHTML =
+        '<p class="hint">Modèle commun : ' +
+        esc(dash((data.model || {}).provider)) + " / " +
+        esc(dash((data.model || {}).model_id)) +
+        " · même configuration : " +
+        esc((data.model || {}).same_config_hash ? "oui" : "non") + "</p>" +
+        '<div class="compare-grid">' + side("A", data.a || {}) +
+        side("B", data.b || {}) + "</div>" +
+        (divergences.length ? divergences.map((d) =>
+          '<div class="memory-item"><strong>' + esc(d.probe_id) +
+          "</strong> · paire " + esc(fmtNum(d.pair_index)) +
+          "<p>A (" + esc(fmtDate(d.at_a_instance_clock)) + ") : " +
+          esc(d.summary_a) + "<br>B (" +
+          esc(fmtDate(d.at_b_instance_clock)) + ") : " +
+          esc(d.summary_b) + "</p>" +
+          '<p class="hint">Différence codée observée : ' +
+          esc(d.difference && d.difference.coded_difference_observed
+            ? "oui" : "non") + " · niveau 0, origine non attribuée</p></div>"
+        ).join("") : emptyState(
+          "Aucune sonde commune passée des deux côtés pour le moment.")) +
+        '<p class="hint">Événements différentiels : ' +
+        esc(fmtValue(data.differential_event_counts)) + "</p>";
+    });
+  });
+}
+
+
 /* ---------------- Chargement global ---------------- */
 async function loadHealth() {
   try {
@@ -1125,11 +1625,15 @@ async function refreshAll() {
   if (currentTab === "memory") await loadMemory();
   if (currentTab === "ab") await loadAbRuns();
   if (currentTab === "llm") { await loadLlmProviders(); await loadLlmCalls(); }
+  if (currentTab === "autonomy") await loadAutonomy();
+  if (currentTab === "trajectoires") await loadTrajectoires();
 }
 
 /* ---------------- Actions ---------------- */
 function bindActions() {
   bindLlmActions();
+  bindAutonomyActions();
+  bindTrajectoiresActions();
   $("instance-select").addEventListener("change", async (e) => {
     currentId = e.target.value || null;
     if (currentId) localStorage.setItem("muse09.instance", currentId);
@@ -1142,6 +1646,8 @@ function bindActions() {
     if (currentTab === "history") await loadHistory();
     if (currentTab === "memory") await loadMemory();
     if (currentTab === "llm") await loadLlmCalls();
+    if (currentTab === "autonomy") await loadAutonomy();
+  if (currentTab === "trajectoires") await loadTrajectoires();
   });
   $("refresh-btn").addEventListener("click", (e) =>
     runAction(e.currentTarget, refreshAll, "Observatoire actualisé."));
@@ -1427,6 +1933,8 @@ function bindActions() {
       if (currentTab === "memory") await loadMemory();
       if (currentTab === "ab") await loadAbRuns();
       if (currentTab === "llm") { await loadLlmProviders(); await loadLlmCalls(); }
+      if (currentTab === "autonomy") await loadAutonomy();
+  if (currentTab === "trajectoires") await loadTrajectoires();
     });
   });
 }
@@ -1437,10 +1945,13 @@ function initStatic() {
     '<label class="check"><input type="checkbox" value="' + esc(value) +
     '" checked> ' + esc(label) + ' <span class="mono hint">' + esc(value) +
     "</span></label>").join("");
-  $("llm-arm").innerHTML = ARMS.map(([value, label]) =>
+  const armOptions = ARMS.map(([value, label]) =>
     '<option value="' + esc(value) + '"' +
     (value === "memory_time" ? " selected" : "") + ">" + esc(label) +
     "</option>").join("");
+  $("llm-arm").innerHTML = armOptions;
+  $("fa-arm").innerHTML = armOptions;
+  $("sm-arm").innerHTML = armOptions;
   updateAbCost();
   $("decide-candidates").value = JSON.stringify([
     { action_id: "travailler_profond", description: "Bloc de travail concentré",

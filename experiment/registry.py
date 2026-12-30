@@ -1,4 +1,4 @@
-"""Registre des instances MUSE 0.11 (``registry.sqlite``).
+"""Registre des instances MUSE 0.14 (``registry.sqlite``).
 
 Une instance n'est pas un modèle : c'est un individu expérimental défini par
 un modèle figé, une configuration hashée, une horloge et un répertoire de
@@ -103,10 +103,17 @@ class InstanceRegistry:
                         config: dict | None = None,
                         parent_instance_id: str | None = None,
                         modulation_enabled: bool = True,
-                        modulation_max_bonus: float | None = None) -> dict:
+                        modulation_max_bonus: float | None = None,
+                        self_snapshot_enabled: bool | None = None) -> dict:
         # 0.12 : modulation temporelle active par défaut pour les
         # nouvelles instances ; choix explicite on/off pour les ablations.
         # Les instances existantes gardent leur configuration.
+        # 0.13 : le snapshot de soi a son propre réglage d'ablation,
+        # stocké dans le même objet modulation (aucune migration de
+        # schéma). Défaut des nouvelles instances : suit la modulation
+        # (ablation propre possible ensuite, sans confondre les deux).
+        # Les anciennes instances n'ont pas la clé : leur défaut effectif
+        # reste « suit la modulation », inchangé.
         if not isinstance(name, str) or not name.strip():
             raise ValueError("name requis")
         if clock_mode not in VirtualClock.MODES:
@@ -161,6 +168,9 @@ class InstanceRegistry:
             "policy_version": POLICY_VERSION,
             "max_bonus": (DEFAULT_MAX_BONUS if modulation_max_bonus is None
                           else float(modulation_max_bonus)),
+            "self_snapshot_enabled": (
+                bool(modulation_enabled) if self_snapshot_enabled is None
+                else bool(self_snapshot_enabled)),
         }
         created_at = clock.now_iso()
         with self._lock:

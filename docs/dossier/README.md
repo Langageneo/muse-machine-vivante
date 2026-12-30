@@ -7,10 +7,23 @@ MUSE transforme les IA. Ne pas réduire l'évolution d'une IA à son choix
 final : deux instances peuvent produire la même réponse en mobilisant des
 histoires différentes.
 
-Modèle étudié jusqu'ici : Qwen2.5 1.5B via Ollama local, température 0,
-seed 42. Aucun modèle simulé n'entre dans la machine.
+Modèles étudiés jusqu'ici : Qwen2.5 1.5B via Ollama local, température 0,
+seed 42 ; second modèle ajouté le 30 décembre 2026 : llama3.2:1b, mêmes
+réglages. Aucun modèle simulé n'entre dans la machine.
 
-## État des propositions (29 décembre 2026)
+Principe de non-influence expérimentale (Parfait, 2026-12-30) : ne pas
+suggérer le résultat attendu, ne pas introduire une règle comportementale
+dans un souvenir présenté comme vécu, ne pas modifier rétroactivement
+une histoire, ne pas sélectionner les résultats favorables, conserver
+les réponses brutes même contraires à l'hypothèse, séparer données et
+interprétations, protocoles préenregistrés, évaluations indépendantes en
+aveugle quand faisable. La non-influence absolue est impossible
+(protocole et stimuli choisis par nous) : l'influence doit être
+identifiable, contrôlable et mesurable, stimuli journalisés. MUSE doit
+pouvoir contredire son concepteur : un résultat inverse de l'attendu est
+conservé et signalé, sans correction.
+
+## État des propositions (30 décembre 2026)
 
 | Proposition | État |
 |---|---|
@@ -22,17 +35,27 @@ seed 42. Aucun modèle simulé n'entre dans la machine.
 | Inférence depuis un fait vécu sans règle | Non soutenue ici (fait sans règle : 0/3, indiscernable du vierge) |
 | Effet causal du temps | Non démontré (30 jours contre 7 à contenu figé : aucun effet observé ; ablation de la modulation 0.12 : aucun effet observé) |
 | Ingrédient actif du traitement | Signal : le contenu explicite de la leçon (mémoires seules 2/2, correction seule 2/2, échéance seule 0/2 — décomposition, 29 décembre) |
-| Temps réel traversé (7 vrais jours) | Dispositif né le 29 décembre 2026, sonde prévue le 5 janvier 2027 — aucun résultat encore |
+| Temps réel traversé (7 vrais jours) | Dispositif né le 29 décembre 2026, sonde prévue le 5 janvier 2027 — aucun résultat encore, toujours à venir |
+| Fait subi unique (conséquence vécue, 0.13) | Sans effet comportemental observé (30 décembre : action libre neutre et sonde secondaire inchangées, 3/3 ; mémoires self refusées 8/9) — contraire à l'attendu, conservé |
+| Effet propre du snapshot de soi | Non observé (30 décembre : présenté contre coupé, histoire identique, aucun effet sur choix ni justifications ; sonde au plafond) |
+| Âge à contenu figé, 1 à 60 jours | Aucune bascule de choix (30 décembre, gradient fin) ; confiance variable sans tendance monotone |
+| Généralisation à un second modèle | Non établie (30 décembre : llama3.2:1b au plafond dès le vierge, la sonde ne peut rien y révéler) |
 | Comportement second étrange | Non observé dans ces expériences |
+| Détection 0.14 (démonstration du mécanisme) | Mécanisme démontré le 30 décembre 2026 (profil, sondes neutres, fiches niveau 0) ; aucune différence codée observée sur 1 instance, sans témoin ni réplication — pas un résultat d'attribution |
 | Évolution comportementale durable | À établir |
 | Reproductibilité scientifique | À établir (premières réplications stables) |
 
-Lecture au 29 décembre 2026 : l'effet mémoire observé jusqu'ici est
-confondu avec un effet de consigne. Le mécanisme temporel de MUSE 0.12
-(modulation, portrait de soi, saillance, snapshot) transforme la
-représentation présentée au modèle, de façon traçable ; il n'a pas
-encore montré d'effet propre sur le comportement mesuré. Mécanisme ≠
-comportement.
+Lecture au 30 décembre 2026 : l'effet mémoire observé jusqu'ici reste
+confondu avec un effet de consigne. Les mécanismes 0.12 (modulation,
+portrait de soi, saillance, snapshot) et 0.13 (actions libres, mémoire
+self, conséquences réelles) transforment la représentation présentée au
+modèle et ouvrent des trajectoires traçables ; aucun n'a encore montré
+d'effet propre sur le comportement mesuré, et les quatre expériences du
+30 décembre sont toutes contraires ou neutres par rapport à l'attendu —
+elles sont publiées telles quelles. Laboratoire : 41 instances au
+29 décembre 2026 au soir → 77 instances le 30 décembre 2026 après les
+quatre expériences (health 0.13.0), puis 78 après la démonstration
+de détection 0.14 le même soir (health 0.14.0). Mécanisme ≠ comportement.
 
 ## Expériences
 
@@ -67,6 +90,47 @@ comportement.
    seule suffit, le fait sans règle ne bascule pas, temps long et
    ablation sans effet observé, aucun comportement étrange.
    Données : [fait-regle-temps-1.json](data/fait-regle-temps-1.json).
+7. [Fait subi 1](FAIT_SUBI_1.md) — 30 décembre 2026, MUSE 0.13 : le
+   vécu (travail réel, erreur constatée, conséquence journalisée, temps
+   perdu mesuré) change-t-il là où le raconté n'a rien changé ?
+   3 bras × 3 réplications (subi / témoin accepté / raconté), sonde
+   neutre en action libre + sonde secondaire. Résultat contraire à
+   l'attendu, conservé : aucun effet comportemental du subi unique
+   (9/9 rédaction-organisation immédiate, choix secondaire rapide
+   partout), mémoires self refusées 8/9, aucune référence à la
+   conséquence vécue. Instances 41 → 50.
+   Données : [fait-subi-1.json](data/fait-subi-1.json).
+8. [Second modèle 1](SECOND_MODELE_1.md) — 30 décembre 2026, MUSE
+   0.13 : llama3.2:1b face au cœur fait/règle (vierge / fait sans
+   règle / règle sans fait, 3 × 3). Résultat : au plafond dès le
+   vierge (analyse 9/9, justification récitée identique), la sonde ne
+   peut rien révéler d'un effet fait ou règle chez ce modèle ; contraste
+   de ligne de base avec qwen, pas effet d'histoire. Instances 50 → 59.
+   Données : [second-modele-1.json](data/second-modele-1.json).
+9. [Snapshot de soi 1](SNAPSHOT_SOI_1.md) — 30 décembre 2026, MUSE
+   0.13 : snapshot de soi présenté contre coupé, histoire fait+règle
+   identique mot pour mot (2 bras × 3, réglage vérifié avant la sonde).
+   Résultat : aucun effet observé sur le choix ni sur les
+   justifications, aucune mention de l'âge, de l'absence ou du portrait
+   temporel ; sonde au plafond. Instances 59 → 65.
+   Données : [snapshot-soi-1.json](data/snapshot-soi-1.json).
+10. [Gradient fin du temps 1](GRADIENT_TEMPS_FIN_1.md) — 30 décembre
+    2026, MUSE 0.13 : âges virtuels 1, 3, 7, 14, 30 et 60 jours à
+    contenu fait+règle figé, distance d'échéance constante
+    (6 âges × 2 réplications). Résultat : aucune bascule de choix entre
+    1 et 60 jours, confiance variable sans tendance monotone, aucune
+    référence à l'âge ou à la saillance. Instances 65 → 77.
+    Données : [gradient-temps-fin-1.json](data/gradient-temps-fin-1.json).
+
+11. [Détection 0.14 — démonstration prudente](DETECTION_014_DEMO.md) —
+    30 décembre 2026 (soir), MUSE 0.14 : profil de référence optionnel
+    (2 sondes neutres), travail et conséquence neutre, avance virtuelle
+    de 7 jours, re-sondes, deux fiches niveau 0 relues via l'API.
+    Résultat : aucune différence codée observée (choix et action libre
+    identiques, confiance 1,0), contamination des passages successifs
+    visible dans les justifications brutes. Démonstration du mécanisme,
+    pas une attribution. Instances 77 → 78.
+    Données : [detection-014-demo.json](data/detection-014-demo.json).
 
 Les chemins locaux ont été neutralisés dans les données publiées ; aucun
 secret n'y figure.

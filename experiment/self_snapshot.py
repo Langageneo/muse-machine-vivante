@@ -1,4 +1,4 @@
-"""Snapshot de soi temporel — MUSE 0.12 « Le temps causal ».
+"""Snapshot de soi temporel — MUSE 0.13 « L'autonomie » (né en 0.12).
 
 Mécanisme : l'instance se voit elle-même dans son état, réel ou virtuel.
 Un snapshot de soi est un portrait daté et journalisé — horloge, âge,
@@ -20,7 +20,20 @@ from datetime import datetime, timezone
 
 from .journal import canonical_hash
 
-SNAPSHOT_VERSION = "self-snapshot-0.12.0"
+SNAPSHOT_VERSION = "self-snapshot-0.13.0"
+
+
+def self_snapshot_enabled(modulation: dict | None) -> bool:
+    """Réglage effectif d'ablation du snapshot de soi (0.13).
+
+    Clé explicite ``self_snapshot_enabled`` si présente ; sinon (anciennes
+    instances, jamais réécrites) le snapshot suit la modulation, comme
+    en 0.12 — défaut inchangé.
+    """
+    modulation = modulation or {}
+    if "self_snapshot_enabled" in modulation:
+        return bool(modulation["self_snapshot_enabled"])
+    return bool(modulation.get("enabled"))
 
 
 def _parse(value) -> datetime | None:
@@ -86,6 +99,7 @@ def build_self_snapshot(*, instance: dict, clock: dict,
         "modulation": {
             "enabled": bool((modulation or {}).get("enabled")),
             "policy_version": (modulation or {}).get("policy_version"),
+            "self_snapshot_enabled": self_snapshot_enabled(modulation),
         },
     }
     snapshot["snapshot_hash"] = canonical_hash(snapshot)

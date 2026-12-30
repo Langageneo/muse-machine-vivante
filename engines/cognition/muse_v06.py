@@ -233,7 +233,9 @@ class Store:
         if kind not in {"preference","correction","goal","project","experience","note"}:
             raise ValueError("unsupported memory kind")
         if not 1 <= importance <= 5: raise ValueError("importance must be 1..5")
-        if provenance not in {"user_explicit","user_confirmed","assistant_observed"}:
+        # 0.13 : "self" = mémoire auto-écrite par l'instance elle-même
+        # (origine distincte des mémoires opérateur, visible en contexte).
+        if provenance not in {"user_explicit","user_confirmed","assistant_observed","self"}:
             raise ValueError("invalid provenance")
         mid, now = memory_id or str(uuid.uuid4()), self.now_iso()
         occurred = _normalize_iso(occurred_at, "occurred_at") if occurred_at else now

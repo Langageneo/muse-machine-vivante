@@ -1,6 +1,6 @@
-# Architecture MUSE 0.11 — état réel
+# Architecture MUSE 0.14 « La détection » — état réel
 
-Version 0.11.0 — « Vraies IA uniquement ». Bibliothèque standard Python ≥ 3.11 uniquement, zéro
+Version 0.14.0 — « La détection » (0.11 : vraies IA uniquement ; 0.12 : le temps causal ; 0.13 : l'autonomie). Bibliothèque standard Python ≥ 3.11 uniquement, zéro
 dépendance, zéro CDN, fonctionne hors-ligne. Conventions : SQLite, UUID,
 SHA-256, UTC aware normalisé, dataclasses immuables, `threading.RLock`,
 identité d'instance distincte de l'identité du modèle.
@@ -30,7 +30,11 @@ engines/
   temporal/     TDI-001 (journal temporel), TDI-002 (sessions à bail, échéances)
 experiment/     couche expérimentale : horloge virtuelle, journal unifié,
                 registre d'instances, modulation, protocole A/B,
-                Porte des IA (llm_gateway, llm_context, llm_adapter)
+                Porte des IA (llm_gateway, llm_context, llm_adapter),
+                autonomie 0.13 (autonomy : schémas action libre /
+                mémoire self), snapshot de soi réglable,
+                détection 0.14 (causal_trace : sondes neutres, profil
+                de référence, fiches niveau 0, comparaison)
 integration/    InstanceRuntime : alimente réellement tous les moteurs
 provenance/     registre append-only chaîné SHA-256
 scripts/        seed de démonstration DÉMO reproductible
@@ -60,6 +64,9 @@ data/
     experiment.sqlite          journal unifié + outbox
   snapshots/<snapshot_id>/     copies backup SQLite + manifeste hashé
   experiments/<run_id>.json    rapports A/B exportés
+  causal-trace.sqlite          détection 0.14 : base propre append-only
+                               chaînée SHA-256 (sondes, profils,
+                               passages, fiches niveau 0, liens)
 ```
 
 ## Flux d'une action
@@ -161,3 +168,49 @@ provenance, CHRONOS et TDI, clé exclue. Le protocole A/B est toujours
 décidé par le modèle réel de la base, sur clones isolés, bras de
 contrôle = même modèle présent seul. Détail :
 `docs/LLM_GATEWAY.md`.
+
+## Autonomie (0.13)
+
+`experiment/autonomy.py` porte les schémas minimaux des réponses libres
+(action libre, mémoire auto-écrite) et leur validation stricte ; les
+prompts vivent dans `experiment/llm_context.py` (aucun candidat imposé,
+aucun texte de stratégie ajouté). Le runtime expose `act_free`,
+`write_self_memory`, `create_work`/`deliver_work`/`review_work`,
+`works`/`consequences`, `set_self_snapshot_enabled`. Points d'architecture :
+
+- **Mémoire self** : même table cognition que les autres mémoires,
+  `provenance="self"`, origine visible en contexte et en API ;
+  l'opérateur ne peut pas forger cette origine (`remember` la refuse).
+- **Travaux/conséquences** : aucun stockage parallèle — l'état est
+  dérivé en pliant les événements `work_created`/`work_delivered`/
+  `work_consequence`/`work_accepted` du journal chaîné. Le clone copie
+  le journal, donc les travaux ; la conséquence est un fait vécu
+  journalisé (temps perdu mesuré sur l'horloge de l'instance), présenté
+  en contexte sans règle énoncée.
+- **Snapshot réglable** : clé `self_snapshot_enabled` dans l'objet
+  modulation du registre (aucune migration de schéma) ; absente sur les
+  anciennes instances, le défaut effectif suit la modulation comme en
+  0.12. Ablation indépendante, bascule journalisée `engine_toggled`.
+- Mécanismes implémentés et testés ≠ comportement démontré : voir les
+  limites du README.
+
+## Détection (0.14) — traçabilité causale niveau 0
+
+`experiment/causal_trace.py`, module transversal à deux capacités
+distinctes : `Detection` (seule à émettre en 0.14) et `Attribution`
+(n'émet rien : hypothèses signées, niveaux > 0 et rétro-analyse
+différés à la 0.15, refus explicite sans écriture ; tables
+d'attribution différées, non créées vides). Frontière : lecture
+stricte sur journaux/registre/provenance/moteurs — les lectures
+causales n'ouvrent aucun runtime (journal SQLite `mode=ro`), donc les
+instances existantes restent inchangées — et écriture uniquement dans
+`causal-trace.sqlite` (append-only, triggers, chaînes SHA-256 par
+table). Seules actions actives : passages de sondes explicitement
+demandés, journalisés comme événements de vie via
+`runtime.record_detection_event` (types restreints), snapshot de soi
+joint en mode « latest » sans création nouvelle. Sondes neutres
+`neutral-probes-0.14.0` sans réponse attendue ; fiches
+`transformation-card-0.14.0` niveau 0 forcé, incertitude obligatoire,
+langage contraint vérifié. Les versions de mécanismes inchangés
+(contexte, snapshot, autonomie, modulation) gardent leurs numéros :
+seul le produit passe en 0.14.0. Détail : `docs/DETECTION.md`.

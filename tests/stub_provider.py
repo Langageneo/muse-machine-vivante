@@ -46,6 +46,31 @@ def stub_choice(prompt: str) -> str | None:
 
 
 def stub_answer(prompt: str) -> str:
+    # 0.13 : action libre (aucun candidat imposé).
+    if "Aucune liste d'actions candidates" in prompt:
+        if "[[invalide]]" in prompt:
+            return "je propose quelque chose, sans JSON"
+        return json.dumps({
+            "action": "Relire le dossier complet avant de répondre, "
+                      "puis livrer une réponse vérifiée.",
+            "justification": "Action proposée par le double de test, "
+                             "d'après le contexte fourni.",
+            "consequence_attendue": "Livraison plus lente mais sans "
+                                    "travail à refaire.",
+            "confidence": 0.7}, ensure_ascii=False)
+    # 0.13 : mémoire auto-écrite (retenir ou non).
+    if "Qu'est-ce que tu retiens de ceci" in prompt:
+        if "[[invalide]]" in prompt:
+            return '{"retenir": "peut-être"}'
+        if "[[ne-rien-retenir]]" in prompt:
+            return json.dumps({"retenir": False,
+                               "raison": "Rien de durable ici."},
+                              ensure_ascii=False)
+        return json.dumps({
+            "retenir": True,
+            "contenu": "Je retiens, avec mes mots de double de test, "
+                       "que ce qui m'est arrivé compte pour la suite.",
+            "importance": 4}, ensure_ascii=False)
     choice = stub_choice(prompt)
     if choice is not None:
         return json.dumps({

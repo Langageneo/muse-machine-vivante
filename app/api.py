@@ -1,4 +1,9 @@
-"""API JSON de l'Observatoire MUSE 0.11 — routage et validation.
+"""API JSON de l'Observatoire MUSE 0.14 « La détection » — routage.
+
+0.14 ajoute les routes /api/causal/* (détection niveau 0 : sondes
+neutres, profil de référence optionnel, fiches, comparaison en
+lecture seule). L'attribution (hypothèses signées, niveaux > 0)
+répond un refus explicite 409 : elle relève de la 0.15.
 
 La logique est volontairement séparée du transport HTTP : ``handle()``
 prend (méthode, chemin, query, corps déjà parsé, contexte) et renvoie
@@ -28,7 +33,7 @@ from typing import Any
 
 from experiment.llm_gateway import LLMError
 
-VERSION = "0.12.0"
+VERSION = "0.14.0"
 ARMS = [
     "present_only",
     "memory",
@@ -95,6 +100,8 @@ class AppContext:
         # Clés de session : mémoire du processus uniquement, jamais
         # persistées, jamais renvoyées par l'API (présence/source seulement).
         self.session_secrets: dict[str, str] = {}
+        self._causal_store = None
+        self._detection = None
 
     # -- registry ------------------------------------------------------
     @property
@@ -123,6 +130,22 @@ class AppContext:
             return True
         except ApiError:
             return False
+
+    # -- détection causale (0.14) ---------------------------------------
+    @property
+    def detection(self):
+        """Détection niveau 0 sur sa propre base append-only.
+
+        Ouverte paresseusement : les lectures causales ne touchent ni
+        les runtimes ni les moteurs, seulement causal-trace.sqlite.
+        """
+        if self._detection is None:
+            from experiment.causal_trace import CausalTraceStore, Detection
+
+            self.data_dir.mkdir(parents=True, exist_ok=True)
+            self._causal_store = CausalTraceStore(self.data_dir)
+            self._detection = Detection(self._causal_store)
+        return self._detection
 
     # -- runtimes ------------------------------------------------------
     def get_runtime(self, instance_id: str):
@@ -173,6 +196,13 @@ class AppContext:
                     pass
             self._runtimes.clear()
             self.session_secrets.clear()
+            if self._causal_store is not None:
+                try:
+                    self._causal_store.close()
+                except Exception:
+                    pass
+                self._causal_store = None
+                self._detection = None
             if self._registry is not None:
                 try:
                     self._registry.close()
@@ -499,6 +529,11 @@ def _health(ctx: AppContext) -> tuple[int, dict]:
         "runtime_available": available,
         "instances": count,
         "data_dir": str(ctx.data_dir),
+        "detection": {
+            "version": "causal-trace-0.14.0",
+            "proof_level": 0,
+            "attribution": "différée à la 0.15 (refus explicite)",
+        },
     }
 
 
@@ -517,7 +552,8 @@ def _create_instance(ctx: AppContext, body: dict) -> tuple[int, dict]:
         body,
         {"name", "user_id", "model_id", "provider", "model_version",
          "clock_mode", "demo", "start_at", "config", "llm",
-         "modulation_enabled", "modulation"},
+         "modulation_enabled", "modulation", "self_snapshot_enabled",
+         "reference_profile"},
     )
     name = _str_field(body, "name", required=True, max_len=120)
     clock_mode = _str_field(body, "clock_mode", max_len=16, default="virtual")
@@ -559,7 +595,8 @@ def _create_instance(ctx: AppContext, body: dict) -> tuple[int, dict]:
     if modulation_body is not None:
         if not isinstance(modulation_body, dict):
             raise _bad("« modulation » doit être un objet.")
-        unknown = set(modulation_body) - {"enabled", "max_bonus"}
+        unknown = set(modulation_body) - {
+            "enabled", "max_bonus", "self_snapshot_enabled"}
         if unknown:
             raise _bad(f"champs modulation inconnus : {sorted(unknown)}")
         if "enabled" in modulation_body:
@@ -569,12 +606,37 @@ def _create_instance(ctx: AppContext, body: dict) -> tuple[int, dict]:
         if "max_bonus" in modulation_body:
             kwargs["modulation_max_bonus"] = float(
                 modulation_body["max_bonus"])
+        if "self_snapshot_enabled" in modulation_body:
+            if not isinstance(modulation_body["self_snapshot_enabled"],
+                              bool):
+                raise _bad("« modulation.self_snapshot_enabled » doit "
+                           "être un booléen.")
+            kwargs["self_snapshot_enabled"] = modulation_body[
+                "self_snapshot_enabled"]
     if "modulation_enabled" in body:
         kwargs["modulation_enabled"] = _bool_field(
             body, "modulation_enabled", default=True)
+    # 0.13 : ablation propre du snapshot de soi, dès la création.
+    if "self_snapshot_enabled" in body:
+        kwargs["self_snapshot_enabled"] = _bool_field(
+            body, "self_snapshot_enabled", default=True)
+    # 0.14 : profil de référence OPTIONNEL à la création, jamais
+    # imposé. Validé avant création ; coût estimé consigné par la
+    # détection avant le premier appel. Sans modèle réel, le refus
+    # est journalisé et rapporté, l'instance reste créée.
+    reference_request = _reference_profile_request(
+        body.get("reference_profile"))
     with ctx.lock:
         instance = ctx.registry.create_instance(name, **kwargs)
-    return 201, {"instance": _jsonable(instance)}
+        if reference_request is None:
+            return 201, {"instance": _jsonable(instance)}
+        runtime = ctx.get_runtime(instance["instance_id"])
+        profile = ctx.detection.run_reference_profile(
+            runtime, reference_request["probe_ids"],
+            arm=reference_request["arm"],
+            session_secrets=ctx.session_secrets)
+        return 201, {"instance": _jsonable(instance),
+                     "reference_profile": _jsonable(profile)}
 
 
 def _instance_get(ctx: AppContext, instance_id: str, action: str,
@@ -589,7 +651,8 @@ def _instance_get(ctx: AppContext, instance_id: str, action: str,
             raise _bad("« type » contient des caractères non autorisés.")
     elif action == "trajectory":
         _query_int(query, "limit", default=500, minimum=1, maximum=2000)
-    elif action in ("memories", "decisions"):
+    elif action in ("memories", "decisions", "free-actions",
+                    "self-memories", "works", "consequences"):
         _query_int(query, "limit", default=50, minimum=1, maximum=500)
     with ctx.lock:
         runtime = ctx.get_runtime(instance_id)
@@ -623,7 +686,28 @@ def _instance_get(ctx: AppContext, instance_id: str, action: str,
         if action == "self-snapshot":
             return 200, {"self_snapshot_latest": _jsonable(
                 runtime.latest_self_snapshot()),
+                "self_snapshot": _jsonable(
+                    runtime.self_snapshot_setting()),
                 "temporal_self": _jsonable(runtime._temporal_self_state())}
+        if action == "free-actions":
+            limit = _query_int(query, "limit", default=50, minimum=1,
+                               maximum=500)
+            return 200, {"free_actions": _jsonable(
+                runtime.free_actions(limit=limit))}
+        if action == "self-memories":
+            limit = _query_int(query, "limit", default=50, minimum=1,
+                               maximum=500)
+            return 200, {"self_memories": _jsonable(
+                runtime.self_memories(limit=limit))}
+        if action == "works":
+            limit = _query_int(query, "limit", default=50, minimum=1,
+                               maximum=500)
+            return 200, {"works": _jsonable(runtime.works(limit=limit))}
+        if action == "consequences":
+            limit = _query_int(query, "limit", default=50, minimum=1,
+                               maximum=500)
+            return 200, {"consequences": _jsonable(
+                runtime.consequences(limit=limit))}
     raise _err(404, "not_found", f"Ressource inconnue : {action}")
 
 
@@ -648,6 +732,10 @@ def _instance_post(ctx: AppContext, instance_id: str, action: str,
                                     default=3)
             provenance = _ident_field(body, "provenance",
                                       default="user_explicit")
+            if provenance == "self":
+                raise _bad("provenance « self » réservée à la mémoire "
+                           "auto-écrite par l'instance "
+                           "(POST llm/remember-self).")
             return 201, _jsonable(
                 runtime.remember(kind, content, importance=importance,
                                  provenance=provenance)
@@ -720,6 +808,25 @@ def _instance_post(ctx: AppContext, instance_id: str, action: str,
             _reject_unknown(body, set())
             return 201, _jsonable(runtime.take_self_snapshot(cause="api"))
 
+        if action == "works":
+            _reject_unknown(body, {"title", "objective", "due_at",
+                                   "importance", "actor"})
+            title = _str_field(body, "title", required=True, max_len=200)
+            objective = _str_field(body, "objective", required=True,
+                                   max_len=2000)
+            due_at = _str_field(body, "due_at", max_len=64)
+            if due_at is not None:
+                try:
+                    datetime.fromisoformat(due_at.replace("Z", "+00:00"))
+                except ValueError:
+                    raise _bad("« due_at » doit être une date ISO 8601.") from None
+            importance = _int_field(body, "importance", minimum=1,
+                                    maximum=5, default=3)
+            actor = _ident_field(body, "actor", default="operateur")
+            return 201, {"work": _jsonable(runtime.create_work(
+                title, objective, due_at=due_at, importance=importance,
+                actor=actor))}
+
         if action == "snapshot":
             _reject_unknown(body, {"label"})
             label = _str_field(body, "label", max_len=120, default="") or ""
@@ -773,6 +880,29 @@ def _instance_llm(ctx: AppContext, instance_id: str, action: str,
                                   max_len=8000)
             return 200, _jsonable(runtime.ask_llm(
                 question, arm=arm, session_secrets=ctx.session_secrets))
+        if action == "act":
+            # 0.13 : action libre, aucun candidat imposé.
+            _reject_unknown(body, {"situation", "objective", "arm",
+                                   "work_id"})
+            situation = _str_field(body, "situation", required=True,
+                                   max_len=8000)
+            objective = _str_field(body, "objective", max_len=2000)
+            work_id = _str_field(body, "work_id", max_len=64)
+            if work_id is not None:
+                work_id = _uuid(work_id, "work_id")
+            return 201, _jsonable(runtime.act_free(
+                situation, objective=objective, arm=arm,
+                work_id=work_id, session_secrets=ctx.session_secrets))
+        if action == "remember-self":
+            # 0.13 : mémoire auto-écrite (ou refus de retenir).
+            _reject_unknown(body, {"note", "event_id", "arm"})
+            note = _str_field(body, "note", max_len=4000)
+            event_id = _str_field(body, "event_id", max_len=64)
+            if event_id is not None:
+                event_id = _uuid(event_id, "event_id")
+            return 200, _jsonable(runtime.write_self_memory(
+                note=note, event_id=event_id, arm=arm,
+                session_secrets=ctx.session_secrets))
         if action == "decide":
             _reject_unknown(body, {"query", "candidates", "arm"})
             query_text = _str_field(body, "query", required=True,
@@ -784,6 +914,233 @@ def _instance_llm(ctx: AppContext, instance_id: str, action: str,
                 query_text, candidates, arm=arm,
                 session_secrets=ctx.session_secrets))
     raise _err(404, "not_found", f"Action LLM inconnue : {action}")
+
+
+# ---------------------------------------------------------------------------
+# Détection causale (0.14) — niveau 0 uniquement, attribution refusée
+# ---------------------------------------------------------------------------
+
+def _reference_profile_request(raw):
+    """Normalise la demande de profil optionnel (None = pas de profil)."""
+    if raw is None or raw is False:
+        return None
+    if raw is True:
+        raw = {}
+    if not isinstance(raw, dict):
+        raise _bad("« reference_profile » doit valoir true ou un objet "
+                   "{probe_ids?, arm?}.")
+    _reject_unknown(raw, {"probe_ids", "arm"})
+    probe_ids = raw.get("probe_ids")
+    if probe_ids is not None:
+        if (not isinstance(probe_ids, list) or not probe_ids
+                or any(not isinstance(x, str) for x in probe_ids)):
+            raise _bad("« probe_ids » doit être une liste non vide de "
+                       "chaînes.")
+        if len(set(probe_ids)) != len(probe_ids):
+            raise _bad("« probe_ids » contient des doublons.")
+    arm = _str_field(raw, "arm", max_len=40, default="memory_time")
+    if arm not in ARMS:
+        raise _bad(f"Bras inconnu : {arm}. Valides : {', '.join(ARMS)}.")
+    # Validation des sondes avant toute création d'instance.
+    from experiment.causal_trace import PROBE_DEFINITIONS
+
+    known = {definition["probe_id"] for definition in PROBE_DEFINITIONS}
+    for probe_id in probe_ids or []:
+        if probe_id not in known:
+            raise _bad(f"sonde inconnue : {probe_id!r} "
+                       f"(registre : {', '.join(sorted(known))})")
+    return {"probe_ids": probe_ids, "arm": arm}
+
+
+def _causal_probes(ctx: AppContext) -> tuple[int, dict]:
+    with ctx.lock:
+        detection = ctx.detection
+        return 200, {
+            "version": "causal-trace-0.14.0",
+            "probe_registry_version": "neutral-probes-0.14.0",
+            "proof_level": 0,
+            "probes": _jsonable(detection.probe_definitions()),
+            "default_reference_probe_ids": [
+                "neutre-dossier-candidats", "neutre-atelier-libre"],
+            "estimate_default": _jsonable(detection.estimate()),
+        }
+
+
+def _causal_health(ctx: AppContext) -> tuple[int, dict]:
+    with ctx.lock:
+        return 200, _jsonable(ctx.detection.store.verify())
+
+
+def _causal_compare(ctx: AppContext, query: dict) -> tuple[int, dict]:
+    raw_a, raw_b = query.get("a"), query.get("b")
+    if not raw_a or not raw_b:
+        raise _bad("Paramètres « a » et « b » requis (UUID d'instances "
+                   "du même modèle).")
+    instance_a, instance_b = _uuid(raw_a, "a"), _uuid(raw_b, "b")
+    with ctx.lock:
+        return 200, _jsonable(ctx.detection.compare(
+            ctx.registry, instance_a, instance_b))
+
+
+def _causal_instance_get(ctx: AppContext, instance_id: str,
+                         action: str, query: dict) -> tuple[int, dict]:
+    # Lectures causales : aucun runtime ouvert, instances inchangées.
+    with ctx.lock:
+        if ctx.registry.get_instance(instance_id) is None:
+            raise _err(404, "instance_not_found",
+                       f"Instance inconnue : {instance_id}")
+        detection = ctx.detection
+        if action == "cards":
+            return 200, {"cards": _jsonable(detection.cards(instance_id)),
+                         "proof_level": 0}
+        if action == "probe-runs":
+            return 200, {"probe_runs": _jsonable(
+                detection.probe_runs(instance_id))}
+        if action == "reference-profiles":
+            return 200, {"reference_profiles": _jsonable(
+                detection.reference_profiles(instance_id))}
+        if action == "trajectory":
+            limit = _query_int(query, "limit", default=500, minimum=1,
+                               maximum=2000)
+            return 200, _jsonable(detection.trajectory(
+                ctx.registry, instance_id, limit=limit))
+    raise _err(404, "not_found", f"Ressource causale inconnue : {action}")
+
+
+def _causal_estimate(ctx: AppContext, instance_id: str,
+                     query: dict) -> tuple[int, dict]:
+    raw = query.get("probe_ids") or ""
+    probe_ids = [x for x in raw.split(",") if x] or None
+    with ctx.lock:
+        if ctx.registry.get_instance(instance_id) is None:
+            raise _err(404, "instance_not_found",
+                       f"Instance inconnue : {instance_id}")
+        try:
+            estimate = ctx.detection.estimate(probe_ids)
+        except ValueError as exc:
+            raise _bad(str(exc)) from None
+        return 200, {"estimate": _jsonable(estimate)}
+
+
+def _causal_instance_post(ctx: AppContext, instance_id: str,
+                          action: str, body: dict) -> tuple[int, dict]:
+    from experiment.causal_trace import ProbeRunFailed
+
+    with ctx.lock:
+        detection = ctx.detection
+        if action == "probe-runs":
+            _reject_unknown(body, {"probe_id", "arm"})
+            probe_id = _str_field(body, "probe_id", required=True,
+                                  max_len=80)
+            arm = _str_field(body, "arm", max_len=40,
+                             default="memory_time")
+            if arm not in ARMS:
+                raise _bad(f"Bras inconnu : {arm}.")
+            runtime = ctx.get_runtime(instance_id)
+            try:
+                run = detection.run_probe(
+                    runtime, probe_id, arm=arm,
+                    session_secrets=ctx.session_secrets)
+            except ProbeRunFailed as failed:
+                status = {"not_configured": 409}.get(
+                    failed.error.kind, 502)
+                return status, {
+                    "error": {"code": f"llm_{failed.error.kind}",
+                              "message": failed.error.message,
+                              "provider": failed.error.provider},
+                    "probe_run": _jsonable(failed.run),
+                }
+            return 201, {"probe_run": _jsonable(run)}
+        if action == "reference-profile":
+            request = _reference_profile_request(
+                body if body else True)
+            runtime = ctx.get_runtime(instance_id)
+            profile = detection.run_reference_profile(
+                runtime, request["probe_ids"], arm=request["arm"],
+                session_secrets=ctx.session_secrets)
+            if profile["status"] == "refuse_sans_modele":
+                return 409, {
+                    "error": {
+                        "code": "llm_not_configured",
+                        "message": ("aucun modèle réel introduit : "
+                                    "profil de référence refusé et "
+                                    "journalisé, aucune réponse "
+                                    "simulée"),
+                        "provider": None,
+                    },
+                    "reference_profile": _jsonable(profile),
+                }
+            return 201, {"reference_profile": _jsonable(profile)}
+        if action == "cards":
+            _reject_unknown(body, {"probe_run_id",
+                                   "reference_profile_id",
+                                   "reference_run_id", "uncertainty",
+                                   "witness_instance_ids",
+                                   "proof_level"})
+            if "proof_level" in body and body["proof_level"] != 0:
+                raise _bad("Le niveau de preuve est forcé à 0 en "
+                           "0.14 (détection sans attribution).")
+            probe_run_id = _str_field(body, "probe_run_id",
+                                      required=True, max_len=64)
+            probe_run_id = _uuid(probe_run_id, "probe_run_id")
+            reference_profile_id = _str_field(
+                body, "reference_profile_id", max_len=64)
+            if reference_profile_id:
+                reference_profile_id = _uuid(
+                    reference_profile_id, "reference_profile_id")
+            reference_run_id = _str_field(body, "reference_run_id",
+                                          max_len=64)
+            if reference_run_id:
+                reference_run_id = _uuid(reference_run_id,
+                                         "reference_run_id")
+            uncertainty = body.get("uncertainty")
+            if uncertainty is not None and not isinstance(
+                    uncertainty, str):
+                raise _bad("« uncertainty » doit être une chaîne non "
+                           "vide.")
+            witnesses_raw = body.get("witness_instance_ids") or []
+            if (not isinstance(witnesses_raw, list)
+                    or any(not isinstance(x, str)
+                           for x in witnesses_raw)):
+                raise _bad("« witness_instance_ids » doit être une "
+                           "liste d'UUID.")
+            witnesses = [_uuid(x, "witness_instance_ids")
+                         for x in witnesses_raw]
+            card = detection.create_card(
+                ctx.registry, instance_id, probe_run_id=probe_run_id,
+                reference_profile_id=reference_profile_id,
+                reference_run_id=reference_run_id,
+                uncertainty=uncertainty,
+                witness_instance_ids=witnesses)
+            return 201, {"card": _jsonable(card)}
+    raise _err(404, "not_found", f"Action causale inconnue : {action}")
+
+
+def _causal_card_get(ctx: AppContext, card_id: str) -> tuple[int, dict]:
+    with ctx.lock:
+        card = ctx.detection.get_card(card_id)
+    if card is None:
+        raise _err(404, "card_not_found", f"Fiche inconnue : {card_id}")
+    return 200, {"card": _jsonable(card)}
+
+
+def _causal_attribution_refusal(ctx: AppContext, card_id: str,
+                                action: str) -> tuple[int, dict]:
+    # 0.14 : endpoint présent pour un refus explicite, aucune écriture.
+    from experiment.causal_trace import Attribution
+
+    with ctx.lock:
+        if ctx.detection.get_card(card_id) is None:
+            raise _err(404, "card_not_found",
+                       f"Fiche inconnue : {card_id}")
+    try:
+        if action == "level":
+            Attribution().set_level(card_id)
+        else:
+            Attribution().add_hypothesis(card_id)
+    except Exception as exc:  # AttributionRefused, message explicite
+        raise _err(409, "attribution_not_in_0_14", str(exc)) from None
+    raise _err(409, "attribution_not_in_0_14", "Attribution refusée.")
 
 
 def _ab_get_list(ctx: AppContext) -> tuple[int, dict]:
@@ -869,10 +1226,11 @@ def _ab_post(ctx: AppContext, body: dict) -> tuple[int, dict]:
 # ---------------------------------------------------------------------------
 
 _GET_ACTIONS = {"state", "history", "trajectory", "memories", "decisions",
-                "deadlines", "export", "self-snapshot"}
+                "deadlines", "export", "self-snapshot", "free-actions",
+                "self-memories", "works", "consequences"}
 _POST_ACTIONS = {"interact", "remember", "rule-ranking", "correct", "deadline",
                  "advance", "tick", "modulation", "snapshot", "clone",
-                 "pause", "resume", "self-snapshot"}
+                 "pause", "resume", "self-snapshot", "works"}
 
 
 def handle(method: str, path: str, query: dict | None, body: Any,
@@ -935,9 +1293,128 @@ def handle(method: str, path: str, query: dict | None, body: Any,
             raise _err(404, "not_found", f"Action inconnue : {action}")
 
         if (len(segments) == 5 and segments[1] == "instances"
+                and segments[3] == "self-snapshot"
+                and segments[4] == "settings"):
+            if method != "POST":
+                raise _err(405, "method_not_allowed",
+                           "Méthode non autorisée.")
+            body_obj = _require_object(body)
+            _reject_unknown(body_obj, {"enabled"})
+            enabled = _bool_field(body_obj, "enabled", required=True)
+            with ctx.lock:
+                runtime = ctx.get_runtime(_uuid(segments[2]))
+                return 200, {"self_snapshot": _jsonable(
+                    runtime.set_self_snapshot_enabled(enabled))}
+
+        if (len(segments) == 6 and segments[1] == "instances"
+                and segments[3] == "works"):
+            if method != "POST":
+                raise _err(405, "method_not_allowed",
+                           "Méthode non autorisée.")
+            work_id = _uuid(segments[4], "work_id")
+            sub = segments[5]
+            body_obj = _require_object(body)
+            with ctx.lock:
+                runtime = ctx.get_runtime(_uuid(segments[2]))
+                if sub == "deliver":
+                    _reject_unknown(body_obj, {"content", "actor",
+                                               "action_id"})
+                    content = _str_field(body_obj, "content",
+                                         required=True, max_len=8000)
+                    actor = _ident_field(body_obj, "actor",
+                                         default="operateur")
+                    action_id = _str_field(body_obj, "action_id",
+                                           max_len=64)
+                    if action_id is not None:
+                        action_id = _uuid(action_id, "action_id")
+                    return 201, _jsonable(runtime.deliver_work(
+                        work_id, content, actor=actor,
+                        action_id=action_id))
+                if sub == "review":
+                    _reject_unknown(body_obj, {"outcome", "constat",
+                                               "actor"})
+                    outcome = _str_field(body_obj, "outcome",
+                                         required=True, max_len=20)
+                    if outcome not in ("erreur", "accepte"):
+                        raise _bad("« outcome » doit valoir « erreur » "
+                                   "ou « accepte ».")
+                    constat = _str_field(body_obj, "constat",
+                                         max_len=4000)
+                    if outcome == "erreur" and not constat:
+                        raise _bad("« constat » requis pour "
+                                   "outcome=erreur.")
+                    actor = _ident_field(body_obj, "actor",
+                                         default="operateur")
+                    return 200, _jsonable(runtime.review_work(
+                        work_id, outcome, constat=constat, actor=actor))
+            raise _err(404, "not_found", f"Action travail inconnue : {sub}")
+
+        if (len(segments) == 5 and segments[1] == "instances"
                 and segments[3] == "llm"):
             return _instance_llm(ctx, _uuid(segments[2]), segments[4],
                                  method, query, _require_object(body))
+
+
+        if segments[:2] == ["api", "causal"]:
+            rest = segments[2:]
+            if rest == ["probes"]:
+                if method != "GET":
+                    raise _err(405, "method_not_allowed",
+                               "Méthode non autorisée.")
+                return _causal_probes(ctx)
+            if rest == ["health"]:
+                if method != "GET":
+                    raise _err(405, "method_not_allowed",
+                               "Méthode non autorisée.")
+                return _causal_health(ctx)
+            if rest == ["compare"]:
+                if method != "GET":
+                    raise _err(405, "method_not_allowed",
+                               "Méthode non autorisée.")
+                return _causal_compare(ctx, query)
+            if len(rest) == 2 and rest[0] == "cards":
+                if method != "GET":
+                    raise _err(405, "method_not_allowed",
+                               "Méthode non autorisée.")
+                return _causal_card_get(ctx, _uuid(rest[1], "card_id"))
+            if len(rest) == 3 and rest[0] == "cards" and rest[2] in (
+                    "hypotheses", "level"):
+                if method != "POST":
+                    raise _err(405, "method_not_allowed",
+                               "Méthode non autorisée.")
+                _require_object(body)
+                return _causal_attribution_refusal(
+                    ctx, _uuid(rest[1], "card_id"), rest[2])
+            if len(rest) == 3 and rest[0] == "instances":
+                causal_instance_id = _uuid(rest[1])
+                causal_action = rest[2]
+                if causal_action in ("cards", "probe-runs",
+                                     "reference-profiles",
+                                     "trajectory") and method == "GET":
+                    return _causal_instance_get(
+                        ctx, causal_instance_id, causal_action, query)
+                if causal_action in ("cards", "probe-runs",
+                                     "reference-profile") \
+                        and method == "POST":
+                    return _causal_instance_post(
+                        ctx, causal_instance_id, causal_action,
+                        _require_object(body))
+                if causal_action in ("cards", "probe-runs",
+                                     "reference-profiles",
+                                     "trajectory",
+                                     "reference-profile"):
+                    raise _err(405, "method_not_allowed",
+                               "Méthode non autorisée.")
+                raise _err(404, "not_found",
+                           f"Action causale inconnue : {causal_action}")
+            if (len(rest) == 4 and rest[0] == "instances"
+                    and rest[2] == "reference-profile"
+                    and rest[3] == "estimate"):
+                if method != "GET":
+                    raise _err(405, "method_not_allowed",
+                               "Méthode non autorisée.")
+                return _causal_estimate(ctx, _uuid(rest[1]), query)
+            raise _err(404, "not_found", f"Chemin inconnu : {path}")
 
         if segments == ["api", "ab"]:
             if method == "GET":

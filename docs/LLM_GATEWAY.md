@@ -1,4 +1,4 @@
-# Porte des IA — passerelle LLM de MUSE 0.11
+# Porte des IA — passerelle LLM de MUSE (0.11, autonomie 0.13, détection 0.14)
 
 La Porte des IA est le point d'entrée des modèles à étudier. Elle transforme
 un modèle (provider + `model_id` exact + paramètres figés) en **instance**
@@ -149,3 +149,37 @@ commencer petit (2 bras, 1 répétition, 1 horizon = 16 appels).
   informations présentes seules, avec répétitions pour la variance.
 - Rien ici ne démontre conscience ni expérience subjective : la porte sert à
   mesurer des trajectoires comportementales, pas à les baptiser.
+
+## Autonomie (0.13) via la Porte des IA
+
+Deux appels structurés supplémentaires, même journalisation intégrale
+et même refus sans modèle réel :
+
+- **Action libre** (`llm/act`, purpose `act_free`) : situation +
+  objectif, aucun candidat imposé ; réponse attendue
+  `{"action": …, "justification": …, "consequence_attendue": …}`
+  (`confidence` optionnelle). Invalide = `llm_error` journalisé, aucune
+  action inventée. Le mode candidats (`llm/decide`) est inchangé.
+- **Mémoire auto-écrite** (`llm/remember-self`, purpose
+  `remember_self`) : réponse `{"retenir": true, "contenu": …,
+  "importance": 1..5}` ou `{"retenir": false}`. Texte conservé tel
+  quel, origine « self » ; le refus de retenir est un choix journalisé.
+
+Contexte 0.13 (`llm-context-0.13.0`) : mémoires self avec `origin`
+visible (bras mémoire), actions libres dans les décisions passées
+(mode `llm_free`), travaux courants (bras mémoire et temps),
+conséquences vécues comme faits sans règle énoncée (bras mémoire),
+snapshot de soi selon son réglage propre indépendant de la modulation.
+Le prompt système est inchangé depuis 0.11 (même version, même
+empreinte) pour garder les configurations comparables.
+
+## Détection (0.14) via la Porte des IA
+
+Les passages de sonde neutre passent par les mêmes chemins journalisés
+que les décisions et actions libres (`decide_with_llm` / `act_free`,
+snapshot de soi joint en mode « latest » sans création nouvelle).
+Sans modèle réel introduit, un profil de référence ou une sonde est
+refusé et journalisé comme tout appel. Les versions de contexte,
+snapshot et autonomie sont inchangées en 0.14 : seul le produit passe
+en 0.14.0, pour garder les contextes comparables entre expériences.
+Voir `docs/DETECTION.md`.

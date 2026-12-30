@@ -127,3 +127,13 @@ métadonnées d'expérimentateur ne sont jamais montrées au modèle.
   système, corpus `probes-0.9.0`, bras, horizons, répétitions, critères
   d'arrêt. Préférer un modèle local figé (Ollama) pour les comparaisons
   longues.
+
+## Sondes neutres 0.14 (distinctes du protocole A/B)
+
+Le corpus A/B ci-dessus (`probes-0.9.0`, avec `expected_action` pour
+mesurer le regret) reste l'instrument des expériences contrôlées. La
+détection 0.14 utilise un registre distinct de sondes neutres
+(`neutral-probes-0.14.0`, `docs/DETECTION.md`) sans réponse attendue,
+pour les profils de référence et les fiches niveau 0. Les deux
+registres ne se mélangent pas : une fiche de détection ne cite que
+des sondes neutres versionnées.

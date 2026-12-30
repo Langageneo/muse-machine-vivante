@@ -1,8 +1,8 @@
-"""MUSE 0.12 — serveur local et Observatoire (chantier C).
+"""MUSE 0.14 « La détection » — serveur local et Observatoire.
 
 Transport HTTP : app.server. Logique de routage/validation testable
 sans socket : app.api. Aucune dépendance externe (stdlib uniquement).
 """
 
 __all__ = ["api", "server"]
-__version__ = "0.12.0"
+__version__ = "0.14.0"

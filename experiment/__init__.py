@@ -1,5 +1,10 @@
-"""Couche expérimentale MUSE 0.11 : horloge, journal, registre, modulation,
-protocole A/B, Porte des IA (passerelle LLM journalisée)."""
+"""Couche expérimentale MUSE 0.14 « La détection » : horloge, journal,
+registre, modulation, protocole A/B, Porte des IA, autonomie,
+traçabilité causale (détection niveau 0, attribution différée)."""
+from .autonomy import AUTONOMY_VERSION, parse_free_action, parse_self_memory
+from .causal_trace import (
+    CAUSAL_TRACE_VERSION, Attribution, CausalTraceStore, Detection,
+)
 from .clock import VirtualClock
 from .journal import EventJournal
 from .llm_adapter import JournalizedLLMAdapter, LLMCallRecord
@@ -9,6 +14,9 @@ from .modulation import POLICY_VERSION, compute_adjustments, modulation_provenan
 from .registry import InstanceRegistry
 
 __all__ = [
+    "AUTONOMY_VERSION", "parse_free_action", "parse_self_memory",
+    "CAUSAL_TRACE_VERSION", "Attribution", "CausalTraceStore",
+    "Detection",
     "VirtualClock", "EventJournal", "InstanceRegistry",
     "POLICY_VERSION", "compute_adjustments", "modulation_provenance",
     "JournalizedLLMAdapter", "LLMCallRecord",
