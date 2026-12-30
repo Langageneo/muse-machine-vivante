@@ -46,7 +46,7 @@ from typing import Any
 
 from experiment.llm_gateway import LLMError
 
-VERSION = "0.17.0"
+VERSION = "0.18.0"
 ARMS = [
     "present_only",
     "memory",
@@ -117,6 +117,8 @@ class AppContext:
         self._detection = None
         self._attribution = None
         self._validity = None
+        self._transversal_store = None
+        self._policy = None
 
     # -- registry ------------------------------------------------------
     @property
@@ -182,6 +184,22 @@ class AppContext:
                 self.detection.store, self.detection)
         return self._validity
 
+    # -- infrastructure transversale 0.18 ------------------------------
+    @property
+    def transversal_store(self):
+        if self._transversal_store is None:
+            from transversal.store import TransversalStore
+            self.data_dir.mkdir(parents=True, exist_ok=True)
+            self._transversal_store = TransversalStore(self.data_dir)
+        return self._transversal_store
+
+    @property
+    def policy(self):
+        if self._policy is None:
+            from transversal.policy import PolicyEngine
+            self._policy = PolicyEngine(self.transversal_store)
+        return self._policy
+
     # -- runtimes ------------------------------------------------------
     def get_runtime(self, instance_id: str):
         """Runtime mis en cache ; lève 404 si l'instance n'existe pas."""
@@ -240,6 +258,13 @@ class AppContext:
                 self._detection = None
                 self._attribution = None
                 self._validity = None
+            if self._transversal_store is not None:
+                try:
+                    self._transversal_store.close()
+                except Exception:
+                    pass
+                self._transversal_store = None
+                self._policy = None
             if self._registry is not None:
                 try:
                     self._registry.close()
@@ -553,10 +578,12 @@ def _llm_test(ctx: AppContext, body: dict) -> tuple[int, dict]:
 def _health(ctx: AppContext) -> tuple[int, dict]:
     available = ctx.registry_available
     count = None
+    counts = None
     if available:
         try:
             with ctx.lock:
-                count = len(ctx.registry.list_instances(include_demo=True))
+                counts = ctx.registry.counts()
+                count = counts["total"]
         except Exception:
             count = None
     return 200, {
@@ -565,6 +592,15 @@ def _health(ctx: AppContext) -> tuple[int, dict]:
         "version": VERSION,
         "runtime_available": available,
         "instances": count,
+        "counts": counts,
+        "transversal": {
+            "version": "transversal-0.18.0",
+            "capacites": ["identity_graph", "audit", "discovery",
+                          "policy", "lifecycle", "evidence"],
+            "note": ("observe et vérifie sans réécrire ; 55 clones "
+                     "historiques integrity_unverified, liaison "
+                     "référentielle ; clones 0.18+ chaîne unique"),
+        },
         "data_dir": str(ctx.data_dir),
         "detection": {
             "version": "causal-trace-0.16.0",
@@ -1676,6 +1712,121 @@ _POST_ACTIONS = {"interact", "remember", "rule-ranking", "correct", "deadline",
                  "mnemos-forget", "mnemos-consolidate"}
 
 
+def _transversal_overview(ctx: AppContext) -> tuple[int, dict]:
+    """Vue transversale : comptes séparés, statuts, usage organes."""
+    from transversal.audit_engine import AuditEngine
+    from transversal.discovery import DiscoveryEngine
+    from transversal.identity_graph import IdentityGraph
+    with ctx.lock:
+        registry = ctx.registry
+        graph = IdentityGraph(registry, ctx.data_dir,
+                              audit=AuditEngine(ctx.data_dir)).build()
+        usage = DiscoveryEngine(ctx.data_dir).usage_summary(registry)
+        store_check = ctx.transversal_store.verify()
+    return 200, _jsonable({
+        "version": "transversal-0.18.0", "counts": graph["counts"],
+        "status_counts": graph["status_counts"],
+        "relations": len(graph["relations"]),
+        "snapshots": len(graph["snapshots"]),
+        "organ_usage": usage, "transversal_store": store_check,
+        "note": graph["note"]})
+
+
+def _transversal_graph(ctx: AppContext) -> tuple[int, dict]:
+    from transversal.identity_graph import IdentityGraph
+    with ctx.lock:
+        graph = IdentityGraph(ctx.registry, ctx.data_dir).build()
+    return 200, _jsonable(graph)
+
+
+def _transversal_audit(ctx: AppContext, instance_id: str,
+                       record: bool) -> tuple[int, dict]:
+    from transversal.audit_engine import AuditEngine
+    with ctx.lock:
+        if ctx.registry.get_instance(instance_id) is None:
+            raise _err(404, "instance_not_found",
+                       f"Instance inconnue : {instance_id}")
+        result = AuditEngine(ctx.data_dir,
+                             store=ctx.transversal_store).audit_instance(
+                                 instance_id, record=record)
+    return 200, _jsonable(result)
+
+
+def _transversal_discovery(ctx: AppContext, instance_id: str,
+                           query: dict) -> tuple[int, dict]:
+    from transversal.discovery import DiscoveryEngine
+    limit = _query_int(query, "limit", default=50, minimum=1, maximum=500)
+    with ctx.lock:
+        if ctx.registry.get_instance(instance_id) is None:
+            raise _err(404, "instance_not_found",
+                       f"Instance inconnue : {instance_id}")
+        result = DiscoveryEngine(ctx.data_dir).collect_instance(
+            instance_id, limit_per_engine=limit)
+    return 200, _jsonable(result)
+
+
+def _transversal_policy_decide(ctx: AppContext,
+                               body: dict) -> tuple[int, dict]:
+    _reject_unknown(body, {"subject", "role", "permission",
+                           "instance_id", "instance_suspended",
+                           "integrity_unverified"})
+    subject = _str_field(body, "subject", required=True, max_len=80)
+    role = _ident_field(body, "role")
+    permission = _str_field(body, "permission", required=True, max_len=32)
+    instance_id = _str_field(body, "instance_id", max_len=64)
+    if instance_id:
+        instance_id = _uuid(instance_id)
+    with ctx.lock:
+        decision = ctx.policy.decide(
+            subject=subject, role=role, permission=permission,
+            instance_id=instance_id,
+            instance_suspended=_bool_field(
+                body, "instance_suspended", default=False),
+            integrity_unverified=_bool_field(
+                body, "integrity_unverified", default=False))
+    return 200, _jsonable(decision)
+
+
+def _transversal_lifecycle(ctx: AppContext, instance_id: str,
+                           method: str, body: dict | None
+                           ) -> tuple[int, dict]:
+    from transversal.lifecycle import LifecycleManager
+    with ctx.lock:
+        manager = LifecycleManager(ctx.registry, ctx.transversal_store)
+        if ctx.registry.get_instance(instance_id) is None:
+            raise _err(404, "instance_not_found",
+                       f"Instance inconnue : {instance_id}")
+        if method == "GET":
+            return 200, _jsonable({
+                **manager.states(
+                    instance_id,
+                    runtime_open=instance_id in ctx._runtimes),
+                "history": manager.history(instance_id)})
+        _reject_unknown(body, {"domain", "to_state", "actor", "reason"})
+        record = manager.transition(
+            instance_id,
+            domain=_str_field(body, "domain", required=True, max_len=32),
+            to_state=_str_field(body, "to_state", required=True,
+                                max_len=32),
+            actor=_str_field(body, "actor", required=True, max_len=80),
+            reason=_str_field(body, "reason", max_len=500) or "")
+    return 201, _jsonable(record)
+
+
+def _transversal_evidence(ctx: AppContext) -> tuple[int, dict]:
+    from transversal.evidence import EvidenceEngine
+    with ctx.lock:
+        try:
+            causal = ctx.detection.overview()
+        except Exception:
+            causal = None
+        dossier = EvidenceEngine(
+            ctx.registry, ctx.data_dir,
+            store=ctx.transversal_store).build_dossier(
+                causal_overview=_jsonable(causal) if causal else None)
+    return 200, _jsonable(dossier)
+
+
 def handle(method: str, path: str, query: dict | None, body: Any,
            ctx: AppContext) -> tuple[int, dict]:
     """Point d'entrée unique, testable sans socket.
@@ -1889,6 +2040,31 @@ def handle(method: str, path: str, query: dict | None, body: Any,
                     raise _err(405, "method_not_allowed",
                                "Méthode non autorisée.")
                 return _causal_estimate(ctx, _uuid(rest[1]), query)
+            raise _err(404, "not_found", f"Chemin inconnu : {path}")
+
+        if segments[:2] == ["api", "transversal"]:
+            rest = segments[2:]
+            if rest == ["overview"] and method == "GET":
+                return _transversal_overview(ctx)
+            if rest == ["graph"] and method == "GET":
+                return _transversal_graph(ctx)
+            if rest == ["evidence"] and method == "GET":
+                return _transversal_evidence(ctx)
+            if rest == ["policy", "decide"] and method == "POST":
+                return _transversal_policy_decide(
+                    ctx, _require_object(body))
+            if len(rest) == 2 and rest[0] == "audit" and method == "GET":
+                return _transversal_audit(
+                    ctx, _uuid(rest[1]),
+                    query.get("record", "false").lower() == "true")
+            if len(rest) == 2 and rest[0] == "discovery" \
+                    and method == "GET":
+                return _transversal_discovery(ctx, _uuid(rest[1]), query)
+            if len(rest) == 2 and rest[0] == "lifecycle" \
+                    and method in ("GET", "POST"):
+                return _transversal_lifecycle(
+                    ctx, _uuid(rest[1]), method,
+                    _require_object(body) if method == "POST" else None)
             raise _err(404, "not_found", f"Chemin inconnu : {path}")
 
         if segments == ["api", "organes", "overview"]:

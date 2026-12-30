@@ -258,3 +258,28 @@ intégrale que le reste de la Porte des IA. Contexte
 `llm-context-0.17.0` (bras mémoire uniquement ; `present_only` pur).
 Vue laboratoire `GET /api/organes/overview` en lecture seule stricte
 (SQLite `mode=ro`), sans ouvrir aucune instance historique.
+
+## 0.18 — Infrastructure transversale et rôles clarifiés
+
+Voir `docs/TRANSVERSAL.md` : Identity Graph, Audit, Discovery, Policy,
+Lifecycle, Evidence observent et vérifient sans réécrire les histoires.
+`transversal.sqlite` est une couche append-only nouvelle (décisions de
+politique, transitions de cycle de vie, audits, dossiers).
+
+Rôles réels, établis par l'audit et l'expertise Phase A du 2026-12-30 :
+
+- **CHRONOS v0.2/v0.3** : journal et ticks du cycle expérimental, actifs.
+- **CHRONOS v0.4** : calcul de profil à la demande en lecture
+  (`profile()` via l'API), **pas** organe persistant : `trajectory_profiles`
+  contient 0 ligne sur les instances historiques ; aucun snapshot v0.4
+  n'alimente décision, contexte ou fiche. Étiqueté comme tel ; ne pas
+  présenter son bonus comme un effet expérimental.
+- **TDI-001** : journal temporel alimenté. **TDI-002** : sessions à bail
+  et pression d'échéance, heartbeat en mode réel uniquement.
+- **MNEMOS / RELATION** : mécanismes implémentés et démontrés (démo
+  organes), usage scientifique hors démo non démontré à ce jour.
+- **Runtime / causal_trace** : points de convergence historiques ;
+  0.18 n'extrait pas leurs responsabilités (cartographie dans
+  l'expertise Phase A), elle ajoute la couche transversale à côté,
+  par frontières testées, pour ne pas toucher aux chemins d'écriture
+  de l'historique pendant la consolidation.

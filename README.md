@@ -1,4 +1,4 @@
-# MUSE 0.17 — Organes NEO MUSE, Machine vivante & Observatoire
+# MUSE 0.18 — Infrastructure transversale, Machine vivante & Observatoire
 
 **QAfrica-Intelligence · projet de recherche de Parfait Guiri**
 
@@ -386,6 +386,27 @@ observer, fiche par fiche — y compris quand la réponse est
 RELATION (0.17, section suivante).
 
 
+
+## Infrastructure transversale (0.18)
+
+Orientation validée par Parfait le 2026-12-30 au soir, inspirée de
+SailPoint Agentic Fabric sans copie de plateforme : six capacités
+(Identity Graph, Audit, Discovery, Policy, Lifecycle, Evidence) en
+modules transversaux qui observent et vérifient les moteurs sans
+réécrire leurs histoires. Détail : `docs/TRANSVERSAL.md`.
+
+- Comptes séparés : instances matérielles + sources de référence.
+- Les 55 clones historiques de calibration restent
+  `integrity_unverified` (liaison référentielle cohérente, provenance
+  non authentifiée) ; les clones 0.18+ continuent la chaîne du parent
+  et sont valides comme chaîne unique.
+- Naissance virtuelle et enregistrement réel séparés ; états
+  opérationnel / expérimental / conservation séparés.
+- MANIFEST couvrant aussi les données scientifiques publiques
+  (`docs/dossier/data/`).
+- Ed25519 indisponible sans bibliothèque : manifestes SHA-256,
+  écart documenté, aucune fausse signature.
+
 ## Les organes NEO MUSE (0.17)
 
 Trois moteurs réels, dans l'ordre décidé par Parfait, tout dans le
@@ -485,7 +506,7 @@ avec répétitions pour mesurer sa variance.
 python3 -m unittest discover -s tests -t . -v
 ```
 
-300 tests verts au 30 décembre 2026 au soir (MUSE 0.17.0). Une seule
+308 tests verts au 30 décembre 2026 au soir (MUSE 0.18.0). Une seule
 commande lance toute la suite depuis la racine : les tests
 d'origine adaptés plus les tests de la machine, du protocole et de la Porte
 des IA (serveurs HTTP locaux de test par format de provider, erreurs

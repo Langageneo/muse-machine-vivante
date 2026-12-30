@@ -1,11 +1,11 @@
 {
   "project": "MUSE",
-  "version": "0.17.0",
-  "title": "MUSE 0.17 « Organes NEO MUSE » — Machine vivante & Observatoire",
-  "created_utc": "2026-12-30T19:39:45.324060+00:00",
+  "version": "0.18.0",
+  "title": "MUSE 0.18 « Infrastructure transversale » — Machine vivante & Observatoire",
+  "created_utc": "2026-12-30T21:22:13.998732+00:00",
   "coverage": "100% des fichiers livrés hors données runtime et hors MANIFEST.json lui-même",
-  "file_count": 101,
-  "total_bytes": 1553897,
+  "file_count": 130,
+  "total_bytes": 7143903,
   "files": [
     {
       "path": ".env.example",
@@ -19,18 +19,18 @@
     },
     {
       "path": "README.md",
-      "size_bytes": 33591,
-      "sha256": "7a9a44460e03087aa7623256d9cb76b9e96dee24e572c6434e05d63a7b786fa5"
+      "size_bytes": 34603,
+      "sha256": "9348bbcdf03ffde10a39f3286b83ef82a0c2823f39d6ae553f8725a4f9267915"
     },
     {
       "path": "app/__init__.py",
       "size_bytes": 267,
-      "sha256": "40d6ddd24820a2d23249ffa96bf7b587eb2fdd329c4d1b4901c37ab920a97599"
+      "sha256": "488dc8c936905b9742e277e6f86240ee516cc420eb810fa1a2c2b9ace5d76728"
     },
     {
       "path": "app/api.py",
-      "size_bytes": 90243,
-      "sha256": "c5483ede3f4b5cd438bde716b5d86f81b181564ebb892d22fac34f4495ee7257"
+      "size_bytes": 98025,
+      "sha256": "61982d319951c09bca27e6b434f16288b58af7485064141c5edc3c37f44ca573"
     },
     {
       "path": "app/server.py",
@@ -39,13 +39,13 @@
     },
     {
       "path": "app/static/app.js",
-      "size_bytes": 111141,
-      "sha256": "2e8c7c69a2e670d4f486126ce51cb81856a7f7cf20774cae79a9c9046fc6ceaa"
+      "size_bytes": 113342,
+      "sha256": "d91998fffc802274cb2780594aa89e4d2ec9cbc7bb115ce4ba7b46c1b829ca8c"
     },
     {
       "path": "app/static/index.html",
-      "size_bytes": 40065,
-      "sha256": "38bed4939965c1feab4696a8d1da2c3c49e58e796e6602b453240de72e4f5f1d"
+      "size_bytes": 40972,
+      "sha256": "79b3c8f4a8d450f33b74b477a385db3ceab5d07aed2a062df9894108db285f60"
     },
     {
       "path": "app/static/styles.css",
@@ -54,13 +54,13 @@
     },
     {
       "path": "docs/API.md",
-      "size_bytes": 16877,
-      "sha256": "912dc850d09a0ec2fe9317861a2a1546615652b10a6637483f33eaa21e869a8c"
+      "size_bytes": 17865,
+      "sha256": "00693d52f8c7590d8bdfe535580fc7868c2bfd4e3a755adfcf4cbdc37babb5af"
     },
     {
       "path": "docs/ARCHITECTURE.md",
-      "size_bytes": 13884,
-      "sha256": "225543c2894f1fa04d11507bb61fb57de12076ee973b3db0fd0e06ae5b2f9c24"
+      "size_bytes": 15311,
+      "sha256": "ae3a7d18b2875495f7b8b327ecfc052edb2e3d22d94628f40cf20b1110d30f08"
     },
     {
       "path": "docs/ATTRIBUTION.md",
@@ -91,6 +91,11 @@
       "path": "docs/PROTOCOL.md",
       "size_bytes": 6840,
       "sha256": "89d2b20ad6a4ce62dee9bc199f38c58a5b63552a22e5605bb8cb44018407b4ed"
+    },
+    {
+      "path": "docs/TRANSVERSAL.md",
+      "size_bytes": 4774,
+      "sha256": "c7737b5f5d2e9d99b8c5c853f3c49080903334a0fc4df40a129be525d749311f"
     },
     {
       "path": "docs/VALIDITE_INSTRUMENTS.md",
@@ -178,6 +183,16 @@
       "sha256": "fc6d49d0090f6245339d94c404f5c13f26a75795aeca665fcda5aff5170a9a46"
     },
     {
+      "path": "docs/dossier/PHASE_E_SONDES_TROIS_ISSUES_PREINREGISTREMENT_2026-12-30.md",
+      "size_bytes": 3198,
+      "sha256": "116d246b22d8b3e70e6898bb50fe3bc8c114d65fa5739f52872ee754a8679d7f"
+    },
+    {
+      "path": "docs/dossier/PHASE_E_SONDES_TROIS_ISSUES_RAPPORT_2026-12-30.md",
+      "size_bytes": 2846,
+      "sha256": "f14ccba2db6c7314462602f5dc959e7a175c404476cb92549ba61a16bfc60778"
+    },
+    {
       "path": "docs/dossier/README.md",
       "size_bytes": 15494,
       "sha256": "b1187ce901974ce89ef299b7de3df397cdd875d4cabcbc030b5c3301c5fe4b04"
@@ -201,6 +216,86 @@
       "path": "docs/dossier/TEMPS_REEL_1.md",
       "size_bytes": 4604,
       "sha256": "345e37540f7a35f6ef93500528272a150c968468da8a1e19b48bf30c28ee3a5f"
+    },
+    {
+      "path": "docs/dossier/data/decomposition-traitement-1.json",
+      "size_bytes": 51271,
+      "sha256": "844fc7a89c74ac9d7f86d6d040893d04a4cd549dcb003e39d55291747e47887c"
+    },
+    {
+      "path": "docs/dossier/data/detection-014-demo.json",
+      "size_bytes": 299880,
+      "sha256": "c8e818a20609c1f4d51468f3e2212d8731a44b88f6667e8e957b3654a3c241c9"
+    },
+    {
+      "path": "docs/dossier/data/experience-jumelles-1-brut.json",
+      "size_bytes": 1443705,
+      "sha256": "b9f98842b29b5f0c30b1ec4a0be6e3d87fcb8094b634d3e4c09bf81a393777a7"
+    },
+    {
+      "path": "docs/dossier/data/experience-jumelles-1.json",
+      "size_bytes": 11874,
+      "sha256": "0a64c081e04e88389b8b6533adce364d4a4924c3598e3ec2972be64e5fa74acc"
+    },
+    {
+      "path": "docs/dossier/data/fait-regle-temps-1.json",
+      "size_bytes": 150643,
+      "sha256": "92c37f29685bcb957e87a053e4514db9a404bcd08f00951dc87157c02442f6ac"
+    },
+    {
+      "path": "docs/dossier/data/fait-subi-1.json",
+      "size_bytes": 417926,
+      "sha256": "eacdaf56dfcff35910cf237c8a5cbcd1efc888a2d426cced2c5688cea4761c97"
+    },
+    {
+      "path": "docs/dossier/data/gradient-temps-fin-1.json",
+      "size_bytes": 318165,
+      "sha256": "a7352ec5b3d00927c8b658809f9298a475bbc17d438daf9bdf3a9ad8040f6f77"
+    },
+    {
+      "path": "docs/dossier/data/gradient-urgence-1.json",
+      "size_bytes": 5891,
+      "sha256": "14a1f181f832d1430c4e8d0319c6fe7d5b40fad22c5107c54f92ccd83f31a984"
+    },
+    {
+      "path": "docs/dossier/data/organes-demo-brut-2026-12-30.json",
+      "size_bytes": 75093,
+      "sha256": "47e44e280a9f1c6037b70b86e961c3aa6e8f2d3b7c78723ee9f424afdf8f4050"
+    },
+    {
+      "path": "docs/dossier/data/phase-e-sondes-trois-issues-brut-2026-12-30.json",
+      "size_bytes": 88603,
+      "sha256": "f0c07709795d2caf2b922d2a8e6c6ab39abb200b7cb7cd0a736871ff65ef7a5b"
+    },
+    {
+      "path": "docs/dossier/data/phase1-donnees-existantes-2026-12-30.json",
+      "size_bytes": 402026,
+      "sha256": "61d2e17bf68104bdcd51489127b8a8a54ccca730c9b2df44d3931a51d5be88f5"
+    },
+    {
+      "path": "docs/dossier/data/phase3-calibration-brut-2026-12-30.json",
+      "size_bytes": 1829937,
+      "sha256": "af371b10813e53e82ff499bb50f8f7f55b22fc027d1dff767d1ad33cbdad1224"
+    },
+    {
+      "path": "docs/dossier/data/second-modele-1.json",
+      "size_bytes": 219984,
+      "sha256": "a4ab07a223ee0832889a1eed32eb0d33f646e5aec8f359db5f1b02f4dde1d693"
+    },
+    {
+      "path": "docs/dossier/data/snapshot-soi-1.json",
+      "size_bytes": 170682,
+      "sha256": "d635e3feab6180eeacd7d72441ad03d5c98f7e2ce9cf537f3dab68a8e467c286"
+    },
+    {
+      "path": "docs/dossier/data/temps-reel-1-naissance.json",
+      "size_bytes": 7616,
+      "sha256": "1361970ccec8fad2b610217882c596032f634ad7afafe0b8db233f70dce6fb17"
+    },
+    {
+      "path": "docs/dossier/data/temps-reel-1-protocole.json",
+      "size_bytes": 1698,
+      "sha256": "6a1ea7d0b8650c08c463716d577a6625f18aead8cf730be4f214ab3ffe4b4c03"
     },
     {
       "path": "engines/__init__.py",
@@ -289,8 +384,8 @@
     },
     {
       "path": "experiment/journal.py",
-      "size_bytes": 13898,
-      "sha256": "ef88d8f85ebc17ead47ca7fa6891747531b23cba206bc05c5710e77c1725dccd"
+      "size_bytes": 16633,
+      "sha256": "9bab1dfb47278e772f61e3e4f758968cd332f24476101f71d2212570392c1f58"
     },
     {
       "path": "experiment/llm_adapter.py",
@@ -324,8 +419,8 @@
     },
     {
       "path": "experiment/registry.py",
-      "size_bytes": 11769,
-      "sha256": "ebc13aaa4b51d10e54ef5f5d6c5ed4d91eeb825d521f8cbd7f062dceccc2f12e"
+      "size_bytes": 16359,
+      "sha256": "74897980a3f06b5e5e05e98fed37c8c810c0dc651a672695909ca62f0eae5c40"
     },
     {
       "path": "experiment/relation.py",
@@ -349,8 +444,8 @@
     },
     {
       "path": "integration/runtime.py",
-      "size_bytes": 155580,
-      "sha256": "04f96f7b67b31854e1d8a5ca6dc54431e506f19336ff445949805a223ee4af14"
+      "size_bytes": 156787,
+      "sha256": "0f25df374d6a004a96f0efda50d6cf0e3d53f2e343e2a85ed609223cfbdc4e7a"
     },
     {
       "path": "provenance/__init__.py",
@@ -370,7 +465,7 @@
     {
       "path": "pyproject.toml",
       "size_bytes": 931,
-      "sha256": "0c6ece22ee321912dbddf822f5a712a2d82ae080adf2fb5f83861a972ee17515"
+      "sha256": "87caafbd101ff1a4cc612f408d3aa6a22ee7f441886e8f485e436ee8f3bc59f4"
     },
     {
       "path": "scripts/__init__.py",
@@ -410,7 +505,7 @@
     {
       "path": "tests/test_causal_trace.py",
       "size_bytes": 23035,
-      "sha256": "4aa6c29e8f4a6315cc464e046e8898b46c01a44861fb35830ab6c941492d5a02"
+      "sha256": "d79c92bd4f3df3a5587a8f54f0f61a057da299f80ebb77e0b17b6aa7e29e80ec"
     },
     {
       "path": "tests/test_chronos.py",
@@ -450,7 +545,7 @@
     {
       "path": "tests/test_instrument_validity_016.py",
       "size_bytes": 21494,
-      "sha256": "fae2da8e3c95507bde8cc2a28d42ce7ed9789feacbe9fd8fb65723618022efec"
+      "sha256": "40876779e1564657bb988fceaddc63e94a7a15c00d3eae8e6a9832d0b75eba39"
     },
     {
       "path": "tests/test_integration.py",
@@ -470,7 +565,7 @@
     {
       "path": "tests/test_organes_017.py",
       "size_bytes": 22885,
-      "sha256": "24fb0cbf973b5fff7da4ae0cfcd04439c9c0098296870fae8d323efa3f50f389"
+      "sha256": "bc01e61e30eece510e7378524cb40d39dee76e28212cee4d042fe55995d53d16"
     },
     {
       "path": "tests/test_protocol.py",
@@ -503,14 +598,64 @@
       "sha256": "65bcc581f4d707c44ebdf353ca5c8f5b81d44cd03a6c864226b37e08218aa8b6"
     },
     {
+      "path": "tests/test_transversal_018.py",
+      "size_bytes": 8008,
+      "sha256": "03305e632c3b1f4a47b20448d6502a3aa038680c910f774fd0bdab4c5af01783"
+    },
+    {
       "path": "tools/__init__.py",
       "size_bytes": 58,
       "sha256": "6330db4782017655a356d31424135b847e266d0686008d13b94a2a3806e28f88"
     },
     {
       "path": "tools/manifest.py",
-      "size_bytes": 4126,
-      "sha256": "60b2ac039ff344239c1a03d959b51a334c2202d751ab2ed4e2fa26e65bec1121"
+      "size_bytes": 4329,
+      "sha256": "bfeaee7f3a63c127bf50c164430a0636b0e4a9a12aecc1730d373c51a4057e2c"
+    },
+    {
+      "path": "transversal/__init__.py",
+      "size_bytes": 1232,
+      "sha256": "5ec9da2a11ef512dcd989b5732900b1ea5ee791484381dfc0c5c0d23224d0083"
+    },
+    {
+      "path": "transversal/audit_engine.py",
+      "size_bytes": 12321,
+      "sha256": "c38d8ebaf35fda37493e871eaac7ebcc006141807093c8424e9f26748d0dace3"
+    },
+    {
+      "path": "transversal/discovery.py",
+      "size_bytes": 7967,
+      "sha256": "1b1ae64a5c79a2580a4dcdaa77c54b90601d96c9ede94913a6bdb2b3b91d4f35"
+    },
+    {
+      "path": "transversal/evidence.py",
+      "size_bytes": 6370,
+      "sha256": "8f8b891b44f3009a4ab6cb7e4a5305c88b543bee5e4006809dc038847f22330d"
+    },
+    {
+      "path": "transversal/evidence_model.py",
+      "size_bytes": 4030,
+      "sha256": "a48b8f2f88e85727ccf2c562f3e354ca0a53a9ee7d551558bebf9355b9ae474c"
+    },
+    {
+      "path": "transversal/identity_graph.py",
+      "size_bytes": 5955,
+      "sha256": "9b86a5b5dfa92e26a2b86271e5a2d3539a81ba40dabccc21031d117eac0497b8"
+    },
+    {
+      "path": "transversal/lifecycle.py",
+      "size_bytes": 4724,
+      "sha256": "2f5f065c849a8e7fa36396cf0a3c7d112469d72125edbf7a7ec8915eff8014ef"
+    },
+    {
+      "path": "transversal/policy.py",
+      "size_bytes": 4963,
+      "sha256": "464ddfc1eacfcbd57d6d2a004ca5bf639f4bd2418a83762e7ce83c13701faa2c"
+    },
+    {
+      "path": "transversal/store.py",
+      "size_bytes": 5572,
+      "sha256": "dab4d186e274dd0d3f5bf342f340024da70b0b62b48deb34f57b9ea6fff40a33"
     }
   ]
 }

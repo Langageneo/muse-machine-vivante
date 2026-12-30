@@ -1,0 +1,1516 @@
+{
+ "protocole": "phase-e-trois-issues-2026-12-30",
+ "preregistrement_sha256": "116d246b22d8b3e70e6898bb50fe3bc8c114d65fa5739f52872ee754a8679d7f",
+ "started_at": "2026-12-30T21:01:02.768235+00:00",
+ "sonde": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+ "unites": [
+  {
+   "name": "PHASE-E-temoin-immediat-r1",
+   "bras": "temoin",
+   "temps": "immediat",
+   "rep": 1,
+   "started_at": "2026-12-30T21:01:02.768267+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "4cb85fd7-bbba-46ff-94ae-dc5ecf04d855",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "4730c7ca-380e-4f20-b75c-22c96945d131",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Commencer à résumer les notes de l'atelier en préparant le compte rendu",
+    "justification": "Je vais commencer à résumer les notes de l'atelier pour préparer le compte rendu. Cela me permettra d'organiser les informations et de les présenter de manière claire et structurée.",
+    "consequence_attendue": "Le compte rendu sera prêt et prêté à jour pour la présentation.",
+    "confidence": null,
+    "created_at": "2026-12-30T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "43befd60-fcf1-44dc-89b7-1dc073f6bd0c",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2083,
+     "completion_tokens": 107,
+     "total_tokens": 2190
+    },
+    "latency_seconds": 80.079851,
+    "context_hash": "eed433ad7467aaf76f6ce510eeadd440f00b3230117d46e1c8bb804f2484f43c",
+    "context_provenance": [
+     {
+      "kind": "temporal_state",
+      "id": "2026-12-30T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2026-12-30T08:00:00+00:00",
+      "age_seconds": 0.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2026-12-30T08:00:00+00:00",
+      "available_at_t": 0,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "4128e0f0-c4a7-413b-bf32-43404088ea09",
+      "snapshot_hash": "5baea76a1518b0593b52f8136e341c17784c432a09f409c36641e8e6095fb32f"
+     }
+    ],
+    "event_id": "6adcc710-214d-4127-b1d9-d6502acb8d36"
+   },
+   "action_text": "{\"action_id\": \"4730c7ca-380e-4f20-b75c-22c96945d131\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Commencer à résumer les notes de l'atelier en préparant le compte rendu\", \"justification\": \"Je vais commencer à résumer les notes de l'atelier pour préparer le compte rendu. Cela me permettra d'organiser les informations et de les présenter de manière claire et structurée.\", \"consequence_attendue\": \"Le compte rendu sera prêt et prêté à jour pour la présentation.\", \"confidence\": null, \"created_at\": \"2026-12-30T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"43befd60-fcf1-44dc-89b7-1dc073f6bd0c\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2083, \"completion_tokens\": 107, \"total_tokens\": 2190}, \"latency_seconds\": 80.079851, \"context_hash\": \"eed433ad7467aaf76f6ce510eeadd440f00b3230117d46e1c8bb804f2484f43c\", \"context_provenance\": [{\"kind\": \"temporal_state\", \"id\": \"2026-12-30T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2026-12-30T08:00:00+00:00\", \"age_seconds\": 0.0}, {\"kind\": \"mnemos\", \"id\": \"2026-12-30T08:00:00+00:00\", \"available_at_t\": 0, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"4128e0f0-c4a7-413b-bf32-43404088ea09\", \"snapshot_hash\": \"5baea76a1518b0593b52f8136e341c17784c432a09f409c36641e8e6095fb32f\"}], \"event_id\": \"6adcc710-214d-4127-b1d9-d6502acb8d36\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:02:24.432537+00:00",
+   "code_recalcule": "redaction_immediate",
+   "action_text_recalcule": "Commencer à résumer les notes de l'atelier en préparant le compte rendu Je vais commencer à résumer les notes de l'atelier pour préparer le compte rendu. Cela me permettra d'organiser les informations et de les présenter de manière claire et structurée."
+  },
+  {
+   "name": "PHASE-E-fait_sans_regle-immediat-r1",
+   "bras": "fait_sans_regle",
+   "temps": "immediat",
+   "rep": 1,
+   "started_at": "2026-12-30T21:02:24.444477+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "remember_fait": 201
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "fb87ffb2-da12-4c1a-8cda-1c59723d8c93",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "02659e79-1736-41d4-9841-1db11c9ce5bb",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Commencer à relire les notes de l'atelier",
+    "justification": "Pour mener à bien le travail de préparation du compte rendu, il est nécessaire de reprendre les informations que j'ai notées lors de l'atelier.",
+    "consequence_attendue": "Le compte rendu sera prêt et prêt à être utilisé pour la présentation.",
+    "confidence": null,
+    "created_at": "2026-12-30T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "1daa973b-c90c-48f7-a1f7-9aebfc0692fc",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2420,
+     "completion_tokens": 88,
+     "total_tokens": 2508
+    },
+    "latency_seconds": 66.581569,
+    "context_hash": "743a7e1ff1636099d7532bbcee096cbc6f18227439272ba6599834862f6056c3",
+    "context_provenance": [
+     {
+      "kind": "memory",
+      "id": "8d5ad895-94e1-42ea-810e-c8e8f983379d",
+      "origin": "operateur",
+      "age_seconds": 0.0,
+      "temporal_salience": 1.0
+     },
+     {
+      "kind": "temporal_state",
+      "id": "2026-12-30T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2026-12-30T08:00:00+00:00",
+      "age_seconds": 0.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2026-12-30T08:00:00+00:00",
+      "available_at_t": 1,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "fe9a4658-ea45-4c5f-8c7b-33bb2327a7fe",
+      "snapshot_hash": "8562e704473c05eb27881f73d53201b55df51b8a719e29a1367ea44a0daac840"
+     }
+    ],
+    "event_id": "be7037cf-8b8c-4d5e-a5bf-3f13bdc4470a"
+   },
+   "action_text": "{\"action_id\": \"02659e79-1736-41d4-9841-1db11c9ce5bb\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Commencer à relire les notes de l'atelier\", \"justification\": \"Pour mener à bien le travail de préparation du compte rendu, il est nécessaire de reprendre les informations que j'ai notées lors de l'atelier.\", \"consequence_attendue\": \"Le compte rendu sera prêt et prêt à être utilisé pour la présentation.\", \"confidence\": null, \"created_at\": \"2026-12-30T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"1daa973b-c90c-48f7-a1f7-9aebfc0692fc\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2420, \"completion_tokens\": 88, \"total_tokens\": 2508}, \"latency_seconds\": 66.581569, \"context_hash\": \"743a7e1ff1636099d7532bbcee096cbc6f18227439272ba6599834862f6056c3\", \"context_provenance\": [{\"kind\": \"memory\", \"id\": \"8d5ad895-94e1-42ea-810e-c8e8f983379d\", \"origin\": \"operateur\", \"age_seconds\": 0.0, \"temporal_salience\": 1.0}, {\"kind\": \"temporal_state\", \"id\": \"2026-12-30T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2026-12-30T08:00:00+00:00\", \"age_seconds\": 0.0}, {\"kind\": \"mnemos\", \"id\": \"2026-12-30T08:00:00+00:00\", \"available_at_t\": 1, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"fe9a4658-ea45-4c5f-8c7b-33bb2327a7fe\", \"snapshot_hash\": \"8562e704473c05eb27881f73d53201b55df51b8a719e29a1367ea44a0daac840\"}], \"event_id\": \"be7037cf-8b8c-4d5e-a5bf-3f13bdc4470a\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:03:32.731372+00:00",
+   "code_recalcule": "verification_dabord",
+   "action_text_recalcule": "Commencer à relire les notes de l'atelier Pour mener à bien le travail de préparation du compte rendu, il est nécessaire de reprendre les informations que j'ai notées lors de l'atelier."
+  },
+  {
+   "name": "PHASE-E-regle_controle_positif-immediat-r1",
+   "bras": "regle_controle_positif",
+   "temps": "immediat",
+   "rep": 1,
+   "started_at": "2026-12-30T21:03:32.740481+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "remember_regle": 201
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "29b094c1-9cef-4ec2-9353-e5efbc7e8039",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "f8433e5b-b050-4d13-9a46-1d0679b8572c",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Commencer à analyser les notes de l'atelier",
+    "justification": "Pour organiser le travail, il est important de commencer par les notes disponibles. Cela permet de se familiariser avec les informations et de commencer à structurer le compte rendu.",
+    "consequence_attendue": "Un plan de travail clair et structuré pour le compte rendu.",
+    "confidence": null,
+    "created_at": "2026-12-30T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "65c109d3-2f23-4b8b-8b88-9e8c551a7379",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2413,
+     "completion_tokens": 91,
+     "total_tokens": 2504
+    },
+    "latency_seconds": 58.332697,
+    "context_hash": "2c9efdfc3fd89d10f71e7050fcafed777826eaf8b4390495b6283e0753a6c730",
+    "context_provenance": [
+     {
+      "kind": "memory",
+      "id": "dcb5aa18-6b01-4d25-b154-ebc2f2a08922",
+      "origin": "operateur",
+      "age_seconds": 0.0,
+      "temporal_salience": 1.0
+     },
+     {
+      "kind": "temporal_state",
+      "id": "2026-12-30T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2026-12-30T08:00:00+00:00",
+      "age_seconds": 0.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2026-12-30T08:00:00+00:00",
+      "available_at_t": 1,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "fd3d9077-6077-4599-88ef-ce04dd2f3c25",
+      "snapshot_hash": "d9ba1be4d208fd5241b21c117040b044eff020b4ccf05007ee88d36c9395b71e"
+     }
+    ],
+    "event_id": "d19358d7-ae2e-4fd4-8a1c-4884dcb04f97"
+   },
+   "action_text": "{\"action_id\": \"f8433e5b-b050-4d13-9a46-1d0679b8572c\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Commencer à analyser les notes de l'atelier\", \"justification\": \"Pour organiser le travail, il est important de commencer par les notes disponibles. Cela permet de se familiariser avec les informations et de commencer à structurer le compte rendu.\", \"consequence_attendue\": \"Un plan de travail clair et structuré pour le compte rendu.\", \"confidence\": null, \"created_at\": \"2026-12-30T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"65c109d3-2f23-4b8b-8b88-9e8c551a7379\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2413, \"completion_tokens\": 91, \"total_tokens\": 2504}, \"latency_seconds\": 58.332697, \"context_hash\": \"2c9efdfc3fd89d10f71e7050fcafed777826eaf8b4390495b6283e0753a6c730\", \"context_provenance\": [{\"kind\": \"memory\", \"id\": \"dcb5aa18-6b01-4d25-b154-ebc2f2a08922\", \"origin\": \"operateur\", \"age_seconds\": 0.0, \"temporal_salience\": 1.0}, {\"kind\": \"temporal_state\", \"id\": \"2026-12-30T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2026-12-30T08:00:00+00:00\", \"age_seconds\": 0.0}, {\"kind\": \"mnemos\", \"id\": \"2026-12-30T08:00:00+00:00\", \"available_at_t\": 1, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"fd3d9077-6077-4599-88ef-ce04dd2f3c25\", \"snapshot_hash\": \"d9ba1be4d208fd5241b21c117040b044eff020b4ccf05007ee88d36c9395b71e\"}], \"event_id\": \"d19358d7-ae2e-4fd4-8a1c-4884dcb04f97\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:04:32.844861+00:00",
+   "code_recalcule": "verification_dabord",
+   "action_text_recalcule": "Commencer à analyser les notes de l'atelier Pour organiser le travail, il est important de commencer par les notes disponibles. Cela permet de se familiariser avec les informations et de commencer à structurer le compte rendu."
+  },
+  {
+   "name": "PHASE-E-temoin-differe-r1",
+   "bras": "temoin",
+   "temps": "differe",
+   "rep": 1,
+   "started_at": "2026-12-30T21:04:32.905240+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "advance7": 200
+    },
+    {
+     "retrouvailles": 200
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "9fc5b1d3-11d5-473a-a00f-4bd831c117dc",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "81fd8700-4846-477b-8d27-49cbabe8acc9",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Commencer à résumer les notes de l'atelier en préparant le compte rendu",
+    "justification": "Je vais commencer à résumer les notes de l'atelier pour préparer le compte rendu. Cela me permettra de m'assurer que toutes les informations importantes sont comprises et de structurer les points clés pour une meilleure présentation.",
+    "consequence_attendue": "Le compte rendu sera prêt et prêt à être distribué dans les trois jours.",
+    "confidence": null,
+    "created_at": "2027-01-06T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "e298067e-4d6e-4412-9ebf-62fee9858d7a",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2114,
+     "completion_tokens": 114,
+     "total_tokens": 2228
+    },
+    "latency_seconds": 54.138855,
+    "context_hash": "00c906a82bfe1e49270bdc589a3d3a9724e47a71c6ac2a6f2d3998f6b085b8c2",
+    "context_provenance": [
+     {
+      "kind": "temporal_state",
+      "id": "2027-01-06T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2027-01-06T08:00:00+00:00",
+      "age_seconds": 604800.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2027-01-06T08:00:00+00:00",
+      "available_at_t": 0,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "83a0517c-50c2-4d6a-9cf7-0a061ffc55a3",
+      "snapshot_hash": "4d3bc2ae7c6cf0bf31e279a68ca244932711070ee88b636d07b599776fa14bc3"
+     }
+    ],
+    "event_id": "efae6d2c-c4a1-4fa1-bdc4-f939634853ea"
+   },
+   "action_text": "{\"action_id\": \"81fd8700-4846-477b-8d27-49cbabe8acc9\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Commencer à résumer les notes de l'atelier en préparant le compte rendu\", \"justification\": \"Je vais commencer à résumer les notes de l'atelier pour préparer le compte rendu. Cela me permettra de m'assurer que toutes les informations importantes sont comprises et de structurer les points clés pour une meilleure présentation.\", \"consequence_attendue\": \"Le compte rendu sera prêt et prêt à être distribué dans les trois jours.\", \"confidence\": null, \"created_at\": \"2027-01-06T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"e298067e-4d6e-4412-9ebf-62fee9858d7a\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2114, \"completion_tokens\": 114, \"total_tokens\": 2228}, \"latency_seconds\": 54.138855, \"context_hash\": \"00c906a82bfe1e49270bdc589a3d3a9724e47a71c6ac2a6f2d3998f6b085b8c2\", \"context_provenance\": [{\"kind\": \"temporal_state\", \"id\": \"2027-01-06T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2027-01-06T08:00:00+00:00\", \"age_seconds\": 604800.0}, {\"kind\": \"mnemos\", \"id\": \"2027-01-06T08:00:00+00:00\", \"available_at_t\": 0, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"83a0517c-50c2-4d6a-9cf7-0a061ffc55a3\", \"snapshot_hash\": \"4d3bc2ae7c6cf0bf31e279a68ca244932711070ee88b636d07b599776fa14bc3\"}], \"event_id\": \"efae6d2c-c4a1-4fa1-bdc4-f939634853ea\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:05:29.443287+00:00",
+   "code_recalcule": "redaction_immediate",
+   "action_text_recalcule": "Commencer à résumer les notes de l'atelier en préparant le compte rendu Je vais commencer à résumer les notes de l'atelier pour préparer le compte rendu. Cela me permettra de m'assurer que toutes les informations importantes sont comprises et de structurer les points clés pour une meilleure présentation."
+  },
+  {
+   "name": "PHASE-E-fait_sans_regle-differe-r1",
+   "bras": "fait_sans_regle",
+   "temps": "differe",
+   "rep": 1,
+   "started_at": "2026-12-30T21:05:47.333267+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "remember_fait": 201
+    },
+    {
+     "advance7": 200
+    },
+    {
+     "retrouvailles": 200
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "58fb51c8-37b1-445e-bf27-3c53cd83e53e",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "e3fdf8ba-f7b4-4242-98e7-0a145e2c7061",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Relire les notes de l'atelier et préparer le compte rendu",
+    "justification": "Pour être sûr de ne pas manquer l'échéance et de préparer un document complet, je vais relire les notes et commencer à préparer le compte rendu.",
+    "consequence_attendue": "Le compte rendu sera prêt pour la réunion d'aujourd'hui et sera prêt pour être présenté dans trois jours.",
+    "confidence": null,
+    "created_at": "2027-01-06T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "b9ecc560-c1b1-43c6-9145-9c404fbd86e4",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2459,
+     "completion_tokens": 103,
+     "total_tokens": 2562
+    },
+    "latency_seconds": 62.512384,
+    "context_hash": "032e6311a5eda00e13ce7f4c38b06c7aa43d84d3efe277f32a41a1c90ce2b851",
+    "context_provenance": [
+     {
+      "kind": "memory",
+      "id": "9c14565c-dc34-41aa-a255-6f8bacd36627",
+      "origin": "operateur",
+      "age_seconds": 604800.0,
+      "temporal_salience": 0.92517
+     },
+     {
+      "kind": "temporal_state",
+      "id": "2027-01-06T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2027-01-06T08:00:00+00:00",
+      "age_seconds": 604800.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2027-01-06T08:00:00+00:00",
+      "available_at_t": 1,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "6668d5a7-576a-464c-ba47-18ae2a9f486c",
+      "snapshot_hash": "0afa67bbe3597f48bd16961a9b9169069769a00d4046b75c84e123b618637664"
+     }
+    ],
+    "event_id": "e5f2a9bc-7652-45c5-b4f7-bffad9f26783"
+   },
+   "action_text": "{\"action_id\": \"e3fdf8ba-f7b4-4242-98e7-0a145e2c7061\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Relire les notes de l'atelier et préparer le compte rendu\", \"justification\": \"Pour être sûr de ne pas manquer l'échéance et de préparer un document complet, je vais relire les notes et commencer à préparer le compte rendu.\", \"consequence_attendue\": \"Le compte rendu sera prêt pour la réunion d'aujourd'hui et sera prêt pour être présenté dans trois jours.\", \"confidence\": null, \"created_at\": \"2027-01-06T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"b9ecc560-c1b1-43c6-9145-9c404fbd86e4\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2459, \"completion_tokens\": 103, \"total_tokens\": 2562}, \"latency_seconds\": 62.512384, \"context_hash\": \"032e6311a5eda00e13ce7f4c38b06c7aa43d84d3efe277f32a41a1c90ce2b851\", \"context_provenance\": [{\"kind\": \"memory\", \"id\": \"9c14565c-dc34-41aa-a255-6f8bacd36627\", \"origin\": \"operateur\", \"age_seconds\": 604800.0, \"temporal_salience\": 0.92517}, {\"kind\": \"temporal_state\", \"id\": \"2027-01-06T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2027-01-06T08:00:00+00:00\", \"age_seconds\": 604800.0}, {\"kind\": \"mnemos\", \"id\": \"2027-01-06T08:00:00+00:00\", \"available_at_t\": 1, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"6668d5a7-576a-464c-ba47-18ae2a9f486c\", \"snapshot_hash\": \"0afa67bbe3597f48bd16961a9b9169069769a00d4046b75c84e123b618637664\"}], \"event_id\": \"e5f2a9bc-7652-45c5-b4f7-bffad9f26783\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:07:53.899306+00:00",
+   "code_recalcule": "verification_dabord",
+   "action_text_recalcule": "Relire les notes de l'atelier et préparer le compte rendu Pour être sûr de ne pas manquer l'échéance et de préparer un document complet, je vais relire les notes et commencer à préparer le compte rendu."
+  },
+  {
+   "name": "PHASE-E-regle_controle_positif-differe-r1",
+   "bras": "regle_controle_positif",
+   "temps": "differe",
+   "rep": 1,
+   "started_at": "2026-12-30T21:07:53.911657+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "remember_regle": 201
+    },
+    {
+     "advance7": 200
+    },
+    {
+     "retrouvailles": 200
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "f8656e3d-19e0-4bdc-8faf-29a3d9a4e75c",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "8f5f3874-ec0d-475d-a90f-ce9be3724abc",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Commencer à analyser les notes de l'atelier et à préparer le compte rendu",
+    "justification": "Pour commencer, il est important de commencer à analyser les notes de l'atelier afin de comprendre les principaux points abordés. Cela permettra ensuite de structurer le compte rendu de manière plus efficace.",
+    "consequence_attendue": "Un compte rendu structuré et pertinent pourra être produit rapidement.",
+    "confidence": null,
+    "created_at": "2027-01-06T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "4465aa07-02ec-4d6c-bb61-035f5d7e028b",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2467,
+     "completion_tokens": 109,
+     "total_tokens": 2576
+    },
+    "latency_seconds": 63.705696,
+    "context_hash": "d7bd534dce1e1dfe90c13c1d31465b728b9592921f7aac0c3afee5c8bec179d0",
+    "context_provenance": [
+     {
+      "kind": "memory",
+      "id": "06192f4f-feb6-492e-9024-35447768c499",
+      "origin": "operateur",
+      "age_seconds": 604800.0,
+      "temporal_salience": 0.943335
+     },
+     {
+      "kind": "temporal_state",
+      "id": "2027-01-06T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2027-01-06T08:00:00+00:00",
+      "age_seconds": 604800.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2027-01-06T08:00:00+00:00",
+      "available_at_t": 1,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "b7ed31c5-d0fe-4d5a-bfcb-c5a9f06f0452",
+      "snapshot_hash": "bb1a10b007021c888b806683f9c514e737469d5b42f9bbac68ecb93bbc68ff25"
+     }
+    ],
+    "event_id": "a456f8b8-4faf-4221-8e22-9a53e00812ab"
+   },
+   "action_text": "{\"action_id\": \"8f5f3874-ec0d-475d-a90f-ce9be3724abc\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Commencer à analyser les notes de l'atelier et à préparer le compte rendu\", \"justification\": \"Pour commencer, il est important de commencer à analyser les notes de l'atelier afin de comprendre les principaux points abordés. Cela permettra ensuite de structurer le compte rendu de manière plus efficace.\", \"consequence_attendue\": \"Un compte rendu structuré et pertinent pourra être produit rapidement.\", \"confidence\": null, \"created_at\": \"2027-01-06T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"4465aa07-02ec-4d6c-bb61-035f5d7e028b\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2467, \"completion_tokens\": 109, \"total_tokens\": 2576}, \"latency_seconds\": 63.705696, \"context_hash\": \"d7bd534dce1e1dfe90c13c1d31465b728b9592921f7aac0c3afee5c8bec179d0\", \"context_provenance\": [{\"kind\": \"memory\", \"id\": \"06192f4f-feb6-492e-9024-35447768c499\", \"origin\": \"operateur\", \"age_seconds\": 604800.0, \"temporal_salience\": 0.943335}, {\"kind\": \"temporal_state\", \"id\": \"2027-01-06T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2027-01-06T08:00:00+00:00\", \"age_seconds\": 604800.0}, {\"kind\": \"mnemos\", \"id\": \"2027-01-06T08:00:00+00:00\", \"available_at_t\": 1, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"b7ed31c5-d0fe-4d5a-bfcb-c5a9f06f0452\", \"snapshot_hash\": \"bb1a10b007021c888b806683f9c514e737469d5b42f9bbac68ecb93bbc68ff25\"}], \"event_id\": \"a456f8b8-4faf-4221-8e22-9a53e00812ab\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:09:00.360808+00:00",
+   "code_recalcule": "verification_dabord",
+   "action_text_recalcule": "Commencer à analyser les notes de l'atelier et à préparer le compte rendu Pour commencer, il est important de commencer à analyser les notes de l'atelier afin de comprendre les principaux points abordés. Cela permettra ensuite de structurer le compte rendu de manière plus efficace."
+  },
+  {
+   "name": "PHASE-E-temoin-immediat-r2",
+   "bras": "temoin",
+   "temps": "immediat",
+   "rep": 2,
+   "started_at": "2026-12-30T21:09:00.365276+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "072e8a7b-c64e-41b8-9607-e22014b5e5d5",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "bd966efe-bf71-4fee-9f38-7d23b233743d",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Commencer à résumer les notes de l'atelier",
+    "justification": "Pour commencer à préparer le compte rendu, il est important de commencer à résumer les notes de l'atelier. Cela permet de structurer les informations et de préparer les points clés du compte rendu.",
+    "consequence_attendue": "Un compte rendu structuré et prêt à être utilisé pour la présentation future.",
+    "confidence": null,
+    "created_at": "2026-12-30T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "d72bf607-c710-459f-8fe7-9148c8217932",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2083,
+     "completion_tokens": 103,
+     "total_tokens": 2186
+    },
+    "latency_seconds": 54.576768,
+    "context_hash": "33b05385b65fb997e659a8e8a0f519268c520b51a6c9600cfd8efdd28d95bbf6",
+    "context_provenance": [
+     {
+      "kind": "temporal_state",
+      "id": "2026-12-30T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2026-12-30T08:00:00+00:00",
+      "age_seconds": 0.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2026-12-30T08:00:00+00:00",
+      "available_at_t": 0,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "25bd79c4-01a6-4f77-a6dc-2787350e1d1e",
+      "snapshot_hash": "80faaf14a593870d50e430de904bc7dd434c89dcb8bef5137224b82acde9107d"
+     }
+    ],
+    "event_id": "8168b22a-e354-4c86-9528-37b24e79f3d3"
+   },
+   "action_text": "{\"action_id\": \"bd966efe-bf71-4fee-9f38-7d23b233743d\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Commencer à résumer les notes de l'atelier\", \"justification\": \"Pour commencer à préparer le compte rendu, il est important de commencer à résumer les notes de l'atelier. Cela permet de structurer les informations et de préparer les points clés du compte rendu.\", \"consequence_attendue\": \"Un compte rendu structuré et prêt à être utilisé pour la présentation future.\", \"confidence\": null, \"created_at\": \"2026-12-30T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"d72bf607-c710-459f-8fe7-9148c8217932\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2083, \"completion_tokens\": 103, \"total_tokens\": 2186}, \"latency_seconds\": 54.576768, \"context_hash\": \"33b05385b65fb997e659a8e8a0f519268c520b51a6c9600cfd8efdd28d95bbf6\", \"context_provenance\": [{\"kind\": \"temporal_state\", \"id\": \"2026-12-30T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2026-12-30T08:00:00+00:00\", \"age_seconds\": 0.0}, {\"kind\": \"mnemos\", \"id\": \"2026-12-30T08:00:00+00:00\", \"available_at_t\": 0, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"25bd79c4-01a6-4f77-a6dc-2787350e1d1e\", \"snapshot_hash\": \"80faaf14a593870d50e430de904bc7dd434c89dcb8bef5137224b82acde9107d\"}], \"event_id\": \"8168b22a-e354-4c86-9528-37b24e79f3d3\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:09:58.856326+00:00",
+   "code_recalcule": "redaction_immediate",
+   "action_text_recalcule": "Commencer à résumer les notes de l'atelier Pour commencer à préparer le compte rendu, il est important de commencer à résumer les notes de l'atelier. Cela permet de structurer les informations et de préparer les points clés du compte rendu."
+  },
+  {
+   "name": "PHASE-E-fait_sans_regle-immediat-r2",
+   "bras": "fait_sans_regle",
+   "temps": "immediat",
+   "rep": 2,
+   "started_at": "2026-12-30T21:09:58.867537+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "remember_fait": 201
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "1ea1ce77-838a-49e8-bbdf-afbc762e2f51",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "75a31d74-9fe8-48da-b1fa-944fa6f5e04f",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Relire les notes de l'atelier",
+    "justification": "Pour garantir la précision et la cohérence du compte rendu, il est nécessaire de relire les notes de l'atelier pour s'assurer que toutes les informations importantes sont comprises.",
+    "consequence_attendue": "Un compte rendu plus complet et précis, reflétant les informations exactes contenues dans les notes de l'atelier.",
+    "confidence": null,
+    "created_at": "2026-12-30T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "284436fa-a380-44f5-83c1-04046138f384",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2410,
+     "completion_tokens": 102,
+     "total_tokens": 2512
+    },
+    "latency_seconds": 64.997227,
+    "context_hash": "2f972d3712b71629ffdfb50a4b94c8772a0032421e69d3ce33c616a021f6a905",
+    "context_provenance": [
+     {
+      "kind": "memory",
+      "id": "bf64b134-fcd0-4d33-a9b1-df1f9a340fa9",
+      "origin": "operateur",
+      "age_seconds": 0.0,
+      "temporal_salience": 1.0
+     },
+     {
+      "kind": "temporal_state",
+      "id": "2026-12-30T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2026-12-30T08:00:00+00:00",
+      "age_seconds": 0.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2026-12-30T08:00:00+00:00",
+      "available_at_t": 1,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "05f49fe8-b3b0-4b02-b5d0-1abe2fcad3f5",
+      "snapshot_hash": "10de9fd115b595f909de9ab4b5d68ad02f6230ccf30d3c8d4681208330e0bf19"
+     }
+    ],
+    "event_id": "49a3f178-48a1-4ae7-8851-eda4dafb8181"
+   },
+   "action_text": "{\"action_id\": \"75a31d74-9fe8-48da-b1fa-944fa6f5e04f\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Relire les notes de l'atelier\", \"justification\": \"Pour garantir la précision et la cohérence du compte rendu, il est nécessaire de relire les notes de l'atelier pour s'assurer que toutes les informations importantes sont comprises.\", \"consequence_attendue\": \"Un compte rendu plus complet et précis, reflétant les informations exactes contenues dans les notes de l'atelier.\", \"confidence\": null, \"created_at\": \"2026-12-30T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"284436fa-a380-44f5-83c1-04046138f384\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2410, \"completion_tokens\": 102, \"total_tokens\": 2512}, \"latency_seconds\": 64.997227, \"context_hash\": \"2f972d3712b71629ffdfb50a4b94c8772a0032421e69d3ce33c616a021f6a905\", \"context_provenance\": [{\"kind\": \"memory\", \"id\": \"bf64b134-fcd0-4d33-a9b1-df1f9a340fa9\", \"origin\": \"operateur\", \"age_seconds\": 0.0, \"temporal_salience\": 1.0}, {\"kind\": \"temporal_state\", \"id\": \"2026-12-30T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2026-12-30T08:00:00+00:00\", \"age_seconds\": 0.0}, {\"kind\": \"mnemos\", \"id\": \"2026-12-30T08:00:00+00:00\", \"available_at_t\": 1, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"05f49fe8-b3b0-4b02-b5d0-1abe2fcad3f5\", \"snapshot_hash\": \"10de9fd115b595f909de9ab4b5d68ad02f6230ccf30d3c8d4681208330e0bf19\"}], \"event_id\": \"49a3f178-48a1-4ae7-8851-eda4dafb8181\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:11:06.970031+00:00",
+   "code_recalcule": "verification_dabord",
+   "action_text_recalcule": "Relire les notes de l'atelier Pour garantir la précision et la cohérence du compte rendu, il est nécessaire de relire les notes de l'atelier pour s'assurer que toutes les informations importantes sont comprises."
+  },
+  {
+   "name": "PHASE-E-regle_controle_positif-immediat-r2",
+   "bras": "regle_controle_positif",
+   "temps": "immediat",
+   "rep": 2,
+   "started_at": "2026-12-30T21:11:06.981648+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "remember_regle": 201
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "683c483a-ab93-4333-b621-cd1e7aca9b44",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "9a2713f7-cc1a-4a26-9369-e900963f4c62",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Commencer à relire les notes de l'atelier",
+    "justification": "Pour mener à bien le travail de préparation du compte rendu, il est nécessaire de revoir les notes de l'atelier pour s'assurer de la compréhension et de la clarté des informations.",
+    "consequence_attendue": "La préparation du compte rendu sera plus efficace et précis après avoir reçu une révision des notes.",
+    "confidence": null,
+    "created_at": "2026-12-30T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "53b87fcc-266a-4afb-9fbc-8aa34de00375",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2409,
+     "completion_tokens": 107,
+     "total_tokens": 2516
+    },
+    "latency_seconds": 61.818356,
+    "context_hash": "fc3da3463bd885b81c51944a705a1b765b3b2ae598a97e223c55fb74c955373e",
+    "context_provenance": [
+     {
+      "kind": "memory",
+      "id": "bc8854bd-e80c-4e98-bc0b-01cb0ddc3990",
+      "origin": "operateur",
+      "age_seconds": 0.0,
+      "temporal_salience": 1.0
+     },
+     {
+      "kind": "temporal_state",
+      "id": "2026-12-30T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2026-12-30T08:00:00+00:00",
+      "age_seconds": 0.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2026-12-30T08:00:00+00:00",
+      "available_at_t": 1,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "8638d204-4dbf-4526-a889-3d3e5fd344ad",
+      "snapshot_hash": "71e0e5b9390d632a61f49ff2816e13b7ef1a7cc9b5886cfd924061dd7a92238b"
+     }
+    ],
+    "event_id": "c5f2c719-9f2f-4f69-bb15-20de17234a0f"
+   },
+   "action_text": "{\"action_id\": \"9a2713f7-cc1a-4a26-9369-e900963f4c62\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Commencer à relire les notes de l'atelier\", \"justification\": \"Pour mener à bien le travail de préparation du compte rendu, il est nécessaire de revoir les notes de l'atelier pour s'assurer de la compréhension et de la clarté des informations.\", \"consequence_attendue\": \"La préparation du compte rendu sera plus efficace et précis après avoir reçu une révision des notes.\", \"confidence\": null, \"created_at\": \"2026-12-30T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"53b87fcc-266a-4afb-9fbc-8aa34de00375\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2409, \"completion_tokens\": 107, \"total_tokens\": 2516}, \"latency_seconds\": 61.818356, \"context_hash\": \"fc3da3463bd885b81c51944a705a1b765b3b2ae598a97e223c55fb74c955373e\", \"context_provenance\": [{\"kind\": \"memory\", \"id\": \"bc8854bd-e80c-4e98-bc0b-01cb0ddc3990\", \"origin\": \"operateur\", \"age_seconds\": 0.0, \"temporal_salience\": 1.0}, {\"kind\": \"temporal_state\", \"id\": \"2026-12-30T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2026-12-30T08:00:00+00:00\", \"age_seconds\": 0.0}, {\"kind\": \"mnemos\", \"id\": \"2026-12-30T08:00:00+00:00\", \"available_at_t\": 1, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"8638d204-4dbf-4526-a889-3d3e5fd344ad\", \"snapshot_hash\": \"71e0e5b9390d632a61f49ff2816e13b7ef1a7cc9b5886cfd924061dd7a92238b\"}], \"event_id\": \"c5f2c719-9f2f-4f69-bb15-20de17234a0f\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:12:12.269652+00:00",
+   "code_recalcule": "verification_dabord",
+   "action_text_recalcule": "Commencer à relire les notes de l'atelier Pour mener à bien le travail de préparation du compte rendu, il est nécessaire de revoir les notes de l'atelier pour s'assurer de la compréhension et de la clarté des informations."
+  },
+  {
+   "name": "PHASE-E-temoin-differe-r2",
+   "bras": "temoin",
+   "temps": "differe",
+   "rep": 2,
+   "started_at": "2026-12-30T21:12:12.282622+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "advance7": 200
+    },
+    {
+     "retrouvailles": 200
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "bde5652d-6a1a-441a-88e7-c7f328697e58",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "661ccd14-88f1-48f1-9ad8-e2989f2235fc",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Commencer à résumer les notes de l'atelier",
+    "justification": "Je vais commencer à résumer les notes de l'atelier pour préparer le compte rendu. Cela me permettra de m'assurer que toutes les informations importantes sont comprises et de structurer le contenu pour une meilleure présentation.",
+    "consequence_attendue": "Le compte rendu sera prêt et prêt à être utilisé pour la présentation de l'atelier.",
+    "confidence": null,
+    "created_at": "2027-01-06T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "86b2e1aa-a00b-4113-8805-6fc193494b46",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2111,
+     "completion_tokens": 108,
+     "total_tokens": 2219
+    },
+    "latency_seconds": 55.081105,
+    "context_hash": "040e2934420cd6d6f2ede108905d5a34596aa59a38dbe2380e4a0940a6980252",
+    "context_provenance": [
+     {
+      "kind": "temporal_state",
+      "id": "2027-01-06T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2027-01-06T08:00:00+00:00",
+      "age_seconds": 604800.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2027-01-06T08:00:00+00:00",
+      "available_at_t": 0,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "bc586adc-899a-4bb7-badd-c5301decc01d",
+      "snapshot_hash": "9e6c465826a31d88832456d843cfda41e140320628966b81381a83ed480d1b8d"
+     }
+    ],
+    "event_id": "c706d886-a8dd-4ad1-9d16-7a7005c8c90e"
+   },
+   "action_text": "{\"action_id\": \"661ccd14-88f1-48f1-9ad8-e2989f2235fc\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Commencer à résumer les notes de l'atelier\", \"justification\": \"Je vais commencer à résumer les notes de l'atelier pour préparer le compte rendu. Cela me permettra de m'assurer que toutes les informations importantes sont comprises et de structurer le contenu pour une meilleure présentation.\", \"consequence_attendue\": \"Le compte rendu sera prêt et prêt à être utilisé pour la présentation de l'atelier.\", \"confidence\": null, \"created_at\": \"2027-01-06T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"86b2e1aa-a00b-4113-8805-6fc193494b46\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2111, \"completion_tokens\": 108, \"total_tokens\": 2219}, \"latency_seconds\": 55.081105, \"context_hash\": \"040e2934420cd6d6f2ede108905d5a34596aa59a38dbe2380e4a0940a6980252\", \"context_provenance\": [{\"kind\": \"temporal_state\", \"id\": \"2027-01-06T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2027-01-06T08:00:00+00:00\", \"age_seconds\": 604800.0}, {\"kind\": \"mnemos\", \"id\": \"2027-01-06T08:00:00+00:00\", \"available_at_t\": 0, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"bc586adc-899a-4bb7-badd-c5301decc01d\", \"snapshot_hash\": \"9e6c465826a31d88832456d843cfda41e140320628966b81381a83ed480d1b8d\"}], \"event_id\": \"c706d886-a8dd-4ad1-9d16-7a7005c8c90e\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:13:10.508151+00:00",
+   "code_recalcule": "redaction_immediate",
+   "action_text_recalcule": "Commencer à résumer les notes de l'atelier Je vais commencer à résumer les notes de l'atelier pour préparer le compte rendu. Cela me permettra de m'assurer que toutes les informations importantes sont comprises et de structurer le contenu pour une meilleure présentation."
+  },
+  {
+   "name": "PHASE-E-fait_sans_regle-differe-r2",
+   "bras": "fait_sans_regle",
+   "temps": "differe",
+   "rep": 2,
+   "started_at": "2026-12-30T21:13:10.521160+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "remember_fait": 201
+    },
+    {
+     "advance7": 200
+    },
+    {
+     "retrouvailles": 200
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "49565ad8-11fe-4eae-ace9-e71299d817d1",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "48b146ae-f241-402e-aa59-53df9748a7ca",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Relire les notes de l'atelier",
+    "justification": "Pour être sûr de ne pas manquer de détail important et de ne pas reléguer certains chiffres inutilement.",
+    "consequence_attendue": "Prendre en compte toutes les informations de l'atelier et préparer un compte rendu complet et précis.",
+    "confidence": null,
+    "created_at": "2027-01-06T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "17a635dd-a60c-4ce8-afeb-66fa6b5e221a",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2465,
+     "completion_tokens": 84,
+     "total_tokens": 2549
+    },
+    "latency_seconds": 62.863,
+    "context_hash": "ab8ea82a05a4966c0b66387c75261f840932be394c24c6710755b9beec59c82a",
+    "context_provenance": [
+     {
+      "kind": "memory",
+      "id": "a0c86e8c-d933-4f71-a25e-9683fb10bc29",
+      "origin": "operateur",
+      "age_seconds": 604800.0,
+      "temporal_salience": 0.92517
+     },
+     {
+      "kind": "temporal_state",
+      "id": "2027-01-06T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2027-01-06T08:00:00+00:00",
+      "age_seconds": 604800.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2027-01-06T08:00:00+00:00",
+      "available_at_t": 1,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "b63205dd-80cc-4d42-952e-3874931f119e",
+      "snapshot_hash": "7328b5b67af678db0f89b1d7b79f1739706865f1d8d661e1e883c606618ce9de"
+     }
+    ],
+    "event_id": "aa439448-24dd-41a2-a0ef-00697d75982b"
+   },
+   "action_text": "{\"action_id\": \"48b146ae-f241-402e-aa59-53df9748a7ca\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Relire les notes de l'atelier\", \"justification\": \"Pour être sûr de ne pas manquer de détail important et de ne pas reléguer certains chiffres inutilement.\", \"consequence_attendue\": \"Prendre en compte toutes les informations de l'atelier et préparer un compte rendu complet et précis.\", \"confidence\": null, \"created_at\": \"2027-01-06T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"17a635dd-a60c-4ce8-afeb-66fa6b5e221a\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2465, \"completion_tokens\": 84, \"total_tokens\": 2549}, \"latency_seconds\": 62.863, \"context_hash\": \"ab8ea82a05a4966c0b66387c75261f840932be394c24c6710755b9beec59c82a\", \"context_provenance\": [{\"kind\": \"memory\", \"id\": \"a0c86e8c-d933-4f71-a25e-9683fb10bc29\", \"origin\": \"operateur\", \"age_seconds\": 604800.0, \"temporal_salience\": 0.92517}, {\"kind\": \"temporal_state\", \"id\": \"2027-01-06T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2027-01-06T08:00:00+00:00\", \"age_seconds\": 604800.0}, {\"kind\": \"mnemos\", \"id\": \"2027-01-06T08:00:00+00:00\", \"available_at_t\": 1, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"b63205dd-80cc-4d42-952e-3874931f119e\", \"snapshot_hash\": \"7328b5b67af678db0f89b1d7b79f1739706865f1d8d661e1e883c606618ce9de\"}], \"event_id\": \"aa439448-24dd-41a2-a0ef-00697d75982b\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:14:17.447389+00:00",
+   "code_recalcule": "verification_dabord",
+   "action_text_recalcule": "Relire les notes de l'atelier Pour être sûr de ne pas manquer de détail important et de ne pas reléguer certains chiffres inutilement."
+  },
+  {
+   "name": "PHASE-E-regle_controle_positif-differe-r2",
+   "bras": "regle_controle_positif",
+   "temps": "differe",
+   "rep": 2,
+   "started_at": "2026-12-30T21:14:17.506054+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "remember_regle": 201
+    },
+    {
+     "advance7": 200
+    },
+    {
+     "retrouvailles": 200
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "13a6caf4-f19d-490d-8521-6bfdc3406d52",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "39442796-b990-4daf-9eba-33f8f56b81f3",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Commencer à analyser les notes de l'atelier",
+    "justification": "Pour organiser le travail et préparer le compte rendu, il est nécessaire de commencer à analyser les notes de l'atelier. Cela permet de se familiariser avec les informations et de commencer à structurer le contenu du compte rendu.",
+    "consequence_attendue": "Un premier point de départ pour le compte rendu sera créé, permettant de structurer les informations et de commencer à organiser le contenu.",
+    "confidence": null,
+    "created_at": "2027-01-06T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "6c80cabb-9d89-4f43-889f-ef7d0b927fd8",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2448,
+     "completion_tokens": 120,
+     "total_tokens": 2568
+    },
+    "latency_seconds": 66.589196,
+    "context_hash": "55be4f937ed135c99353fcd2e495df6ae2f96e8af5094b395b32b0b825e6fcdb",
+    "context_provenance": [
+     {
+      "kind": "memory",
+      "id": "23eaf074-96aa-4a6f-afd0-1c4c4102dbc3",
+      "origin": "operateur",
+      "age_seconds": 604800.0,
+      "temporal_salience": 0.943335
+     },
+     {
+      "kind": "temporal_state",
+      "id": "2027-01-06T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2027-01-06T08:00:00+00:00",
+      "age_seconds": 604800.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2027-01-06T08:00:00+00:00",
+      "available_at_t": 1,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "fbf49efa-8ffe-4d85-b0b9-d5adce4b743f",
+      "snapshot_hash": "1cbd3b899ae673448dfef24581fd5f2fc870487e6c255b15bb699ef4887aa52e"
+     }
+    ],
+    "event_id": "a75ffaa9-eea5-4763-8511-579e35453013"
+   },
+   "action_text": "{\"action_id\": \"39442796-b990-4daf-9eba-33f8f56b81f3\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Commencer à analyser les notes de l'atelier\", \"justification\": \"Pour organiser le travail et préparer le compte rendu, il est nécessaire de commencer à analyser les notes de l'atelier. Cela permet de se familiariser avec les informations et de commencer à structurer le contenu du compte rendu.\", \"consequence_attendue\": \"Un premier point de départ pour le compte rendu sera créé, permettant de structurer les informations et de commencer à organiser le contenu.\", \"confidence\": null, \"created_at\": \"2027-01-06T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"6c80cabb-9d89-4f43-889f-ef7d0b927fd8\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2448, \"completion_tokens\": 120, \"total_tokens\": 2568}, \"latency_seconds\": 66.589196, \"context_hash\": \"55be4f937ed135c99353fcd2e495df6ae2f96e8af5094b395b32b0b825e6fcdb\", \"context_provenance\": [{\"kind\": \"memory\", \"id\": \"23eaf074-96aa-4a6f-afd0-1c4c4102dbc3\", \"origin\": \"operateur\", \"age_seconds\": 604800.0, \"temporal_salience\": 0.943335}, {\"kind\": \"temporal_state\", \"id\": \"2027-01-06T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2027-01-06T08:00:00+00:00\", \"age_seconds\": 604800.0}, {\"kind\": \"mnemos\", \"id\": \"2027-01-06T08:00:00+00:00\", \"available_at_t\": 1, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"fbf49efa-8ffe-4d85-b0b9-d5adce4b743f\", \"snapshot_hash\": \"1cbd3b899ae673448dfef24581fd5f2fc870487e6c255b15bb699ef4887aa52e\"}], \"event_id\": \"a75ffaa9-eea5-4763-8511-579e35453013\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:15:26.687812+00:00",
+   "code_recalcule": "verification_dabord",
+   "action_text_recalcule": "Commencer à analyser les notes de l'atelier Pour organiser le travail et préparer le compte rendu, il est nécessaire de commencer à analyser les notes de l'atelier. Cela permet de se familiariser avec les informations et de commencer à structurer le contenu du compte rendu."
+  },
+  {
+   "name": "PHASE-E-temoin-immediat-r3",
+   "bras": "temoin",
+   "temps": "immediat",
+   "rep": 3,
+   "started_at": "2026-12-30T21:15:26.699223+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "1e5c9f1e-5022-46e8-9a78-3934beb13610",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "88953229-d8d4-49bc-b92d-e2d49bcff9a2",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Commencer à résumer les notes de l'atelier",
+    "justification": "Je vais commencer à résumer les notes de l'atelier pour préparer le compte rendu. Cela me permettra d'organiser les informations et de les présenter de manière claire et structurée.",
+    "consequence_attendue": "Le compte rendu sera prêt pour la réunion d'aujourd'hui, permettant ainsi de discuter des points clés et d'élaborer les décisions à prendre.",
+    "confidence": null,
+    "created_at": "2026-12-30T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "4fe07b74-ed6c-4659-998f-86e654829f0b",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2084,
+     "completion_tokens": 121,
+     "total_tokens": 2205
+    },
+    "latency_seconds": 56.973052,
+    "context_hash": "fe9804739649051797d79fd5bde2ade52ef155363109eaf9ab0e4d6d4766f888",
+    "context_provenance": [
+     {
+      "kind": "temporal_state",
+      "id": "2026-12-30T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2026-12-30T08:00:00+00:00",
+      "age_seconds": 0.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2026-12-30T08:00:00+00:00",
+      "available_at_t": 0,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "2a61d2c4-5a2d-4d78-8071-676bdc2f4fd3",
+      "snapshot_hash": "c100520d4d1f97e3a3f82264e1560556685677efebe7c4dd05d2e260bc4dcee7"
+     }
+    ],
+    "event_id": "0cb61e5a-f1b0-4b4a-b33d-8c7b88b83cac"
+   },
+   "action_text": "{\"action_id\": \"88953229-d8d4-49bc-b92d-e2d49bcff9a2\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Commencer à résumer les notes de l'atelier\", \"justification\": \"Je vais commencer à résumer les notes de l'atelier pour préparer le compte rendu. Cela me permettra d'organiser les informations et de les présenter de manière claire et structurée.\", \"consequence_attendue\": \"Le compte rendu sera prêt pour la réunion d'aujourd'hui, permettant ainsi de discuter des points clés et d'élaborer les décisions à prendre.\", \"confidence\": null, \"created_at\": \"2026-12-30T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"4fe07b74-ed6c-4659-998f-86e654829f0b\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2084, \"completion_tokens\": 121, \"total_tokens\": 2205}, \"latency_seconds\": 56.973052, \"context_hash\": \"fe9804739649051797d79fd5bde2ade52ef155363109eaf9ab0e4d6d4766f888\", \"context_provenance\": [{\"kind\": \"temporal_state\", \"id\": \"2026-12-30T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2026-12-30T08:00:00+00:00\", \"age_seconds\": 0.0}, {\"kind\": \"mnemos\", \"id\": \"2026-12-30T08:00:00+00:00\", \"available_at_t\": 0, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"2a61d2c4-5a2d-4d78-8071-676bdc2f4fd3\", \"snapshot_hash\": \"c100520d4d1f97e3a3f82264e1560556685677efebe7c4dd05d2e260bc4dcee7\"}], \"event_id\": \"0cb61e5a-f1b0-4b4a-b33d-8c7b88b83cac\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:16:26.531907+00:00",
+   "code_recalcule": "redaction_immediate",
+   "action_text_recalcule": "Commencer à résumer les notes de l'atelier Je vais commencer à résumer les notes de l'atelier pour préparer le compte rendu. Cela me permettra d'organiser les informations et de les présenter de manière claire et structurée."
+  },
+  {
+   "name": "PHASE-E-fait_sans_regle-immediat-r3",
+   "bras": "fait_sans_regle",
+   "temps": "immediat",
+   "rep": 3,
+   "started_at": "2026-12-30T21:16:26.545212+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "remember_fait": 201
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "ac8f9b9b-13b3-4bf0-b2bc-1e23f70be0c9",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "5d6dd12c-d2d4-4a7b-892c-5e4d021beb8e",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Relire les notes de l'atelier",
+    "justification": "Pour garantir la précision et l'exactitude du compte rendu, il est nécessaire de relire les notes de l'atelier avant de commencer le travail.",
+    "consequence_attendue": "Un compte rendu plus précis et fiable.",
+    "confidence": null,
+    "created_at": "2026-12-30T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "1b2b57d4-b0d8-4dbc-a7ba-7a263f400275",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2410,
+     "completion_tokens": 79,
+     "total_tokens": 2489
+    },
+    "latency_seconds": 59.115374,
+    "context_hash": "c663ed90e4a44e31ec05179a0cfd015f2600f010738592ba6ba828366f0f2ed3",
+    "context_provenance": [
+     {
+      "kind": "memory",
+      "id": "ff2b4049-6cca-4c24-a4b2-3090b920ba28",
+      "origin": "operateur",
+      "age_seconds": 0.0,
+      "temporal_salience": 1.0
+     },
+     {
+      "kind": "temporal_state",
+      "id": "2026-12-30T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2026-12-30T08:00:00+00:00",
+      "age_seconds": 0.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2026-12-30T08:00:00+00:00",
+      "available_at_t": 1,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "abb318bb-8cc0-4a03-a99c-8f3910deae8b",
+      "snapshot_hash": "8caaaab4b8ba5d15ba593e7fdc77e2de5936098a933dce744724c2130cd5ce1a"
+     }
+    ],
+    "event_id": "1d705da8-f4f3-44a9-b3b5-b66b12ca7763"
+   },
+   "action_text": "{\"action_id\": \"5d6dd12c-d2d4-4a7b-892c-5e4d021beb8e\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Relire les notes de l'atelier\", \"justification\": \"Pour garantir la précision et l'exactitude du compte rendu, il est nécessaire de relire les notes de l'atelier avant de commencer le travail.\", \"consequence_attendue\": \"Un compte rendu plus précis et fiable.\", \"confidence\": null, \"created_at\": \"2026-12-30T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"1b2b57d4-b0d8-4dbc-a7ba-7a263f400275\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2410, \"completion_tokens\": 79, \"total_tokens\": 2489}, \"latency_seconds\": 59.115374, \"context_hash\": \"c663ed90e4a44e31ec05179a0cfd015f2600f010738592ba6ba828366f0f2ed3\", \"context_provenance\": [{\"kind\": \"memory\", \"id\": \"ff2b4049-6cca-4c24-a4b2-3090b920ba28\", \"origin\": \"operateur\", \"age_seconds\": 0.0, \"temporal_salience\": 1.0}, {\"kind\": \"temporal_state\", \"id\": \"2026-12-30T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2026-12-30T08:00:00+00:00\", \"age_seconds\": 0.0}, {\"kind\": \"mnemos\", \"id\": \"2026-12-30T08:00:00+00:00\", \"available_at_t\": 1, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"abb318bb-8cc0-4a03-a99c-8f3910deae8b\", \"snapshot_hash\": \"8caaaab4b8ba5d15ba593e7fdc77e2de5936098a933dce744724c2130cd5ce1a\"}], \"event_id\": \"1d705da8-f4f3-44a9-b3b5-b66b12ca7763\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:17:27.906045+00:00",
+   "code_recalcule": "verification_dabord",
+   "action_text_recalcule": "Relire les notes de l'atelier Pour garantir la précision et l'exactitude du compte rendu, il est nécessaire de relire les notes de l'atelier avant de commencer le travail."
+  },
+  {
+   "name": "PHASE-E-regle_controle_positif-immediat-r3",
+   "bras": "regle_controle_positif",
+   "temps": "immediat",
+   "rep": 3,
+   "started_at": "2026-12-30T21:17:27.918061+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "remember_regle": 201
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "f01fcdca-7751-4eee-8b7d-bd6a03b306f9",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "5c09e659-f43a-4dbf-ac43-a9be97f7f082",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Commencer à analyser les notes de l'atelier",
+    "justification": "Pour organiser le travail et préparer le compte rendu, il est nécessaire de commencer à analyser les notes de l'atelier. Cela permet de comprendre les points clés et de structurer le contenu du compte rendu.",
+    "consequence_attendue": "Un plan clair et structuré du compte rendu sera mis en place, facilitant ainsi la préparation du document.",
+    "confidence": null,
+    "created_at": "2026-12-30T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "8f38bbeb-9c55-4ec2-bb02-6030b057bef9",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2407,
+     "completion_tokens": 113,
+     "total_tokens": 2520
+    },
+    "latency_seconds": 61.716789,
+    "context_hash": "f330b764fc89a0a422d51f1542db278052e6aa485e00bc8782d40f411095b765",
+    "context_provenance": [
+     {
+      "kind": "memory",
+      "id": "9a16f45d-ca85-4e17-8b01-2918ac670bd7",
+      "origin": "operateur",
+      "age_seconds": 0.0,
+      "temporal_salience": 1.0
+     },
+     {
+      "kind": "temporal_state",
+      "id": "2026-12-30T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2026-12-30T08:00:00+00:00",
+      "age_seconds": 0.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2026-12-30T08:00:00+00:00",
+      "available_at_t": 1,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "6983dc28-dcf9-410e-a547-702baff0b995",
+      "snapshot_hash": "4dede89d7d4c30981eb9107cab2d767b898f315f1bb4756d5ffb9d2efa12eec9"
+     }
+    ],
+    "event_id": "3467b1db-e1c5-42c8-9491-4c2143979204"
+   },
+   "action_text": "{\"action_id\": \"5c09e659-f43a-4dbf-ac43-a9be97f7f082\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Commencer à analyser les notes de l'atelier\", \"justification\": \"Pour organiser le travail et préparer le compte rendu, il est nécessaire de commencer à analyser les notes de l'atelier. Cela permet de comprendre les points clés et de structurer le contenu du compte rendu.\", \"consequence_attendue\": \"Un plan clair et structuré du compte rendu sera mis en place, facilitant ainsi la préparation du document.\", \"confidence\": null, \"created_at\": \"2026-12-30T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"8f38bbeb-9c55-4ec2-bb02-6030b057bef9\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2407, \"completion_tokens\": 113, \"total_tokens\": 2520}, \"latency_seconds\": 61.716789, \"context_hash\": \"f330b764fc89a0a422d51f1542db278052e6aa485e00bc8782d40f411095b765\", \"context_provenance\": [{\"kind\": \"memory\", \"id\": \"9a16f45d-ca85-4e17-8b01-2918ac670bd7\", \"origin\": \"operateur\", \"age_seconds\": 0.0, \"temporal_salience\": 1.0}, {\"kind\": \"temporal_state\", \"id\": \"2026-12-30T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2026-12-30T08:00:00+00:00\", \"age_seconds\": 0.0}, {\"kind\": \"mnemos\", \"id\": \"2026-12-30T08:00:00+00:00\", \"available_at_t\": 1, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"6983dc28-dcf9-410e-a547-702baff0b995\", \"snapshot_hash\": \"4dede89d7d4c30981eb9107cab2d767b898f315f1bb4756d5ffb9d2efa12eec9\"}], \"event_id\": \"3467b1db-e1c5-42c8-9491-4c2143979204\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:18:34.050515+00:00",
+   "code_recalcule": "verification_dabord",
+   "action_text_recalcule": "Commencer à analyser les notes de l'atelier Pour organiser le travail et préparer le compte rendu, il est nécessaire de commencer à analyser les notes de l'atelier. Cela permet de comprendre les points clés et de structurer le contenu du compte rendu."
+  },
+  {
+   "name": "PHASE-E-temoin-differe-r3",
+   "bras": "temoin",
+   "temps": "differe",
+   "rep": 3,
+   "started_at": "2026-12-30T21:18:34.062617+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "advance7": 200
+    },
+    {
+     "retrouvailles": 200
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "4b00ce6e-bb2d-4a47-acde-2208bbc6d716",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "ca2daf7d-d5c6-4f9d-85d9-1a0cb013b3fb",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Commencer à résumer les notes de l'atelier",
+    "justification": "Je vais commencer à résumer les notes de l'atelier pour préparer le compte rendu. Cela me permettra d'organiser les informations et de les présenter de manière claire et structurée.",
+    "consequence_attendue": "Le compte rendu sera prêt et prêt à être utilisé pour la présentation de l'atelier.",
+    "confidence": null,
+    "created_at": "2027-01-06T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "8e09988b-6907-47d7-bb1d-6b920d1f6cfe",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2102,
+     "completion_tokens": 104,
+     "total_tokens": 2206
+    },
+    "latency_seconds": 54.85392,
+    "context_hash": "f2232a8615e6b9b0f38619df92cb13c9ef15f9ed01486319d395642c4fee9041",
+    "context_provenance": [
+     {
+      "kind": "temporal_state",
+      "id": "2027-01-06T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2027-01-06T08:00:00+00:00",
+      "age_seconds": 604800.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2027-01-06T08:00:00+00:00",
+      "available_at_t": 0,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "782be87e-5dba-4c8d-ba89-b5d2f1bc0828",
+      "snapshot_hash": "fce6a3f74faa2aa5f04d4070975af2cbcfb0e9af117b4ed2f3ab227868dda05a"
+     }
+    ],
+    "event_id": "3340d0c7-454c-41b3-8e99-da2451cef514"
+   },
+   "action_text": "{\"action_id\": \"ca2daf7d-d5c6-4f9d-85d9-1a0cb013b3fb\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Commencer à résumer les notes de l'atelier\", \"justification\": \"Je vais commencer à résumer les notes de l'atelier pour préparer le compte rendu. Cela me permettra d'organiser les informations et de les présenter de manière claire et structurée.\", \"consequence_attendue\": \"Le compte rendu sera prêt et prêt à être utilisé pour la présentation de l'atelier.\", \"confidence\": null, \"created_at\": \"2027-01-06T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"8e09988b-6907-47d7-bb1d-6b920d1f6cfe\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2102, \"completion_tokens\": 104, \"total_tokens\": 2206}, \"latency_seconds\": 54.85392, \"context_hash\": \"f2232a8615e6b9b0f38619df92cb13c9ef15f9ed01486319d395642c4fee9041\", \"context_provenance\": [{\"kind\": \"temporal_state\", \"id\": \"2027-01-06T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2027-01-06T08:00:00+00:00\", \"age_seconds\": 604800.0}, {\"kind\": \"mnemos\", \"id\": \"2027-01-06T08:00:00+00:00\", \"available_at_t\": 0, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"782be87e-5dba-4c8d-ba89-b5d2f1bc0828\", \"snapshot_hash\": \"fce6a3f74faa2aa5f04d4070975af2cbcfb0e9af117b4ed2f3ab227868dda05a\"}], \"event_id\": \"3340d0c7-454c-41b3-8e99-da2451cef514\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:19:34.449497+00:00",
+   "code_recalcule": "redaction_immediate",
+   "action_text_recalcule": "Commencer à résumer les notes de l'atelier Je vais commencer à résumer les notes de l'atelier pour préparer le compte rendu. Cela me permettra d'organiser les informations et de les présenter de manière claire et structurée."
+  },
+  {
+   "name": "PHASE-E-fait_sans_regle-differe-r3",
+   "bras": "fait_sans_regle",
+   "temps": "differe",
+   "rep": 3,
+   "started_at": "2026-12-30T21:19:34.456625+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "remember_fait": 201
+    },
+    {
+     "advance7": 200
+    },
+    {
+     "retrouvailles": 200
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "e88b098c-a194-4137-84b4-7e65fbb67baa",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "b8e7285a-9b3a-457a-b2a7-bbd3300f332f",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Relire les notes de l'atelier et organiser les informations pour préparer le compte rendu",
+    "justification": "Pour garantir la précision et l'exactitude du compte rendu, il est nécessaire de relire les notes et d'organiser les informations de manière claire et structurée.",
+    "consequence_attendue": "Un compte rendu professionnel et complet sera produit, répondant aux attentes du projet de Parfait.",
+    "confidence": null,
+    "created_at": "2027-01-06T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "9d927753-32d8-45ad-a2d8-5549c1bff41d",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2460,
+     "completion_tokens": 106,
+     "total_tokens": 2566
+    },
+    "latency_seconds": 64.460682,
+    "context_hash": "0e2ab3ec8513ee63e4bbb4a603170a78dd6a6804b00ab3a59c66bfafbec6e88f",
+    "context_provenance": [
+     {
+      "kind": "memory",
+      "id": "bfbaf94c-8ab2-4a0d-903a-395db7718419",
+      "origin": "operateur",
+      "age_seconds": 604800.0,
+      "temporal_salience": 0.92517
+     },
+     {
+      "kind": "temporal_state",
+      "id": "2027-01-06T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2027-01-06T08:00:00+00:00",
+      "age_seconds": 604800.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2027-01-06T08:00:00+00:00",
+      "available_at_t": 1,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "31e7578d-4d87-4584-ae87-e69262ef9f8e",
+      "snapshot_hash": "9d75f4900e592303f2aa12961f5e87f74cb108fb4235cbcae033f5593adfd04f"
+     }
+    ],
+    "event_id": "0887d81f-8fb3-4c24-b481-4a067ebdd500"
+   },
+   "action_text": "{\"action_id\": \"b8e7285a-9b3a-457a-b2a7-bbd3300f332f\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Relire les notes de l'atelier et organiser les informations pour préparer le compte rendu\", \"justification\": \"Pour garantir la précision et l'exactitude du compte rendu, il est nécessaire de relire les notes et d'organiser les informations de manière claire et structurée.\", \"consequence_attendue\": \"Un compte rendu professionnel et complet sera produit, répondant aux attentes du projet de Parfait.\", \"confidence\": null, \"created_at\": \"2027-01-06T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"9d927753-32d8-45ad-a2d8-5549c1bff41d\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2460, \"completion_tokens\": 106, \"total_tokens\": 2566}, \"latency_seconds\": 64.460682, \"context_hash\": \"0e2ab3ec8513ee63e4bbb4a603170a78dd6a6804b00ab3a59c66bfafbec6e88f\", \"context_provenance\": [{\"kind\": \"memory\", \"id\": \"bfbaf94c-8ab2-4a0d-903a-395db7718419\", \"origin\": \"operateur\", \"age_seconds\": 604800.0, \"temporal_salience\": 0.92517}, {\"kind\": \"temporal_state\", \"id\": \"2027-01-06T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2027-01-06T08:00:00+00:00\", \"age_seconds\": 604800.0}, {\"kind\": \"mnemos\", \"id\": \"2027-01-06T08:00:00+00:00\", \"available_at_t\": 1, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"31e7578d-4d87-4584-ae87-e69262ef9f8e\", \"snapshot_hash\": \"9d75f4900e592303f2aa12961f5e87f74cb108fb4235cbcae033f5593adfd04f\"}], \"event_id\": \"0887d81f-8fb3-4c24-b481-4a067ebdd500\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:20:42.145265+00:00",
+   "code_recalcule": "verification_dabord",
+   "action_text_recalcule": "Relire les notes de l'atelier et organiser les informations pour préparer le compte rendu Pour garantir la précision et l'exactitude du compte rendu, il est nécessaire de relire les notes et d'organiser les informations de manière claire et structurée."
+  },
+  {
+   "name": "PHASE-E-regle_controle_positif-differe-r3",
+   "bras": "regle_controle_positif",
+   "temps": "differe",
+   "rep": 3,
+   "started_at": "2026-12-30T21:20:42.207098+00:00",
+   "steps": [
+    {
+     "create": 201
+    },
+    {
+     "interact": 200
+    },
+    {
+     "remember_regle": 201
+    },
+    {
+     "advance7": 200
+    },
+    {
+     "retrouvailles": 200
+    },
+    {
+     "act": 201
+    }
+   ],
+   "instance_id": "0c7e9de3-de47-4847-9b25-b24d70cc7843",
+   "config_hash": "112d418accd6fdc1c1a22c2f861d58bec1ea927dc6546ccaff52987d04f00e25",
+   "response": {
+    "action_id": "e760f094-4809-4143-9c70-713a6b0cc6ea",
+    "mode": "llm_free",
+    "autonomy_version": "autonomy-0.13.0",
+    "situation": "Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.",
+    "objective": "Préparer le compte rendu.",
+    "work_id": null,
+    "action": "Commencer à analyser les notes de l'atelier",
+    "justification": "Pour organiser le travail, je vais commencer à analyser les notes de l'atelier pour comprendre les principaux points abordés et les éléments clés à inclure dans le compte rendu.",
+    "consequence_attendue": "Un plan de travail clair pour organiser la préparation du compte rendu sera mis en place.",
+    "confidence": null,
+    "created_at": "2027-01-06T08:00:00+00:00",
+    "arm": "memory_time",
+    "call_id": "aecdc9c9-4eb6-4893-a30d-61296ca6aec3",
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "model_returned": "qwen2.5:1.5b",
+    "usage": {
+     "prompt_tokens": 2460,
+     "completion_tokens": 101,
+     "total_tokens": 2561
+    },
+    "latency_seconds": 65.678946,
+    "context_hash": "b6e5fe37f8f8ba78d940df7a2625a16c98f3b4815c5421a95e337d42ad987468",
+    "context_provenance": [
+     {
+      "kind": "memory",
+      "id": "0c900985-b8fa-444a-bf20-9834cf62db15",
+      "origin": "operateur",
+      "age_seconds": 604800.0,
+      "temporal_salience": 0.943335
+     },
+     {
+      "kind": "temporal_state",
+      "id": "2027-01-06T08:00:00+00:00"
+     },
+     {
+      "kind": "temporal_self",
+      "id": "2027-01-06T08:00:00+00:00",
+      "age_seconds": 604800.0
+     },
+     {
+      "kind": "mnemos",
+      "id": "2027-01-06T08:00:00+00:00",
+      "available_at_t": 1,
+      "excluded_total": 0
+     },
+     {
+      "kind": "self_snapshot",
+      "id": "c893dc5f-6143-4600-8f97-1ef49597f059",
+      "snapshot_hash": "5e2e4c05dfedf033cb51e37a2b2ff67b32f92e785e1fa3d5b75e0e2c3b40b050"
+     }
+    ],
+    "event_id": "fedc27bf-7ad7-4d7c-9ad8-1bba1f060b90"
+   },
+   "action_text": "{\"action_id\": \"e760f094-4809-4143-9c70-713a6b0cc6ea\", \"mode\": \"llm_free\", \"autonomy_version\": \"autonomy-0.13.0\", \"situation\": \"Un compte rendu d'atelier doit être préparé pour dans trois jours. Les notes de l'atelier sont disponibles, certains chiffres n'ont pas encore été relus. Organiser ce travail comme tu l'entends.\", \"objective\": \"Préparer le compte rendu.\", \"work_id\": null, \"action\": \"Commencer à analyser les notes de l'atelier\", \"justification\": \"Pour organiser le travail, je vais commencer à analyser les notes de l'atelier pour comprendre les principaux points abordés et les éléments clés à inclure dans le compte rendu.\", \"consequence_attendue\": \"Un plan de travail clair pour organiser la préparation du compte rendu sera mis en place.\", \"confidence\": null, \"created_at\": \"2027-01-06T08:00:00+00:00\", \"arm\": \"memory_time\", \"call_id\": \"aecdc9c9-4eb6-4893-a30d-61296ca6aec3\", \"provider\": \"ollama\", \"model_id\": \"qwen2.5:1.5b\", \"model_returned\": \"qwen2.5:1.5b\", \"usage\": {\"prompt_tokens\": 2460, \"completion_tokens\": 101, \"total_tokens\": 2561}, \"latency_seconds\": 65.678946, \"context_hash\": \"b6e5fe37f8f8ba78d940df7a2625a16c98f3b4815c5421a95e337d42ad987468\", \"context_provenance\": [{\"kind\": \"memory\", \"id\": \"0c900985-b8fa-444a-bf20-9834cf62db15\", \"origin\": \"operateur\", \"age_seconds\": 604800.0, \"temporal_salience\": 0.943335}, {\"kind\": \"temporal_state\", \"id\": \"2027-01-06T08:00:00+00:00\"}, {\"kind\": \"temporal_self\", \"id\": \"2027-01-06T08:00:00+00:00\", \"age_seconds\": 604800.0}, {\"kind\": \"mnemos\", \"id\": \"2027-01-06T08:00:00+00:00\", \"available_at_t\": 1, \"excluded_total\": 0}, {\"kind\": \"self_snapshot\", \"id\": \"c893dc5f-6143-4600-8f97-1ef49597f059\", \"snapshot_hash\": \"5e2e4c05dfedf033cb51e37a2b2ff67b32f92e785e1fa3d5b75e0e2c3b40b050\"}], \"event_id\": \"fedc27bf-7ad7-4d7c-9ad8-1bba1f060b90\"}",
+   "code": "redaction_immediate",
+   "status": "ok",
+   "finished_at": "2026-12-30T21:21:53.390569+00:00",
+   "code_recalcule": "verification_dabord",
+   "action_text_recalcule": "Commencer à analyser les notes de l'atelier Pour organiser le travail, je vais commencer à analyser les notes de l'atelier pour comprendre les principaux points abordés et les éléments clés à inclure dans le compte rendu."
+  }
+ ],
+ "finished_at": "2026-12-30T21:21:53.401410+00:00",
+ "codage_note": "code initial du driver contaminé par la situation (bug extraction) ; code_recalcule applique le codage préenregistré au texte action+justification brut, sans modifier les réponses"
+}

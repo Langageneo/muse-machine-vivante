@@ -1946,6 +1946,44 @@ async function loadState(silent) {
     if (!silent) setStatus("État indisponible : " + e.message, true);
   }
 }
+
+async function loadTransversal() {
+  try {
+    const o = await api("/api/transversal/overview");
+    const c = o.counts || {}; const st = o.status_counts || {};
+    const u = (o.organ_usage || {}).events || {};
+    $("transversal-overview").innerHTML = kvHtml([
+      ["Instances matérielles", esc(fmtNum(c.material))],
+      ["Sources de référence", esc(fmtNum(c.source_reference))],
+      ["Total registre", esc(fmtNum(c.total))],
+      ["Vérifiées (chaîne unique)", esc(fmtNum(st.verified))],
+      ["Référentielles (integrity_unverified)", esc(fmtNum(st.referentially_consistent))],
+      ["Incomplètes / invalides", esc(fmtNum(st.incomplete)) + " / " + esc(fmtNum(st.invalid))],
+      ["Relations de filiation", esc(fmtNum(o.relations))],
+      ["Snapshots", esc(fmtNum(o.snapshots))],
+      ["Usage journalisé MNEMOS/RELATION/SELF-MODEL",
+        esc(fmtNum(u.mnemos)) + " / " + esc(fmtNum(u.relation)) + " / " + esc(fmtNum(u.self_model))],
+    ]) + '<p class="hint">' + esc(o.note || "") + "</p>";
+  } catch (e) {
+    $("transversal-overview").innerHTML =
+      emptyState("Vue transversale indisponible : " + e.message);
+  }
+  if (!currentId) { $("transversal-audit").innerHTML = emptyState("Sélectionnez une instance."); return; }
+  try {
+    const a = await api("/api/transversal/audit/" + currentId);
+    $("transversal-audit").innerHTML = kvHtml([
+      ["Statut de vérification", esc(a.verification_status)],
+      ["Chaîne unique globale", a.journal.global_single_chain_valid ? "valide" : "non valide (liaison référentielle ou anomalie)"],
+      ["Segments valides", a.journal.segments_valid ? "oui" : "non"],
+      ["Liaison parent", esc((a.inter_segment_link || {}).kind || "aucune")],
+      ["Identity / Provenance", (a.identity.valid ? "valide" : "invalide") + " / " + (a.provenance.valid ? "valide" : "invalide")],
+      ["Vérificateur", esc(a.verifier_version)],
+    ]) + (a.note ? '<p class="hint">' + esc(a.note) + "</p>" : "");
+  } catch (e) {
+    $("transversal-audit").innerHTML = emptyState("Audit indisponible : " + e.message);
+  }
+}
+
 async function refreshAll() {
   await loadHealth();
   await loadInstances(true);
@@ -1959,6 +1997,7 @@ async function refreshAll() {
   if (currentTab === "autonomy") await loadAutonomy();
   if (currentTab === "organes") await loadOrganes();
   if (currentTab === "trajectoires") await loadTrajectoires();
+  if (currentTab === "transversal") await loadTransversal();
 }
 
 /* ---------------- Actions ---------------- */
@@ -2270,6 +2309,7 @@ function bindActions() {
       if (currentTab === "autonomy") await loadAutonomy();
   if (currentTab === "organes") await loadOrganes();
   if (currentTab === "trajectoires") await loadTrajectoires();
+  if (currentTab === "transversal") await loadTransversal();
     });
   });
 }

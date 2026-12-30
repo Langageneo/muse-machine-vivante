@@ -189,3 +189,23 @@ Lecture (aucun runtime ouvert, instances inchangées) :
 
 Détail : `docs/DETECTION.md`, `docs/ATTRIBUTION.md` et
 `docs/VALIDITE_INSTRUMENTS.md` (registre, plafonds, refus étendu).
+
+
+## Routes transversales (0.18)
+
+- `GET /api/transversal/overview` — comptes séparés, statuts de
+  vérification, usage journalisé des organes, chaînes transversales.
+- `GET /api/transversal/graph` — Identity Graph complet (nœuds,
+  relations de filiation avec statuts, snapshots).
+- `GET /api/transversal/audit/<instance_id>[?record=true]` — audit
+  indépendant lecture seule (segments, chaîne unique, liaison,
+  identity, provenance) ; `record=true` journalise l'audit dans la
+  couche transversale append-only.
+- `GET /api/transversal/discovery/<instance_id>?limit=N` — collecte
+  multicanale lecture seule, source conservée, doublons référencés.
+- `POST /api/transversal/policy/decide` — décision Policy Engine
+  (refus par défaut, journalisée).
+- `GET|POST /api/transversal/lifecycle/<instance_id>` — états séparés
+  et transitions append-only.
+- `GET /api/transversal/evidence` — dossier de preuves JSON
+  (positifs et négatifs, manifeste SHA-256).
