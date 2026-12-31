@@ -1,4 +1,4 @@
-# MUSE 0.21 — Plateforme complète type mempool, Machine vivante & Observatoire
+# MUSE 0.22 — Plateforme spectaculaire type mempool, Machine vivante & Observatoire
 
 **QAfrica-Intelligence · projet de recherche de Parfait Guiri**
 
@@ -408,10 +408,21 @@ réécrire leurs histoires. Détail : `docs/TRANSVERSAL.md`.
   implémentation pur Python RFC 8032 (voir section 0.19).
 
 
-## Plateforme complète (0.21, type mempool)
+## Plateforme spectaculaire (0.22, fidèle à l'esprit mempool)
 
 Onglet **Plateforme** de l'Observatoire, inspiration mempool.space,
-pages navigables : **Accueil** (KPI vivants et deltas depuis
+rangement mempool : barre sombre logo/icônes/recherche, rangée de
+**cubes 3D** — à gauche de la ligne pointillée les blocs vivants
+dorés (instances actives récentes), à droite les blocs confirmés
+violets/bleus (plus hautes chaînes), hauteur #, nom, événements,
+modèle, horloge, âge, badge cohorte comme les pools, défilement
+horizontal, cubes animés à l'arrivée d'événements SSE. Cartes
+métriques en grille 2 colonnes, compte à rebours réel du verdict
+temps réel du 5 janvier 2027 12h45 Abidjan, anneau des cohortes,
+courbe d'activité type hashrate, aires empilées par moteur type
+memory usage, courbe des événements entrants SSE de la session,
+treemap Goggles des cohortes cliquable, tableaux derniers blocs /
+derniers événements cliquables. Pages navigables : **Accueil** (KPI vivants et deltas depuis
 l'ouverture, trois niveaux de continuité, activité dans le temps
 aire/courbe/barres échelle linéaire/log granularité jour/heure,
 latences LLM journalisées, cohortes en anneau, jauge d'intégrité,
@@ -573,7 +584,7 @@ avec répétitions pour mesurer sa variance.
 python3 -m unittest discover -s tests -t . -v
 ```
 
-Tests verts au 31 décembre 2026 (MUSE 0.21.0, plateforme complète incluse). Une seule
+Tests verts au 31 décembre 2026 (MUSE 0.22.0, plateforme spectaculaire incluse). Une seule
 commande lance toute la suite depuis la racine : les tests
 d'origine adaptés plus les tests de la machine, du protocole et de la Porte
 des IA (serveurs HTTP locaux de test par format de provider, erreurs

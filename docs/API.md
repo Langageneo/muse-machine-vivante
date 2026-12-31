@@ -31,7 +31,7 @@ Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
 | `GET /api/instances/<id>/self-model?limit` | énoncés de soi de l'instance (0.17) + calculé v0.6 étiqueté + écart descriptif |
 | `GET /api/instances/<id>/mnemos?at=ISO` | état MNEMOS reconstructible à T (origine, âge, saillance, disponibilité et raisons) |
 | `GET /api/instances/<id>/relations` | relations persistantes + messages attribués verbatim (0.17) |
-| `GET /api/visual/overview` | plateforme 0.21 : KPI, cohortes, intégrité journal, moteurs, flux, latences LLM, comptes Causal Trace + résultats déclarés sourcés (lecture seule) |
+| `GET /api/visual/overview` | plateforme 0.22 : KPI, cohortes, intégrité journal, moteurs, flux, latences LLM, comptes Causal Trace + résultats déclarés sourcés (lecture seule) |
 | `GET /api/visual/blocks?q&cohort&state&model&integrity&clock&kind&sort&offset&limit` | tous les blocs d'instances, filtres et pagination |
 | `GET /api/visual/events?type&engine&instance_id&cohort&q&sort&offset&limit` | événements journalisés filtrables |
 | `GET /api/visual/event?instance_id&revision` | détail événement : hash, prev_hash, payload résumé |

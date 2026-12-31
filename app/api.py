@@ -46,7 +46,7 @@ from typing import Any
 
 from experiment.llm_gateway import LLMError
 
-VERSION = "0.21.0"
+VERSION = "0.22.0"
 ARMS = [
     "present_only",
     "memory",
@@ -634,7 +634,7 @@ def _health(ctx: AppContext) -> tuple[int, dict]:
                                  "aucune décision"),
         },
         "plateforme_visuelle": {
-            "version": "plateforme-visuelle-0.21.0",
+            "version": "plateforme-visuelle-0.22.0",
             "route": "GET /api/visual/overview",
             "flux_temps_reel": "GET /api/visual/stream (SSE, diffs réels)",
             "routes": ["/api/visual/blocks", "/api/visual/events",
@@ -642,7 +642,7 @@ def _health(ctx: AppContext) -> tuple[int, dict]:
                        "/api/visual/engine", "/api/visual/cohorts",
                        "/api/visual/series", "/api/visual/anomalies",
                        "/api/visual/search", "/api/visual/stream"],
-            "note": ("plateforme complète type mempool : tous les "
+            "note": ("plateforme spectaculaire type mempool : tous les "
                      "blocs, pages moteurs/cohortes/événements/"
                      "sondes/anomalies/résultats, graphiques, "
                      "recherche globale, flux SSE animé ; lecture "

@@ -1,11 +1,11 @@
 {
   "project": "MUSE",
-  "version": "0.21.0",
-  "title": "MUSE 0.21 « Plateforme complète type mempool » — Machine vivante & Observatoire",
-  "created_utc": "2026-12-31T00:15:14.662965+00:00",
+  "version": "0.22.0",
+  "title": "MUSE 0.22 « Plateforme spectaculaire type mempool » — Machine vivante & Observatoire",
+  "created_utc": "2026-12-31T00:37:53.664179+00:00",
   "coverage": "100% des fichiers livrés hors données runtime et hors MANIFEST.json lui-même",
-  "file_count": 147,
-  "total_bytes": 7346773,
+  "file_count": 148,
+  "total_bytes": 7364932,
   "files": [
     {
       "path": ".env.example",
@@ -19,48 +19,48 @@
     },
     {
       "path": "README.md",
-      "size_bytes": 38458,
-      "sha256": "81adc831e37c8904140db6a6c839403d38d91004f92b3a71ad77446cc9a69257"
+      "size_bytes": 39259,
+      "sha256": "bae18bef4ebbf679d04b9070be0ceabc0e8742de234f938ec32f40b30da24dd5"
     },
     {
       "path": "app/__init__.py",
       "size_bytes": 267,
-      "sha256": "8d1b4641cfc6cae68cbdf683bc601a9852d03e43eb63c40c43cd0a3d19ea1535"
+      "sha256": "7eb0b29fa08d3a96fcf29cf951fbd17d109a49da6ba37d28cbedc651ab45c218"
     },
     {
       "path": "app/api.py",
-      "size_bytes": 102073,
-      "sha256": "806c2fb27adc3be6c8f8d3de2d9e483cc89f02ac58475b9e54f9ac6fdc317f83"
+      "size_bytes": 102077,
+      "sha256": "5aacf0adea26183b2f93c24c47a247a48a7b817b6ee15db1bb4b0003271d7a31"
     },
     {
       "path": "app/server.py",
       "size_bytes": 14526,
-      "sha256": "068a8c76c8e43be4d3af6f682c38e2d4b755623f82550771ab634336768d4e5b"
+      "sha256": "a46cd19261526ce405ecc0ae7e342ca3fd4af42b45e692a44a7d8a48c41da216"
     },
     {
       "path": "app/static/app.js",
-      "size_bytes": 145758,
-      "sha256": "9bd67361e7fa173df91c69e446c2d6397ee839458e64daebd76eee6ec67ebb14"
+      "size_bytes": 154690,
+      "sha256": "01d8cb0055c514974578ae43bf489b0668e9fd0109902ff4b43b4e7dd5c5c867"
     },
     {
       "path": "app/static/index.html",
-      "size_bytes": 49798,
-      "sha256": "0c41c11bc359983bfa02eff1303a67334e6cecddd9e448f54377430fa75dc4df"
+      "size_bytes": 52041,
+      "sha256": "e36251f0e24944297fbe57197d7a0dab0d13d45dff3e70635e35d49c8d8960f4"
     },
     {
       "path": "app/static/styles.css",
-      "size_bytes": 20803,
-      "sha256": "168fde2b7a54dbd1b94e8088eba73f5b6df3a0da2e3dbf4ac59a576fc123526a"
+      "size_bytes": 25616,
+      "sha256": "f4f12ad2daf859d2e7bd3afea8062f0925e29a54af7eae740190023af2367ec5"
     },
     {
       "path": "app/visual.py",
-      "size_bytes": 48964,
-      "sha256": "71bada7c605a7dfa4cf6d8de559f351f6a2c6b075e14182b93405fbfafcf4614"
+      "size_bytes": 48968,
+      "sha256": "89400cd87b1e60176c0ccf9e555e7d89b155fa8703696a57cff3d5b29cd237f9"
     },
     {
       "path": "docs/API.md",
       "size_bytes": 19768,
-      "sha256": "988ab1484be7778bf41eaaba53f932edb313d2769bc76aeb6240950c249e161b"
+      "sha256": "b99979b5e783bc8d2651f89935cad3b58b351305ee2de878d5965064b3c9d85b"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -515,7 +515,7 @@
     {
       "path": "pyproject.toml",
       "size_bytes": 953,
-      "sha256": "1ab69f43b8a10638fada2aab37ec55c6b7764daa61b4cb3368b8ef3b2d10deca"
+      "sha256": "072645c49aafa36c889b545a35139bd1b282dd6b0f762ddee42a87c9a50fb2d3"
     },
     {
       "path": "scripts/__init__.py",
@@ -560,7 +560,7 @@
     {
       "path": "tests/test_causal_trace.py",
       "size_bytes": 23035,
-      "sha256": "4f9686e052f00a46f99ac54c44d2211d19f16051374a760c54383d656456cfa6"
+      "sha256": "72723bad6807223282fbf86dfadf186ceeed28b7d1a29ecd4bafae11aa99a7ee"
     },
     {
       "path": "tests/test_chronos.py",
@@ -600,7 +600,7 @@
     {
       "path": "tests/test_instrument_validity_016.py",
       "size_bytes": 21494,
-      "sha256": "f27fd934d56be5bbe708382519a5664e3204410397e3d3876eca1f4cacc7629b"
+      "sha256": "6c374b91a58a8a3592cde4a39eb4efa48f86c81309327e49472a83094d94945f"
     },
     {
       "path": "tests/test_integration.py",
@@ -620,17 +620,22 @@
     {
       "path": "tests/test_organes_017.py",
       "size_bytes": 22885,
-      "sha256": "a8934dcc5c354fb1f3ba36bb226a6c099510da03d6559d6fd4fc0e4a3ad44d63"
+      "sha256": "924d350ab253982d3823fcb423f0611e9012da18603e16fc2f4c5666968940cf"
     },
     {
       "path": "tests/test_plateforme_020.py",
       "size_bytes": 3643,
-      "sha256": "36b1112323966861267adc68a61d0e1f72719718a1c3bc625ef1985f0f4aaab8"
+      "sha256": "530e9f04c7d7e29b9458e7b0aa7345c94625a863d9e6b5ff20f5f1d6081cae8b"
     },
     {
       "path": "tests/test_plateforme_021.py",
       "size_bytes": 8130,
-      "sha256": "f80f42193cd2cdd8a353ec26fa173336f59058111076fc68c7cb69e8c253b9b3"
+      "sha256": "dd7d7da932272b9e4006d97351526e0e9508e6f8bc4184286b16ee6d88993e2c"
+    },
+    {
+      "path": "tests/test_plateforme_022.py",
+      "size_bytes": 1358,
+      "sha256": "51900ed79ad56648c01b483cfa4f19a670c68f438d75d70183b5fa4895c504e1"
     },
     {
       "path": "tests/test_protocol.py",
@@ -650,7 +655,7 @@
     {
       "path": "tests/test_reparations_019.py",
       "size_bytes": 12004,
-      "sha256": "a31e2afde70a603c9c1f27ed708781c9fbc71e65b9a78bbfa8f483e213a3a78e"
+      "sha256": "80f34ebac84e52929f7478f738b30a6d94df8b656499d7cad4a7d1fbb3973434"
     },
     {
       "path": "tests/test_tdi_001.py",
@@ -679,8 +684,8 @@
     },
     {
       "path": "tools/manifest.py",
-      "size_bytes": 4415,
-      "sha256": "ca5c0927d87a456835bddf35f1bc19546864eda70cd7d6a87f884e8732f3fb1a"
+      "size_bytes": 4419,
+      "sha256": "fac527ec489ca9a862bb1005027bd41137a027b8ebaa88f1f0cc47df28e8fbce"
     },
     {
       "path": "tools/sign.py",

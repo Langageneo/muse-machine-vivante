@@ -1,4 +1,4 @@
-"""Plateforme visuelle MUSE 0.21 — agrégation LECTURE SEULE.
+"""Plateforme visuelle MUSE 0.22 — agrégation LECTURE SEULE.
 
 Inspiration mempool.space : blocs d'instances (hauteur = événements
 journalisés, tête de chaîne), flux d'événements, moteurs et activité
@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 from collections import Counter
 from pathlib import Path
 
-VISUAL_VERSION = "plateforme-visuelle-0.21.0"
+VISUAL_VERSION = "plateforme-visuelle-0.22.0"
 
 # Cohortes par préfixe de nom d'instance (registre réel). L'ordre
 # compte : premier préfixe qui correspond.
@@ -215,7 +215,7 @@ RESULTS = {
 
 
 # ---------------------------------------------------------------------------
-# 0.21 — plateforme complète type mempool.
+# 0.21 — plateforme spectaculaire type mempool.
 #
 # Un seul snapshot lecture seule alimente toutes les pages : blocs (toutes
 # les instances), événements, moteurs, cohortes, séries, anomalies,

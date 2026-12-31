@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MUSE — Observatoire</title>
-<meta name="description" content="Observatoire local de MUSE 0.21 — Plateforme complète type mempool : flux temps réel SSE, tous les blocs, pages moteurs/cohortes/événements/sondes/anomalies/résultats, graphiques, recherche globale, données réelles lecture seule.">
+<meta name="description" content="Observatoire local de MUSE 0.22 — Plateforme spectaculaire type mempool : flux temps réel SSE, tous les blocs, pages moteurs/cohortes/événements/sondes/anomalies/résultats, graphiques, recherche globale, données réelles lecture seule.">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <div>
         <p class="brand-name">MUSE <span class="brand-sub">— Observatoire</span></p>
-        <p class="brand-org">QAfrica-Intelligence · version 0.21 — Plateforme complète</p>
+        <p class="brand-org">QAfrica-Intelligence · version 0.22 — Plateforme spectaculaire</p>
       </div>
     </div>
     <div class="topbar-status">
@@ -89,7 +89,7 @@
     <button type="button" role="tab" class="tab" data-tab="engines" aria-selected="false">Moteurs</button>
   </nav>
 
-  <!-- ======================= Plateforme complète (0.21) ======================= -->
+  <!-- ======================= Plateforme spectaculaire (0.22) ======================= -->
   <section id="tab-plateforme" class="tab-panel">
     <article class="card pf-head">
       <div class="pf-head-row">
@@ -108,42 +108,71 @@
       </div>
       <div id="pf-search-results"></div>
       <nav class="pf-nav" aria-label="Pages de la plateforme">
-        <button type="button" class="pf-nav-btn is-active" data-pf-page="accueil">Accueil</button>
-        <button type="button" class="pf-nav-btn" data-pf-page="blocs">Blocs</button>
-        <button type="button" class="pf-nav-btn" data-pf-page="moteurs">Moteurs</button>
-        <button type="button" class="pf-nav-btn" data-pf-page="cohortes">Cohortes</button>
-        <button type="button" class="pf-nav-btn" data-pf-page="evenements">Événements</button>
-        <button type="button" class="pf-nav-btn" data-pf-page="sondes">Sondes &amp; validité</button>
-        <button type="button" class="pf-nav-btn" data-pf-page="anomalies">Anomalies</button>
-        <button type="button" class="pf-nav-btn" data-pf-page="resultats">Résultats</button>
+        <button type="button" class="pf-nav-btn is-active" data-pf-page="accueil">◉ Accueil</button>
+        <button type="button" class="pf-nav-btn" data-pf-page="blocs">▦ Blocs</button>
+        <button type="button" class="pf-nav-btn" data-pf-page="moteurs">⚙ Moteurs</button>
+        <button type="button" class="pf-nav-btn" data-pf-page="cohortes">◐ Cohortes</button>
+        <button type="button" class="pf-nav-btn" data-pf-page="evenements">≋ Événements</button>
+        <button type="button" class="pf-nav-btn" data-pf-page="sondes">◎ Sondes & validité</button>
+        <button type="button" class="pf-nav-btn" data-pf-page="anomalies">⚠ Anomalies</button>
+        <button type="button" class="pf-nav-btn" data-pf-page="resultats">★ Résultats</button>
       </nav>
     </article>
 
     <div id="pf-page-accueil" class="pf-page">
-      <article class="card">
-        <div id="visual-kpis" class="kpi-grid"></div>
-        <div id="visual-levels"></div>
-        <p class="hint" id="pf-deltas"></p>
-      </article>
-      <article class="card">
-        <h2>Activité dans le temps — horloge des instances</h2>
-        <div class="pf-options">
-          <label>Granularité <select id="pf-series-gran"><option value="day">jour</option><option value="hour">heure</option></select></label>
-          <label>Période <select id="pf-series-period"><option value="all">tout</option><option value="30">30 derniers points</option><option value="14">14 derniers points</option><option value="7">7 derniers points</option></select></label>
-          <label>Type <select id="pf-series-type"><option value="aire">aire</option><option value="courbe">courbe</option><option value="barres">barres</option></select></label>
-          <label>Échelle <select id="pf-series-scale"><option value="lineaire">linéaire</option><option value="log">log</option></select></label>
+      <article class="card pf-hero-card">
+        <div class="pf-hero-labels"><span>⏳ Blocs vivants — instances actives récentes</span><span>Blocs confirmés — plus hautes chaînes ⛓</span></div>
+        <div class="pf-hero">
+          <div id="visual-hero-waiting" class="pf-hero-side"></div>
+          <div class="pf-hero-sep" aria-hidden="true"><span>⇄</span></div>
+          <div id="visual-hero-confirmed" class="pf-hero-side"></div>
         </div>
-        <div id="pf-series-chart"></div>
-        <p class="hint" id="pf-series-note"></p>
-        <div id="pf-latency"></div>
+        <p class="hint">Chaque cube est une vraie instance : hauteur = événements journalisés,
+           tête = dernier hash chaîné, badge = cohorte (comme les pools). Touchez un cube pour ouvrir l'instance.
+           Les nouveaux événements SSE animent les cubes concernés.</p>
       </article>
-      <div class="grid-2">
-        <article class="card"><h2>Instances par cohorte</h2><div id="visual-cohorts"></div></article>
-        <article class="card"><h2>Intégrité des journaux</h2><div id="visual-integrity"></div></article>
+      <div class="grid-2 pf-metrics">
+        <article class="card"><h2>Le laboratoire en chiffres réels</h2>
+          <div id="visual-kpis" class="kpi-grid"></div>
+          <p class="hint" id="pf-deltas"></p></article>
+        <article class="card"><h2>Prochain verdict — temps réel</h2>
+          <div id="pf-countdown"></div>
+          <div id="visual-levels"></div></article>
       </div>
       <div class="grid-2">
-        <article class="card"><h2>Moteurs — activité journalisée réelle</h2><div id="visual-engines"></div></article>
+        <article class="card"><h2>Cohortes — anneau des pools MUSE</h2><div id="visual-cohorts"></div></article>
+        <article class="card">
+          <h2>Activité des instances — courbe type hashrate</h2>
+          <div class="pf-options">
+            <label>Granularité <select id="pf-series-gran"><option value="day">jour</option><option value="hour">heure</option></select></label>
+            <label>Période <select id="pf-series-period"><option value="all">tout</option><option value="30">30 derniers points</option><option value="14">14 derniers points</option><option value="7">7 derniers points</option></select></label>
+            <label>Type <select id="pf-series-type"><option value="aire">aire</option><option value="courbe">courbe</option><option value="barres">barres</option></select></label>
+            <label>Échelle <select id="pf-series-scale"><option value="lineaire">linéaire</option><option value="log">log</option></select></label>
+          </div>
+          <div id="pf-series-chart"></div>
+          <p class="hint" id="pf-series-note"></p>
+          <div id="pf-latency"></div>
+        </article>
+      </div>
+      <div class="grid-2">
+        <article class="card"><h2>Mémoire des moteurs — aires empilées</h2>
+          <div id="pf-stacked"></div>
+          <p class="hint">Événements journalisés par moteur et par jour d'horloge d'instance (virtuelle incluse, étiquetée).</p></article>
+        <article class="card"><h2>Événements entrants — flux SSE de cette session</h2>
+          <div id="pf-incoming"></div>
+          <p class="hint">Comptés en direct depuis l'ouverture de la page, uniquement les diffs réels poussés par SSE. Zéro tant que rien n'arrive : aucun chiffre inventé.</p></article>
+      </div>
+      <article class="card"><h2>Goggles MUSE — carte des cohortes</h2>
+        <p class="hint">Surface proportionnelle aux instances de chaque cohorte. Touchez une zone pour ouvrir la cohorte.</p>
+        <div id="pf-treemap" class="pf-treemap"></div></article>
+      <div class="grid-2">
+        <article class="card"><h2>Intégrité des journaux</h2><div id="visual-integrity"></div></article>
         <article class="card"><h2>États, modèles, horloges</h2><div id="visual-states"></div></article>
+      </div>
+      <article class="card"><h2>Moteurs — activité journalisée réelle</h2><div id="visual-engines"></div></article>
+      <div class="grid-2">
+        <article class="card"><h2>Derniers blocs — plus hautes instances</h2><div id="pf-latest-blocks"></div></article>
+        <article class="card"><h2>Derniers événements — ajustements du journal</h2><div id="pf-latest-events"></div></article>
       </div>
       <article class="card">
         <h2>Flux vivant — derniers événements</h2>

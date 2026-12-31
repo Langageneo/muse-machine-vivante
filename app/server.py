@@ -1,4 +1,4 @@
-"""Serveur HTTP local de l'Observatoire MUSE 0.21 (transport uniquement).
+"""Serveur HTTP local de l'Observatoire MUSE 0.22 (transport uniquement).
 
 Usage :
     python3 -m app.server [--demo] [--data-dir DIR]
@@ -70,7 +70,7 @@ def _hostname_of(authority: str) -> str:
 
 
 class ObservatoryHandler(BaseHTTPRequestHandler):
-    server_version = "MUSE-Observatory/0.21"
+    server_version = "MUSE-Observatory/0.22"
     protocol_version = "HTTP/1.1"
     timeout = 15  # timeout socket (lecture de la requête)
 
@@ -314,7 +314,7 @@ def _seed_demo(data_dir: Path) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python3 -m app.server",
-        description="Observatoire MUSE 0.21 — serveur local (loopback).",
+        description="Observatoire MUSE 0.22 — serveur local (loopback).",
     )
     parser.add_argument("--demo", action="store_true",
                         help="amorce l'instance de démonstration étiquetée DÉMO")
@@ -343,7 +343,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2  # inatteignable, parser.error lève SystemExit
 
     host, port = server.server_address[0], server.server_address[1]
-    print(f"Observatoire MUSE 0.21 : http://{host}:{port}/  "
+    print(f"Observatoire MUSE 0.22 : http://{host}:{port}/  "
           f"(données : {data_dir})")
     print("Ctrl+C pour arrêter proprement.")
 

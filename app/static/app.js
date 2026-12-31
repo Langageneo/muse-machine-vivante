@@ -1,5 +1,5 @@
 "use strict";
-/* MUSE 0.21 « Plateforme complète type mempool » — Observatoire. Vanilla JS, zéro CDN, zéro build.
+/* MUSE 0.22 « Plateforme spectaculaire type mempool » — Observatoire. Vanilla JS, zéro CDN, zéro build.
    Règle d'or : données réelles de l'API uniquement. Un champ absent ou
    null s'affiche « — » ; une section en erreur ne casse jamais la page. */
 
@@ -2371,7 +2371,7 @@ async function init() {
 }
 document.addEventListener("DOMContentLoaded", init);
 
-/* ---------------- Plateforme complète 0.21 (type mempool) ----------------
+/* ---------------- Plateforme spectaculaire 0.22 (fidèle esprit mempool) ----------------
    Pages accueil/blocs/moteurs/cohortes/événements/sondes/anomalies/
    résultats, recherche globale, graphiques maison, flux SSE animé.
    Données réelles uniquement : /api/visual/* (lecture seule) +
@@ -2380,6 +2380,7 @@ const pf = {
   page: "accueil", overview: null, causal: null, initialTotals: null,
   fluxKeys: new Set(), blocksOffset: 0, eventsOffset: 0,
   series: null, wired: false, stream: null, refreshTimer: null,
+  incoming: [], freshInstances: new Set(), countdownTimer: null,
 };
 let lastVisualAt = 0;
 function hbars(items, color) {
@@ -2521,7 +2522,7 @@ function blockCard(b, compact) {
       : fmtDuration(b.age_seconds_instance_clock)) + "</span></button>";
 }
 function wireBlocks(root) {
-  (root || document).querySelectorAll(".block-card").forEach((btn) => {
+  (root || document).querySelectorAll(".block-card, .pf-cube, [data-instance]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       currentId = btn.dataset.instance;
       localStorage.setItem("muse09.instance", currentId);
@@ -2600,6 +2601,129 @@ function pfFillSelect(id, items, valueKey) {
     ")</option>").join("");
   sel.value = current;
 }
+
+/* ---- 0.22 spectaculaire : cubes 3D, treemap, aires, entrants, tableaux ---- */
+function pfCube(b, waiting) {
+  const fresh = pf.freshInstances.has(b.instance_id) ? " pf-cube-fresh" : "";
+  return '<div class="pf-cube-wrap' + (waiting ? " is-waiting" : "") + '">' +
+    '<button type="button" class="pf-cube' + (waiting ? " is-waiting" : "") + fresh +
+    '" data-instance="' + esc(b.instance_id) + '">' +
+    '<span class="pf-cube-height">#' + fmtNum(b.height) + "</span>" +
+    '<span class="pf-cube-name">' + esc(b.name) + "</span>" +
+    '<span class="pf-cube-big">' + fmtNum(b.height) + " événements</span>" +
+    '<span class="pf-cube-meta">' + esc(b.model_id || "aucun modèle") +
+    "<br>horloge " + esc(b.clock_mode || "—") + " · " + esc(b.life_state || "—") +
+    "<br>âge " + esc(b.age_seconds_instance_clock == null ? "non mesuré"
+      : fmtDuration(b.age_seconds_instance_clock)) +
+    "<br>tête " + esc(b.head_hash_short || b.head_hash || "—") + "…</span></button>" +
+    '<span class="pf-pool-badge">' + esc(b.cohort) + "</span></div>";
+}
+function pfRenderHero(v) {
+  const blocks = v.blocks || [];
+  const waiting = blocks.filter((b) => b.life_state === "running")
+    .slice().sort((a, b) => String(b.registered_at_real || b.last_recorded_at || "")
+      .localeCompare(String(a.registered_at_real || a.last_recorded_at || "")))
+    .slice(0, 4);
+  const confirmed = blocks.slice(0, 6);
+  $("visual-hero-waiting").innerHTML = waiting.map((b) => pfCube(b, true)).join("") ||
+    emptyState("Aucune instance active récente mesurée.");
+  $("visual-hero-confirmed").innerHTML = confirmed.map((b) => pfCube(b, false)).join("") ||
+    emptyState("Aucun bloc confirmé mesuré.");
+  wireBlocks($("visual-hero-waiting")); wireBlocks($("visual-hero-confirmed"));
+}
+function pfRenderCountdown() {
+  const el = $("pf-countdown"); if (!el) return;
+  const target = Date.UTC(2027, 0, 5, 12, 45, 0); /* 12h45 Abidjan = UTC */
+  const tick = () => {
+    const ms = target - Date.now();
+    if (ms <= 0) { el.innerHTML = '<div class="pf-count-big">Verdict temps réel dû</div>' +
+      '<p class="hint">Sonde A/B programmée le 5 janvier 2027 à 12h45, heure d\'Abidjan.</p>'; return; }
+    const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24,
+      m = Math.floor(ms / 6e4) % 60, sec = Math.floor(ms / 1e3) % 60;
+    el.innerHTML = '<div class="pf-count-big">' + d + " j " + h + " h " + m + " min " + sec + ' s</div>' +
+      '<div class="pf-count-bar"></div>' +
+      '<p class="hint">Sonde de la paire temps réel A/B le 5 janvier 2027 à 12h45, heure d\'Abidjan — sept vrais jours après leur naissance. Compte à rebours réel, calculé dans ton navigateur.</p>';
+  };
+  tick();
+  if (!pf.countdownTimer) pf.countdownTimer = setInterval(tick, 1000);
+}
+function pfTreemap(items) {
+  const total = items.reduce((a, i) => a + i.value, 0) || 1;
+  const cells = [];
+  (function layout(list, x, y, w, h) {
+    if (!list.length) return;
+    if (list.length === 1) { cells.push({ ...list[0], x, y, w, h }); return; }
+    const sum = list.reduce((a, i) => a + i.value, 0);
+    let acc = 0, cut = 1;
+    while (cut < list.length - 1 && acc + list[cut - 1].value < sum / 2) { acc += list[cut - 1].value; cut++; }
+    const a = list.slice(0, cut), b = list.slice(cut);
+    const frac = a.reduce((s, i) => s + i.value, 0) / sum;
+    if (w >= h) { layout(a, x, y, w * frac, h); layout(b, x + w * frac, y, w * (1 - frac), h); }
+    else { layout(a, x, y, w, h * frac); layout(b, x, y + h * frac, w, h * (1 - frac)); }
+  })(items.slice().sort((a, b) => b.value - a.value), 0, 0, 100, 100);
+  const colors = ["#b45309","#7c3aed","#2563eb","#059669","#db2777","#d97706","#0891b2","#65a30d","#9333ea","#dc2626","#0d9488","#ca8a04","#4f46e5","#be185d","#15803d","#0369a1","#a16207"];
+  return cells.map((c, i) =>
+    '<button type="button" class="pf-tree-cell" data-cohort="' + esc(c.label) +
+    '" style="left:' + c.x + "%;top:" + c.y + "%;width:" + c.w + "%;height:" + c.h +
+    "%;background:" + colors[i % colors.length] + '" title="' + esc(c.label) +
+    " : " + c.value + ' instances">' + (c.w > 9 && c.h > 9
+      ? esc(c.label) + "<br>" + fmtNum(c.value) : fmtNum(c.value)) + "</button>").join("");
+}
+function pfStackedChart(series) {
+  const dates = (series.points || []).map((p) => p.date);
+  if (!dates.length) return emptyState("Aucune série mesurée.");
+  const engines = Object.entries(series.par_moteur || {})
+    .map(([name, pts]) => ({ name, total: pts.reduce((a, p) => a + p.count, 0),
+      byDate: Object.fromEntries(pts.map((p) => [p.date, p.count])) }))
+    .sort((a, b) => b.total - a.total).slice(0, 6);
+  const W = 720, H = 260, L = 46, R = 12, T = 12, B = 34, pw = W - L - R, ph = H - T - B;
+  const totals = dates.map((d) => engines.reduce((a, e) => a + (e.byDate[d] || 0), 0));
+  const maxY = Math.max(1, ...totals);
+  const x = (i) => L + (dates.length === 1 ? pw / 2 : i / (dates.length - 1) * pw);
+  const y = (v) => T + ph - v / maxY * ph;
+  const colors = ["#db2777","#7c3aed","#2563eb","#0891b2","#65a30d","#d97706"];
+  let svg = '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Aires empilées par moteur">';
+  const cum = dates.map(() => 0);
+  engines.forEach((e, ei) => {
+    const top = dates.map((d, i) => cum[i] + (e.byDate[d] || 0));
+    let dpath = top.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
+    dpath += dates.map((d, i) => "L" + x(dates.length - 1 - i).toFixed(1) + " " +
+      y(cum[dates.length - 1 - i]).toFixed(1)).join(" ") + " Z";
+    svg += '<path d="' + dpath + '" fill="' + colors[ei] + '" opacity=".88"><title>' +
+      esc(e.name) + " : " + e.total + ' événements</title></path>';
+    dates.forEach((d, i) => { cum[i] = top[i]; });
+  });
+  [0, Math.floor((dates.length - 1) / 2), dates.length - 1].forEach((i) => {
+    svg += '<text x="' + x(i) + '" y="' + (H - 10) + '" text-anchor="middle">' + esc(dates[i]) + "</text>"; });
+  svg += '<text x="4" y="' + (T + 8) + '">' + fmtNum(maxY) + "</text></svg>";
+  svg += '<div class="legend">' + engines.map((e, i) =>
+    '<span class="legend-item"><span class="legend-swatch" style="background:' +
+    colors[i] + '"></span>' + esc(e.name) + " · " + fmtNum(e.total) + "</span>").join("") + "</div>";
+  return svg;
+}
+function pfIncomingChart() {
+  const pts = pf.incoming;
+  if (!pts.length) return emptyState("En attente du premier événement SSE de cette session — courbe à zéro, rien d'inventé.");
+  return seriesChart(pts.map((p) => ({ date: p.label, count: p.count })), "courbe", "lineaire");
+}
+function pfRenderTables(v) {
+  $("pf-latest-blocks").innerHTML = '<div class="table-wrap"><table class="pf-table"><thead><tr>' +
+    "<th>Hauteur</th><th>Instance</th><th>Cohorte</th><th>Modèle</th><th>Événements</th></tr></thead><tbody>" +
+    (v.blocks || []).slice(0, 8).map((b) => "<tr><td><button type=\"button\" data-instance=\"" +
+      esc(b.instance_id) + '">#' + fmtNum(b.height) + "</button></td><td>" + esc(b.name) +
+      "</td><td>" + esc(b.cohort) + "</td><td>" + esc(b.model_id || "—") + "</td><td>" +
+      fmtNum(b.height) + "</td></tr>").join("") + "</tbody></table></div>";
+  $("pf-latest-events").innerHTML = '<div class="table-wrap"><table class="pf-table"><thead><tr>' +
+    "<th>Type</th><th>Instance</th><th>Moteur</th><th>Hash</th></tr></thead><tbody>" +
+    (v.flux || []).slice(0, 8).map((f) => "<tr><td><button type=\"button\" data-event-instance=\"" +
+      esc(f.instance_id) + '" data-event-revision="' + esc(f.revision) + '">' + esc(f.type) +
+      "</button></td><td>" + esc(f.name) + "</td><td>" + esc(f.engine) +
+      '</td><td class="mono">' + esc(shortHash(f.hash)) + "…</td></tr>").join("") +
+    "</tbody></table></div>";
+  wireBlocks($("pf-latest-blocks"));
+  $("pf-latest-events").querySelectorAll("[data-event-instance]").forEach((btn) =>
+    btn.addEventListener("click", () => pfEventDetail(btn.dataset.eventInstance, btn.dataset.eventRevision)));
+}
 function pfRenderAccueil(v, c) {
   const tot = v.totals || {};
   const causal = v.causal || {};
@@ -2644,6 +2768,12 @@ function pfRenderAccueil(v, c) {
     l.niveau + "</span><div><strong>" + esc(l.nom) + " — " +
     esc(l.statut) + '</strong><br><span class="hint">' +
     esc(l.detail) + "</span></div></div>").join("");
+  pfRenderHero(v); pfRenderCountdown(); pfRenderTables(v);
+  $("pf-treemap").innerHTML = pfTreemap((v.cohorts || []).map((x) =>
+    ({ label: x.label, value: x.count })));
+  $("pf-treemap").querySelectorAll("[data-cohort]").forEach((btn) =>
+    btn.addEventListener("click", () => { pfShowPage("cohortes"); pfCohortDetail(btn.dataset.cohort); }));
+  $("pf-incoming").innerHTML = pfIncomingChart();
   $("visual-cohorts").innerHTML = donut(
     (v.cohorts || []).map((x) => ({ label: x.label, value: x.count }))) +
     hbars((v.cohorts || []).map((x) => ({ label: x.label, value: x.count,
@@ -2711,6 +2841,7 @@ function pfRenderSeries() {
   $("pf-series-chart").innerHTML = seriesChart(
     points, $("pf-series-type").value, $("pf-series-scale").value);
   $("pf-series-note").textContent = pf.series.note || "";
+  $("pf-stacked").innerHTML = pfStackedChart(pf.series);
   const lat = pf.series.latency_llm;
   $("pf-latency").innerHTML = lat
     ? "<h3>Latences LLM journalisées</h3>" + kvHtml([
@@ -2959,6 +3090,11 @@ function pfConnectStream() {
     const data = JSON.parse(ev.data);
     pfSetLive("is-live", "flux vivant · " +
       (data.nouveaux_evenements || []).length + " nouvel événement");
+    pf.incoming.push({ label: new Date().toLocaleTimeString("fr-FR"),
+      count: (data.nouveaux_evenements || []).length });
+    if (pf.incoming.length > 60) pf.incoming.shift();
+    const incEl = $("pf-incoming"); if (incEl) incEl.innerHTML = pfIncomingChart();
+    pf.freshInstances = new Set((data.nouveaux_evenements || []).map((f) => f.instance_id));
     const fluxEl = $("visual-flux");
     (data.nouveaux_evenements || []).slice().reverse().forEach((f) => {
       const key = f.instance_id + ":" + f.revision + ":" + f.hash;
