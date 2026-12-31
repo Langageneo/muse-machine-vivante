@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MUSE — Observatoire</title>
-<meta name="description" content="Observatoire local de MUSE 0.17 — Organes NEO MUSE : SELF-MODEL énoncé par l'instance, MNEMOS, RELATION ; registre de validité bornée, fiches de transformation, niveaux signés, je ne sais pas.">
+<meta name="description" content="Observatoire local de MUSE 0.20 — Plateforme visuelle : blocs d'instances, flux d'événements, moteurs, intégrité, résultats scientifiques étiquetés observation/interprétation/incertitude.">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <div>
         <p class="brand-name">MUSE <span class="brand-sub">— Observatoire</span></p>
-        <p class="brand-org">QAfrica-Intelligence · version 0.17 — Organes NEO MUSE</p>
+        <p class="brand-org">QAfrica-Intelligence · version 0.20 — Plateforme visuelle</p>
       </div>
     </div>
     <div class="topbar-status">
@@ -74,7 +74,8 @@
   </section>
 
   <nav class="tabs" role="tablist" aria-label="Sections de l'Observatoire">
-    <button type="button" role="tab" class="tab is-active" data-tab="overview" aria-selected="true">Vue d'ensemble</button>
+    <button type="button" role="tab" class="tab is-active" data-tab="plateforme" aria-selected="true">Plateforme</button>
+    <button type="button" role="tab" class="tab" data-tab="overview" aria-selected="false">Vue d'ensemble</button>
     <button type="button" role="tab" class="tab" data-tab="trajectory" aria-selected="false">Trajectoire</button>
     <button type="button" role="tab" class="tab" data-tab="history" aria-selected="false">Histoire</button>
     <button type="button" role="tab" class="tab" data-tab="identity" aria-selected="false">État &amp; identité</button>
@@ -88,8 +89,46 @@
     <button type="button" role="tab" class="tab" data-tab="engines" aria-selected="false">Moteurs</button>
   </nav>
 
+  <!-- ======================= Plateforme visuelle (0.20) ======================= -->
+  <section id="tab-plateforme" class="tab-panel">
+    <article class="card">
+      <h2>Plateforme MUSE — le laboratoire en direct</h2>
+      <p class="hint">Inspiration mempool : chaque instance est un bloc
+         (hauteur = événements journalisés, tête = dernier hash chaîné),
+         le flux montre les derniers événements par instance. Données
+         réelles comptées dans le registre et les journaux, lecture seule ;
+         l'affichage ne déclenche aucun appel modèle. Les résultats
+         scientifiques sont déclarés et sourcés, limites incluses :
+         observation, interprétation, incertitude — jamais de survente.</p>
+      <div id="visual-kpis" class="kpi-grid"></div>
+      <div id="visual-levels"></div>
+    </article>
+    <div class="grid-2">
+      <article class="card"><h2>Instances par cohorte</h2><div id="visual-cohorts"></div></article>
+      <article class="card"><h2>Intégrité des chaînes</h2><div id="visual-integrity"></div></article>
+    </div>
+    <div class="grid-2">
+      <article class="card"><h2>Moteurs — activité journalisée réelle</h2><div id="visual-engines"></div></article>
+      <article class="card"><h2>États, modèles, horloges</h2><div id="visual-states"></div></article>
+    </div>
+    <article class="card">
+      <h2>Blocs d'instances — cliquez pour ouvrir</h2>
+      <p class="hint" id="visual-blocks-note"></p>
+      <div id="visual-blocks" class="block-grid"></div>
+    </article>
+    <article class="card">
+      <h2>Flux — derniers événements par instance</h2>
+      <p class="hint">recorded_at est l'horloge de l'instance, virtuelle incluse.</p>
+      <div id="visual-flux"></div>
+    </article>
+    <article class="card">
+      <h2>Résultats des derniers travaux — déclarés, sourcés, limites incluses</h2>
+      <div id="visual-results"></div>
+    </article>
+  </section>
+
   <!-- ======================= Vue d'ensemble ======================= -->
-  <section id="tab-overview" class="tab-panel">
+  <section id="tab-overview" class="tab-panel" hidden>
     <div id="overview-empty" class="card empty">
       <h2>Aucune instance dans le dossier de données lu par le serveur</h2>
       <p>Le serveur tourne, mais le dossier indiqué ci-dessus ne contient
@@ -811,7 +850,7 @@
   </section>
 
   <footer class="footer">
-    <p>MUSE 0.17 · Observatoire local — les clés ne quittent jamais cette machine ; seuls les appels LLM que vous lancez partent vers le provider choisi.
+    <p>MUSE 0.20 · Observatoire local — les clés ne quittent jamais cette machine ; seuls les appels LLM que vous lancez partent vers le provider choisi.
        Instrument expérimental : trajectoire ≠ conscience.</p>
   </footer>
 </main>

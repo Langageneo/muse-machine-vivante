@@ -1,4 +1,4 @@
-# MUSE 0.19 — Réparations NEO MUSE, Machine vivante & Observatoire
+# MUSE 0.20 — Plateforme visuelle, Machine vivante & Observatoire
 
 **QAfrica-Intelligence · projet de recherche de Parfait Guiri**
 
@@ -407,6 +407,23 @@ réécrire leurs histoires. Détail : `docs/TRANSVERSAL.md`.
 - Ed25519 : en 0.18, indisponible sans bibliothèque ; en 0.19,
   implémentation pur Python RFC 8032 (voir section 0.19).
 
+
+## Plateforme visuelle (0.20)
+
+Onglet **Plateforme** de l'Observatoire, inspiration mempool.space :
+blocs d'instances cliquables (hauteur = événements journalisés, tête =
+dernier hash chaîné), flux des derniers événements par instance,
+instances par cohorte, intégrité des chaînes, moteurs et activité
+journalisée réelle, états/modèles/horloges, niveaux de preuve et
+résultats des derniers travaux étiquetés observation / interprétation /
+incertitude, résultats négatifs et contraires visibles.
+
+`GET /api/visual/overview` agrège en lecture seule stricte (scan
+SQLite `mode=ro`, cache 10 s, polling d'affichage 15 s) : l'affichage
+ne déclenche aucun appel modèle et n'écrit rien. Deux natures jamais
+confondues : `computed` (compté en direct) et `declared` (résultats
+transcrits des rapports datés, source et limites incluses).
+
 ## Réparations NEO MUSE (0.19)
 
 Chantiers 3 à 8 du 2026-12-30 au soir, preuves palpables, historiques
@@ -535,7 +552,7 @@ avec répétitions pour mesurer sa variance.
 python3 -m unittest discover -s tests -t . -v
 ```
 
-Tests verts au 30 décembre 2026 au soir (MUSE 0.19.0, compte exact dans le rapport de réparations). Une seule
+Tests verts au 31 décembre 2026 (MUSE 0.20.0, plateforme visuelle incluse). Une seule
 commande lance toute la suite depuis la racine : les tests
 d'origine adaptés plus les tests de la machine, du protocole et de la Porte
 des IA (serveurs HTTP locaux de test par format de provider, erreurs

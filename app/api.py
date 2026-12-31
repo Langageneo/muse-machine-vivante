@@ -46,7 +46,7 @@ from typing import Any
 
 from experiment.llm_gateway import LLMError
 
-VERSION = "0.19.0"
+VERSION = "0.20.0"
 ARMS = [
     "present_only",
     "memory",
@@ -632,6 +632,13 @@ def _health(ctx: AppContext) -> tuple[int, dict]:
                              "antérieur 0 ligne, non rétro-rempli)"),
             "bonus_historique": ("calculé et affiché, appliqué à "
                                  "aucune décision"),
+        },
+        "plateforme_visuelle": {
+            "version": "plateforme-visuelle-0.20.0",
+            "route": "GET /api/visual/overview",
+            "note": ("blocs d'instances, flux, moteurs, résultats "
+                     "déclarés sourcés ; lecture seule, aucun appel "
+                     "modèle déclenché par l'affichage"),
         },
         "signature": {
             "algorithm": "Ed25519",
@@ -2088,6 +2095,15 @@ def handle(method: str, path: str, query: dict | None, body: Any,
                     ctx, _uuid(rest[1]), method,
                     _require_object(body) if method == "POST" else None)
             raise _err(404, "not_found", f"Chemin inconnu : {path}")
+
+        if segments == ["api", "visual", "overview"]:
+            if method != "GET":
+                raise _err(405, "method_not_allowed",
+                           "Méthode non autorisée.")
+            from app.visual import visual_overview
+            with ctx.lock:
+                return 200, _jsonable(visual_overview(
+                    ctx.registry, ctx.data_dir))
 
         if segments == ["api", "organes", "overview"]:
             if method != "GET":

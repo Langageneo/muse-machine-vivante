@@ -31,6 +31,7 @@ Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
 | `GET /api/instances/<id>/self-model?limit` | énoncés de soi de l'instance (0.17) + calculé v0.6 étiqueté + écart descriptif |
 | `GET /api/instances/<id>/mnemos?at=ISO` | état MNEMOS reconstructible à T (origine, âge, saillance, disponibilité et raisons) |
 | `GET /api/instances/<id>/relations` | relations persistantes + messages attribués verbatim (0.17) |
+| `GET /api/visual/overview` | plateforme visuelle 0.20 : blocs, flux, cohortes, moteurs (compté en direct, lecture seule, cache 10 s) + résultats scientifiques déclarés sourcés |
 | `GET /api/organes/overview` | vue laboratoire des organes, lecture seule stricte (scan `mode=ro`, aucune instance ouverte) |
 
 ## Actions

@@ -1,5 +1,5 @@
 "use strict";
-/* MUSE 0.17 « Organes NEO MUSE » — Observatoire. Vanilla JS, zéro CDN, zéro build.
+/* MUSE 0.20 « Plateforme visuelle » — Observatoire. Vanilla JS, zéro CDN, zéro build.
    Règle d'or : données réelles de l'API uniquement. Un champ absent ou
    null s'affiche « — » ; une section en erreur ne casse jamais la page. */
 
@@ -17,7 +17,7 @@ const PALETTE = ["#5ec8a5", "#6aa8e0", "#e8b34b", "#a78bda", "#e06c5f", "#7fd1c0
 let instances = [];
 let currentId = null;
 let currentState = null;
-let currentTab = "overview";
+let currentTab = "plateforme";
 let historyState = { offset: 0, limit: 50, type: "", count: 0 };
 let lastDecisions = [];
 
@@ -2006,6 +2006,7 @@ async function refreshAll() {
   if (currentTab === "organes") await loadOrganes();
   if (currentTab === "trajectoires") await loadTrajectoires();
   if (currentTab === "transversal") await loadTransversal();
+  if (currentTab === "plateforme") await loadVisual();
 }
 
 /* ---------------- Actions ---------------- */
@@ -2318,6 +2319,7 @@ function bindActions() {
   if (currentTab === "organes") await loadOrganes();
   if (currentTab === "trajectoires") await loadTrajectoires();
   if (currentTab === "transversal") await loadTransversal();
+  if (currentTab === "plateforme") await loadVisual();
     });
   });
 }
@@ -2362,8 +2364,151 @@ async function init() {
   }
   /* Polling raisonnable : 5 s, suspendu quand l'onglet est caché. */
   setInterval(() => {
-    if (document.hidden || !currentId) return;
-    loadState(true);
+    if (document.hidden) return;
+    if (currentTab === "plateforme") loadVisual(true);
+    if (currentId) loadState(true);
   }, 5000);
 }
 document.addEventListener("DOMContentLoaded", init);
+
+/* ---------------- Plateforme visuelle 0.20 (type mempool) ----------------
+   Données réelles uniquement : /api/visual/overview (compté en direct,
+   lecture seule) + /api/transversal/overview (intégrité) +
+   /api/causal/overview (niveaux de preuve). Résultats scientifiques
+   déclarés et sourcés, étiquetés observation/interprétation/
+   incertitude. Aucun appel modèle déclenché par l'affichage. */
+let lastVisualAt = 0;
+function hbars(items, color) {
+  const max = Math.max(1, ...items.map((i) => i.value));
+  return items.map((i) =>
+    '<div class="hbar-row"><span>' + esc(i.label) + '</span>' +
+    '<span class="hbar-track"><span class="hbar-fill ' + (color || "") +
+    '" style="display:block;width:' + Math.round(100 * i.value / max) +
+    '%"></span></span><span class="hbar-val">' + esc(i.display) +
+    "</span></div>").join("");
+}
+function resultCard(r) {
+  const bars = (r.barres || []).map((b) => ({
+    label: b.label, value: b.valeur,
+    display: b.valeur + "/" + b.total,
+  }));
+  const maxTotal = Math.max(1, ...(r.barres || []).map((b) => b.total));
+  const barsHtml = (r.barres || []).map((b) =>
+    '<div class="hbar-row"><span>' + esc(b.label) + '</span>' +
+    '<span class="hbar-track"><span class="hbar-fill' +
+    (b.valeur === 0 ? " red" : "") + '" style="display:block;width:' +
+    Math.round(100 * b.valeur / maxTotal) + '%"></span></span>' +
+    '<span class="hbar-val">' + b.valeur + "/" + b.total + "</span></div>"
+  ).join("");
+  return '<article class="result-card"><h3>' + esc(r.titre) + "</h3>" +
+    barsHtml +
+    '<p class="oiu"><b>Observation :</b> ' + esc(r.observation) + "</p>" +
+    '<p class="oiu"><b>Interprétation :</b> ' + esc(r.interpretation) + "</p>" +
+    '<p class="oiu"><b>Incertitude :</b> ' + esc(r.incertitude) + "</p>" +
+    '<p class="oiu"><b>État de clôture :</b> ' + esc(r.etat_cloture) +
+    "</p></article>";
+}
+async function loadVisual(silent) {
+  const now = Date.now();
+  if (silent && now - lastVisualAt < 15000) return;
+  lastVisualAt = now;
+  try {
+    const [v, t, c] = await Promise.all([
+      api("/api/visual/overview"),
+      api("/api/transversal/overview").catch(() => null),
+      api("/api/causal/overview").catch(() => null),
+    ]);
+    const tot = v.totals || {};
+    const counts = (t && t.counts) || {};
+    $("visual-kpis").innerHTML = [
+      ["Instances", fmtNum(tot.instances),
+       fmtNum(counts.material) + " matérielles + " +
+       fmtNum(counts.source_reference) + " sources"],
+      ["Événements journalisés", fmtNum(tot.events), "toutes chaînes"],
+      ["Cohortes", fmtNum(tot.cohorts), "expériences et vies"],
+      ["Types d'événements", fmtNum(tot.event_types), "moteurs réels"],
+      ["Fiches de transformation", c ? fmtNum(c.cards) : "—",
+       c ? fmtNum((c.level_decisions || {}).accorde) + " niveau accordé, " +
+           fmtNum((c.level_decisions || {}).refuse) + " refusés" : "non mesuré"],
+      ["Instruments validés", c ? fmtNum(((c.instrument_validity || {})
+        .par_statut || {}).valide) : "—",
+       "bornés provisoires, non_observe réservé au validé"],
+    ].map(([label, value, sub]) =>
+      '<div class="kpi"><span class="kpi-label">' + esc(label) +
+      '</span><span class="kpi-value">' + esc(value) +
+      '</span><span class="kpi-sub">' + esc(sub) + "</span></div>").join("");
+    const levels = ((v.results || {}).trois_niveaux || []);
+    $("visual-levels").innerHTML = levels.map((l) =>
+      '<div class="level-row"><span class="level-badge' +
+      (l.niveau === 2 ? " amber" : l.niveau === 3 ? " red" : "") + '">' +
+      l.niveau + '</span><div><strong>' + esc(l.nom) + " — " +
+      esc(l.statut) + "</strong><br><span class=\"hint\">" +
+      esc(l.detail) + "</span></div></div>").join("");
+    $("visual-cohorts").innerHTML = hbars(
+      (v.cohorts || []).map((x) => ({ label: x.label, value: x.count,
+        display: fmtNum(x.count) })));
+    const st = (t && t.status_counts) || {};
+    $("visual-integrity").innerHTML = t ? hbars([
+      { label: "Vérifiées (chaîne unique)", value: st.verified || 0,
+        display: fmtNum(st.verified) },
+      { label: "Référentielles (integrity_unverified)",
+        value: st.referentially_consistent || 0,
+        display: fmtNum(st.referentially_consistent) },
+      { label: "Incomplètes (sources)", value: st.incomplete || 0,
+        display: fmtNum(st.incomplete) },
+      { label: "Invalides", value: st.invalid || 0,
+        display: fmtNum(st.invalid) },
+      { label: "Non mesurées", value: st.not_measured || 0,
+        display: fmtNum(st.not_measured) },
+    ], "blue") +
+      '<p class="hint">Filiation reconstruite ≠ provenance authentifiée. ' +
+      "Relations : " + fmtNum(t.relations) + " · snapshots : " +
+      fmtNum(t.snapshots) + ".</p>"
+      : emptyState("Intégrité non mesurée (vue transversale indisponible).");
+    $("visual-engines").innerHTML = hbars(
+      (v.engines || []).slice(0, 14).map((x) => ({ label: x.label,
+        value: x.events, display: fmtNum(x.events) })), "violet");
+    const group = (title, items) => "<h3>" + esc(title) + "</h3>" + hbars(
+      (items || []).map((x) => ({ label: x.label, value: x.count,
+        display: fmtNum(x.count) })), "amber");
+    $("visual-states").innerHTML =
+      group("États de vie (déclarés au registre)", v.states) +
+      group("Modèles", v.models) + group("Horloges", v.clocks);
+    $("visual-blocks-note").textContent =
+      "Les " + (v.blocks || []).length + " blocs les plus hauts sur " +
+      fmtNum(v.blocks_total) + " instances. Cliquez pour ouvrir l'instance.";
+    $("visual-blocks").innerHTML = (v.blocks || []).map((b) =>
+      '<button type="button" class="block-card" data-instance="' +
+      esc(b.instance_id) + '"><span class="block-height">' +
+      fmtNum(b.height) + '</span><span class="block-name">' +
+      esc(b.name) + '</span><span class="block-meta">' +
+      esc(b.cohort) + " · " + esc(b.life_state || "—") + " · " +
+      esc(b.clock_mode || "—") + "</span>" +
+      '<span class="block-meta">tête ' + esc(b.head_hash || "—") +
+      " · " + esc(b.last_event_type || "—") + "</span></button>").join("");
+    document.querySelectorAll(".block-card").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        currentId = btn.dataset.instance;
+        localStorage.setItem("muse09.instance", currentId);
+        const sel = $("instance-select");
+        if (sel) sel.value = currentId;
+        document.querySelector('[data-tab="overview"]').click();
+        await loadState(false);
+      });
+    });
+    $("visual-flux").innerHTML = (v.flux || []).map((f) =>
+      '<div class="flux-row"><span class="flux-type">' + esc(f.type) +
+      '</span><span>' + esc(f.name) + ' <span class="hint">(' +
+      esc(f.engine) + ")</span></span>" +
+      '<span class="block-meta">rév. ' + fmtNum(f.revision) + " · " +
+      esc(fmtDate(f.recorded_at)) + " · " + esc(f.hash) +
+      "</span></div>").join("") || emptyState("Aucun événement journalisé.");
+    const r = v.results || {};
+    $("visual-results").innerHTML =
+      '<p class="hint">Source : ' + esc(r.source || "") + ".</p>" +
+      [r.separation_h1h2h3, r.phase_e, r.calibration, r.integrite,
+       r.reparations_019].filter(Boolean).map(resultCard).join("");
+  } catch (e) {
+    if (!silent) setStatus("Plateforme indisponible : " + e.message, true);
+  }
+}
