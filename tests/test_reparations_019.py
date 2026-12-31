@@ -249,7 +249,7 @@ class AnomaliesAndExtractionTest(unittest.TestCase):
             finally:
                 ctx.close()
             self.assertEqual(status, 200)
-            self.assertEqual(health["version"], "0.19.0")
+            self.assertEqual(health["version"], "0.20.0")
             self.assertIn("SHA-256 seul ne prouve pas l'authenticité",
                           health["signature"]["note"])
             self.assertIn("depuis 0.19",
