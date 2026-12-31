@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MUSE — Observatoire</title>
-<meta name="description" content="Observatoire local de MUSE 0.20 — Plateforme visuelle : blocs d'instances, flux d'événements, moteurs, intégrité, résultats scientifiques étiquetés observation/interprétation/incertitude.">
+<meta name="description" content="Observatoire local de MUSE 0.21 — Plateforme complète type mempool : flux temps réel SSE, tous les blocs, pages moteurs/cohortes/événements/sondes/anomalies/résultats, graphiques, recherche globale, données réelles lecture seule.">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <div>
         <p class="brand-name">MUSE <span class="brand-sub">— Observatoire</span></p>
-        <p class="brand-org">QAfrica-Intelligence · version 0.20 — Plateforme visuelle</p>
+        <p class="brand-org">QAfrica-Intelligence · version 0.21 — Plateforme complète</p>
       </div>
     </div>
     <div class="topbar-status">
@@ -89,42 +89,142 @@
     <button type="button" role="tab" class="tab" data-tab="engines" aria-selected="false">Moteurs</button>
   </nav>
 
-  <!-- ======================= Plateforme visuelle (0.20) ======================= -->
+  <!-- ======================= Plateforme complète (0.21) ======================= -->
   <section id="tab-plateforme" class="tab-panel">
-    <article class="card">
-      <h2>Plateforme MUSE — le laboratoire en direct</h2>
-      <p class="hint">Inspiration mempool : chaque instance est un bloc
-         (hauteur = événements journalisés, tête = dernier hash chaîné),
-         le flux montre les derniers événements par instance. Données
-         réelles comptées dans le registre et les journaux, lecture seule ;
-         l'affichage ne déclenche aucun appel modèle. Les résultats
-         scientifiques sont déclarés et sourcés, limites incluses :
-         observation, interprétation, incertitude — jamais de survente.</p>
-      <div id="visual-kpis" class="kpi-grid"></div>
-      <div id="visual-levels"></div>
+    <article class="card pf-head">
+      <div class="pf-head-row">
+        <h2>Plateforme MUSE — le laboratoire en direct</h2>
+        <span id="pf-live" class="pf-live is-wait"><span class="pf-dot"></span><span id="pf-live-text">connexion au flux…</span></span>
+      </div>
+      <p class="hint">Type mempool : chaque instance est un bloc (hauteur = événements
+         journalisés, tête = dernier hash chaîné), le flux pousse les nouveaux
+         événements en temps réel (SSE, diffs réels). Données réelles comptées
+         dans le registre et les journaux, lecture seule ; l'affichage ne
+         déclenche aucun appel modèle. Résultats scientifiques déclarés et
+         sourcés : observation, interprétation, incertitude — jamais de survente.</p>
+      <div class="pf-search-row">
+        <input id="pf-search" type="search" placeholder="Recherche globale : instance, hash, cohorte, moteur…" aria-label="Recherche globale plateforme">
+        <button type="button" id="pf-search-btn" class="btn">Chercher</button>
+      </div>
+      <div id="pf-search-results"></div>
+      <nav class="pf-nav" aria-label="Pages de la plateforme">
+        <button type="button" class="pf-nav-btn is-active" data-pf-page="accueil">Accueil</button>
+        <button type="button" class="pf-nav-btn" data-pf-page="blocs">Blocs</button>
+        <button type="button" class="pf-nav-btn" data-pf-page="moteurs">Moteurs</button>
+        <button type="button" class="pf-nav-btn" data-pf-page="cohortes">Cohortes</button>
+        <button type="button" class="pf-nav-btn" data-pf-page="evenements">Événements</button>
+        <button type="button" class="pf-nav-btn" data-pf-page="sondes">Sondes &amp; validité</button>
+        <button type="button" class="pf-nav-btn" data-pf-page="anomalies">Anomalies</button>
+        <button type="button" class="pf-nav-btn" data-pf-page="resultats">Résultats</button>
+      </nav>
     </article>
-    <div class="grid-2">
-      <article class="card"><h2>Instances par cohorte</h2><div id="visual-cohorts"></div></article>
-      <article class="card"><h2>Intégrité des chaînes</h2><div id="visual-integrity"></div></article>
+
+    <div id="pf-page-accueil" class="pf-page">
+      <article class="card">
+        <div id="visual-kpis" class="kpi-grid"></div>
+        <div id="visual-levels"></div>
+        <p class="hint" id="pf-deltas"></p>
+      </article>
+      <article class="card">
+        <h2>Activité dans le temps — horloge des instances</h2>
+        <div class="pf-options">
+          <label>Granularité <select id="pf-series-gran"><option value="day">jour</option><option value="hour">heure</option></select></label>
+          <label>Période <select id="pf-series-period"><option value="all">tout</option><option value="30">30 derniers points</option><option value="14">14 derniers points</option><option value="7">7 derniers points</option></select></label>
+          <label>Type <select id="pf-series-type"><option value="aire">aire</option><option value="courbe">courbe</option><option value="barres">barres</option></select></label>
+          <label>Échelle <select id="pf-series-scale"><option value="lineaire">linéaire</option><option value="log">log</option></select></label>
+        </div>
+        <div id="pf-series-chart"></div>
+        <p class="hint" id="pf-series-note"></p>
+        <div id="pf-latency"></div>
+      </article>
+      <div class="grid-2">
+        <article class="card"><h2>Instances par cohorte</h2><div id="visual-cohorts"></div></article>
+        <article class="card"><h2>Intégrité des journaux</h2><div id="visual-integrity"></div></article>
+      </div>
+      <div class="grid-2">
+        <article class="card"><h2>Moteurs — activité journalisée réelle</h2><div id="visual-engines"></div></article>
+        <article class="card"><h2>États, modèles, horloges</h2><div id="visual-states"></div></article>
+      </div>
+      <article class="card">
+        <h2>Flux vivant — derniers événements</h2>
+        <p class="hint">Nouveaux événements poussés par SSE et animés à l'entrée.
+           recorded_at est l'horloge de l'instance, virtuelle incluse. Cliquez un événement pour son détail.</p>
+        <div id="visual-flux"></div>
+      </article>
     </div>
-    <div class="grid-2">
-      <article class="card"><h2>Moteurs — activité journalisée réelle</h2><div id="visual-engines"></div></article>
-      <article class="card"><h2>États, modèles, horloges</h2><div id="visual-states"></div></article>
+
+    <div id="pf-page-blocs" class="pf-page" hidden>
+      <article class="card">
+        <h2>Tous les blocs — cliquez pour ouvrir l'instance</h2>
+        <div class="pf-options">
+          <label>Recherche <input id="pf-blocks-q" type="search" placeholder="nom, id, hash…"></label>
+          <label>Cohorte <select id="pf-blocks-cohort"><option value="">toutes</option></select></label>
+          <label>État <select id="pf-blocks-state"><option value="">tous</option></select></label>
+          <label>Modèle <select id="pf-blocks-model"><option value="">tous</option></select></label>
+          <label>Intégrité <select id="pf-blocks-integrity"><option value="">toutes</option></select></label>
+          <label>Tri <select id="pf-blocks-sort"><option value="height">hauteur</option><option value="recent">récent</option><option value="age">âge</option><option value="name">nom</option></select></label>
+          <label>Densité <select id="pf-blocks-density"><option value="normal">normale</option><option value="compact">compacte</option></select></label>
+          <label>Par page <select id="pf-blocks-size"><option>30</option><option selected>60</option><option>120</option><option>209</option></select></label>
+        </div>
+        <p class="hint" id="visual-blocks-note"></p>
+        <div id="visual-blocks" class="block-grid"></div>
+        <div class="pf-pager">
+          <button type="button" id="pf-blocks-prev" class="btn btn-ghost">← Précédent</button>
+          <span id="pf-blocks-page" class="hint"></span>
+          <button type="button" id="pf-blocks-next" class="btn btn-ghost">Suivant →</button>
+        </div>
+      </article>
     </div>
-    <article class="card">
-      <h2>Blocs d'instances — cliquez pour ouvrir</h2>
-      <p class="hint" id="visual-blocks-note"></p>
-      <div id="visual-blocks" class="block-grid"></div>
-    </article>
-    <article class="card">
-      <h2>Flux — derniers événements par instance</h2>
-      <p class="hint">recorded_at est l'horloge de l'instance, virtuelle incluse.</p>
-      <div id="visual-flux"></div>
-    </article>
-    <article class="card">
-      <h2>Résultats des derniers travaux — déclarés, sourcés, limites incluses</h2>
-      <div id="visual-results"></div>
-    </article>
+
+    <div id="pf-page-moteurs" class="pf-page" hidden>
+      <article class="card"><h2>Moteurs et modules réels du code</h2>
+        <p class="hint">Activité comptée dans les journaux ; usage réel vs démo déclaré depuis les rapports datés. Cliquez un moteur pour sa page.</p>
+        <div id="pf-engines"></div></article>
+      <article class="card" id="pf-engine-detail-card" hidden><div id="pf-engine-detail"></div></article>
+    </div>
+
+    <div id="pf-page-cohortes" class="pf-page" hidden>
+      <article class="card"><h2>Cohortes et expériences</h2>
+        <p class="hint">Cliquez une cohorte pour ses blocs, ses types d'événements et ses derniers événements.</p>
+        <div id="pf-cohorts"></div></article>
+      <article class="card" id="pf-cohort-detail-card" hidden><div id="pf-cohort-detail"></div></article>
+    </div>
+
+    <div id="pf-page-evenements" class="pf-page" hidden>
+      <article class="card">
+        <h2>Événements journalisés</h2>
+        <div class="pf-options">
+          <label>Recherche <input id="pf-events-q" type="search" placeholder="nom, type, hash…"></label>
+          <label>Type <select id="pf-events-type"><option value="">tous</option></select></label>
+          <label>Moteur <select id="pf-events-engine"><option value="">tous</option></select></label>
+          <label>Tri <select id="pf-events-sort"><option value="recent">récent d'abord</option><option value="ancien">ancien d'abord</option></select></label>
+          <label>Par page <select id="pf-events-size"><option>30</option><option selected>60</option><option>120</option></select></label>
+        </div>
+        <p class="hint" id="pf-events-note"></p>
+        <div id="pf-events"></div>
+        <div class="pf-pager">
+          <button type="button" id="pf-events-prev" class="btn btn-ghost">← Précédent</button>
+          <span id="pf-events-page" class="hint"></span>
+          <button type="button" id="pf-events-next" class="btn btn-ghost">Suivant →</button>
+        </div>
+      </article>
+      <article class="card" id="pf-event-detail-card" hidden><div id="pf-event-detail"></div></article>
+    </div>
+
+    <div id="pf-page-sondes" class="pf-page" hidden>
+      <article class="card"><h2>Sondes, fiches et validité des instruments</h2><div id="pf-sondes"></div></article>
+    </div>
+
+    <div id="pf-page-anomalies" class="pf-page" hidden>
+      <article class="card"><h2>Anomalies qualifiées — jamais supprimées, jamais réécrites</h2><div id="pf-anomalies"></div></article>
+    </div>
+
+    <div id="pf-page-resultats" class="pf-page" hidden>
+      <article class="card">
+        <h2>Résultats des derniers travaux — déclarés, sourcés, limites incluses</h2>
+        <div id="visual-results"></div>
+      </article>
+    </div>
   </section>
 
   <!-- ======================= Vue d'ensemble ======================= -->

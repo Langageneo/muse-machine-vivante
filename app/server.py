@@ -1,4 +1,4 @@
-"""Serveur HTTP local de l'Observatoire MUSE 0.16 (transport uniquement).
+"""Serveur HTTP local de l'Observatoire MUSE 0.21 (transport uniquement).
 
 Usage :
     python3 -m app.server [--demo] [--data-dir DIR]
@@ -70,7 +70,7 @@ def _hostname_of(authority: str) -> str:
 
 
 class ObservatoryHandler(BaseHTTPRequestHandler):
-    server_version = "MUSE-Observatory/0.16"
+    server_version = "MUSE-Observatory/0.21"
     protocol_version = "HTTP/1.1"
     timeout = 15  # timeout socket (lecture de la requête)
 
@@ -158,6 +158,15 @@ class ObservatoryHandler(BaseHTTPRequestHandler):
             self._send(200, payload, content_type)
             return
 
+        if path == "/api/visual/stream":
+            if self.command != "GET":
+                self._send_error(405, "method_not_allowed",
+                                 "Méthode non autorisée.",
+                                 {"Allow": "GET"})
+                return
+            self._send_stream()
+            return
+
         if path == "/api" or path.startswith("/api/"):
             if self.command not in ("GET", "POST"):
                 self._send_error(405, "method_not_allowed",
@@ -175,6 +184,39 @@ class ObservatoryHandler(BaseHTTPRequestHandler):
             return
 
         self._send_error(404, "not_found", f"Chemin inconnu : {path}")
+
+    def _send_stream(self) -> None:
+        """Flux SSE plateforme : diffs réels, heartbeat, lecture seule.
+
+        Thread dédié (ThreadingHTTPServer) : le flux ne bloque ni
+        l'API ni les appels modèle. Déconnexion mobile absorbée ;
+        EventSource reconnecte tout seul côté navigateur.
+        """
+        from app.visual import stream_events
+        self.close_connection = True
+        try:
+            self.connection.settimeout(60)
+        except OSError:
+            pass
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.end_headers()
+        try:
+            for item in stream_events(self.ctx.registry,
+                                      self.ctx.data_dir):
+                payload = ("event: " + item["event"] + "\n"
+                           "data: " + json.dumps(
+                               item["data"], ensure_ascii=False,
+                               allow_nan=False, default=str)
+                           + "\n\n").encode("utf-8")
+                self.wfile.write(payload)
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, TimeoutError,
+                OSError):
+            self.close_connection = True
 
     def _read_json_body(self):
         raw_length = self.headers.get("Content-Length")
@@ -272,7 +314,7 @@ def _seed_demo(data_dir: Path) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python3 -m app.server",
-        description="Observatoire MUSE 0.16 — serveur local (loopback).",
+        description="Observatoire MUSE 0.21 — serveur local (loopback).",
     )
     parser.add_argument("--demo", action="store_true",
                         help="amorce l'instance de démonstration étiquetée DÉMO")
@@ -301,7 +343,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2  # inatteignable, parser.error lève SystemExit
 
     host, port = server.server_address[0], server.server_address[1]
-    print(f"Observatoire MUSE 0.16 : http://{host}:{port}/  "
+    print(f"Observatoire MUSE 0.21 : http://{host}:{port}/  "
           f"(données : {data_dir})")
     print("Ctrl+C pour arrêter proprement.")
 

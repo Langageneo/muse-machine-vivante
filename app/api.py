@@ -46,7 +46,7 @@ from typing import Any
 
 from experiment.llm_gateway import LLMError
 
-VERSION = "0.20.0"
+VERSION = "0.21.0"
 ARMS = [
     "present_only",
     "memory",
@@ -634,11 +634,20 @@ def _health(ctx: AppContext) -> tuple[int, dict]:
                                  "aucune décision"),
         },
         "plateforme_visuelle": {
-            "version": "plateforme-visuelle-0.20.0",
+            "version": "plateforme-visuelle-0.21.0",
             "route": "GET /api/visual/overview",
-            "note": ("blocs d'instances, flux, moteurs, résultats "
-                     "déclarés sourcés ; lecture seule, aucun appel "
-                     "modèle déclenché par l'affichage"),
+            "flux_temps_reel": "GET /api/visual/stream (SSE, diffs réels)",
+            "routes": ["/api/visual/blocks", "/api/visual/events",
+                       "/api/visual/event", "/api/visual/engines",
+                       "/api/visual/engine", "/api/visual/cohorts",
+                       "/api/visual/series", "/api/visual/anomalies",
+                       "/api/visual/search", "/api/visual/stream"],
+            "note": ("plateforme complète type mempool : tous les "
+                     "blocs, pages moteurs/cohortes/événements/"
+                     "sondes/anomalies/résultats, graphiques, "
+                     "recherche globale, flux SSE animé ; lecture "
+                     "seule, aucun appel modèle déclenché par "
+                     "l'affichage"),
         },
         "signature": {
             "algorithm": "Ed25519",
@@ -2096,14 +2105,45 @@ def handle(method: str, path: str, query: dict | None, body: Any,
                     _require_object(body) if method == "POST" else None)
             raise _err(404, "not_found", f"Chemin inconnu : {path}")
 
-        if segments == ["api", "visual", "overview"]:
+        if len(segments) == 3 and segments[:2] == ["api", "visual"]:
             if method != "GET":
                 raise _err(405, "method_not_allowed",
                            "Méthode non autorisée.")
-            from app.visual import visual_overview
-            with ctx.lock:
-                return 200, _jsonable(visual_overview(
-                    ctx.registry, ctx.data_dir))
+            from app import visual as _visual
+            routes = {
+                "overview": lambda: _visual.visual_overview(
+                    ctx.registry, ctx.data_dir),
+                "blocks": lambda: _visual.visual_blocks(
+                    ctx.registry, ctx.data_dir, query),
+                "events": lambda: _visual.visual_events(
+                    ctx.registry, ctx.data_dir, query),
+                "engines": lambda: _visual.visual_engines(
+                    ctx.registry, ctx.data_dir),
+                "cohorts": lambda: _visual.visual_cohorts(
+                    ctx.registry, ctx.data_dir, query),
+                "series": lambda: _visual.visual_series(
+                    ctx.registry, ctx.data_dir, query),
+                "anomalies": lambda: _visual.visual_anomalies(
+                    ctx.registry, ctx.data_dir),
+                "search": lambda: _visual.visual_search(
+                    ctx.registry, ctx.data_dir, query),
+            }
+            name = segments[2]
+            if name in routes:
+                return 200, _jsonable(routes[name]())
+            if name == "event":
+                detail = _visual.visual_event_detail(
+                    ctx.registry, ctx.data_dir, query)
+                if detail is None:
+                    raise _err(404, "not_found", "Événement introuvable.")
+                return 200, _jsonable(detail)
+            if name == "engine":
+                detail = _visual.visual_engine_detail(
+                    ctx.registry, ctx.data_dir, query)
+                if detail is None:
+                    raise _err(404, "not_found", "Moteur introuvable.")
+                return 200, _jsonable(detail)
+            raise _err(404, "not_found", f"Chemin inconnu : {path}")
 
         if segments == ["api", "organes", "overview"]:
             if method != "GET":

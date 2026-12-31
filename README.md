@@ -1,4 +1,4 @@
-# MUSE 0.20 — Plateforme visuelle, Machine vivante & Observatoire
+# MUSE 0.21 — Plateforme complète type mempool, Machine vivante & Observatoire
 
 **QAfrica-Intelligence · projet de recherche de Parfait Guiri**
 
@@ -408,21 +408,42 @@ réécrire leurs histoires. Détail : `docs/TRANSVERSAL.md`.
   implémentation pur Python RFC 8032 (voir section 0.19).
 
 
-## Plateforme visuelle (0.20)
+## Plateforme complète (0.21, type mempool)
 
-Onglet **Plateforme** de l'Observatoire, inspiration mempool.space :
-blocs d'instances cliquables (hauteur = événements journalisés, tête =
-dernier hash chaîné), flux des derniers événements par instance,
-instances par cohorte, intégrité des chaînes, moteurs et activité
-journalisée réelle, états/modèles/horloges, niveaux de preuve et
-résultats des derniers travaux étiquetés observation / interprétation /
-incertitude, résultats négatifs et contraires visibles.
+Onglet **Plateforme** de l'Observatoire, inspiration mempool.space,
+pages navigables : **Accueil** (KPI vivants et deltas depuis
+l'ouverture, trois niveaux de continuité, activité dans le temps
+aire/courbe/barres échelle linéaire/log granularité jour/heure,
+latences LLM journalisées, cohortes en anneau, jauge d'intégrité,
+flux vivant), **Blocs** (toutes les instances, recherche, filtres
+cohorte/état/modèle/intégrité, tri hauteur/récent/âge/nom, densité,
+pagination ; hauteur = événements propres, tête = hash, badge
+d'intégrité dont les 55 `integrity_unverified` visibles comme
+telles ; clic = page détail de l'instance), **Moteurs** (une page
+par moteur/module réel du code : activité journalisée, types,
+série, derniers événements, usage réel vs démo déclaré),
+**Cohortes** (détail par expérience), **Événements** (flux filtrable
+type/moteur/recherche, détail hash/prev_hash/payload résumé),
+**Sondes & validité** (fiches, décisions de niveau, instruments
+validés 0, bornés provisoires), **Anomalies** (déclarées + comptées,
+jamais supprimées ni réécrites), **Résultats** (derniers travaux
+observation / interprétation / incertitude, négatifs et contraires
+visibles). Recherche globale instance/hash/cohorte/moteur.
 
-`GET /api/visual/overview` agrège en lecture seule stricte (scan
-SQLite `mode=ro`, cache 10 s, polling d'affichage 15 s) : l'affichage
-ne déclenche aucun appel modèle et n'écrit rien. Deux natures jamais
-confondues : `computed` (compté en direct) et `declared` (résultats
-transcrits des rapports datés, source et limites incluses).
+**Temps réel** : `GET /api/visual/stream` (SSE, stdlib) pousse les
+diffs réels — nouveaux événements animés à l'entrée du flux, blocs
+modifiés, totaux, heartbeat, reconnexion automatique EventSource.
+Le snapshot lecture seule est invalidé par empreinte de fichiers :
+aucun rescan si rien n'a changé sur disque, aucun diff inventé.
+Routes `GET /api/visual/{overview,blocks,events,event,engines,
+engine,cohorts,series,anomalies,search,stream}` en lecture seule
+stricte (SQLite `mode=ro`) : l'affichage ne déclenche aucun appel
+modèle et n'écrit rien. `recorded_at` est l'horloge de chaque
+instance, virtuelle incluse et étiquetée ; l'intégrité affichée est
+celle du journal, l'audit complet identity+provenance reste dans
+Transversal. Deux natures jamais confondues : `computed` (compté en
+direct) et `declared` (résultats et usages transcrits des rapports
+datés, source et limites incluses).
 
 ## Réparations NEO MUSE (0.19)
 
@@ -552,7 +573,7 @@ avec répétitions pour mesurer sa variance.
 python3 -m unittest discover -s tests -t . -v
 ```
 
-Tests verts au 31 décembre 2026 (MUSE 0.20.0, plateforme visuelle incluse). Une seule
+Tests verts au 31 décembre 2026 (MUSE 0.21.0, plateforme complète incluse). Une seule
 commande lance toute la suite depuis la racine : les tests
 d'origine adaptés plus les tests de la machine, du protocole et de la Porte
 des IA (serveurs HTTP locaux de test par format de provider, erreurs

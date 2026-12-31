@@ -31,7 +31,16 @@ Host/Origin). Corps POST : objet JSON, 64 Ko maximum. Erreurs :
 | `GET /api/instances/<id>/self-model?limit` | énoncés de soi de l'instance (0.17) + calculé v0.6 étiqueté + écart descriptif |
 | `GET /api/instances/<id>/mnemos?at=ISO` | état MNEMOS reconstructible à T (origine, âge, saillance, disponibilité et raisons) |
 | `GET /api/instances/<id>/relations` | relations persistantes + messages attribués verbatim (0.17) |
-| `GET /api/visual/overview` | plateforme visuelle 0.20 : blocs, flux, cohortes, moteurs (compté en direct, lecture seule, cache 10 s) + résultats scientifiques déclarés sourcés |
+| `GET /api/visual/overview` | plateforme 0.21 : KPI, cohortes, intégrité journal, moteurs, flux, latences LLM, comptes Causal Trace + résultats déclarés sourcés (lecture seule) |
+| `GET /api/visual/blocks?q&cohort&state&model&integrity&clock&kind&sort&offset&limit` | tous les blocs d'instances, filtres et pagination |
+| `GET /api/visual/events?type&engine&instance_id&cohort&q&sort&offset&limit` | événements journalisés filtrables |
+| `GET /api/visual/event?instance_id&revision` | détail événement : hash, prev_hash, payload résumé |
+| `GET /api/visual/engines` · `GET /api/visual/engine?name` | moteurs réels du code, activité journalisée, usage déclaré, série |
+| `GET /api/visual/cohorts[?name]` | cohortes/expériences et détail |
+| `GET /api/visual/series?granularity=day\|hour` | séries d'activité (horloge des instances, virtuelle étiquetée) + latences LLM |
+| `GET /api/visual/anomalies` | anomalies déclarées + comptées par intégrité |
+| `GET /api/visual/search?q` | recherche globale instance/hash/cohorte/moteur |
+| `GET /api/visual/stream` | flux SSE temps réel : hello, update (diffs réels), heartbeat ; lecture seule |
 | `GET /api/organes/overview` | vue laboratoire des organes, lecture seule stricte (scan `mode=ro`, aucune instance ouverte) |
 
 ## Actions

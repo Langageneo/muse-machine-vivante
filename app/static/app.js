@@ -1,5 +1,5 @@
 "use strict";
-/* MUSE 0.20 « Plateforme visuelle » — Observatoire. Vanilla JS, zéro CDN, zéro build.
+/* MUSE 0.21 « Plateforme complète type mempool » — Observatoire. Vanilla JS, zéro CDN, zéro build.
    Règle d'or : données réelles de l'API uniquement. Un champ absent ou
    null s'affiche « — » ; une section en erreur ne casse jamais la page. */
 
@@ -2371,30 +2371,115 @@ async function init() {
 }
 document.addEventListener("DOMContentLoaded", init);
 
-/* ---------------- Plateforme visuelle 0.20 (type mempool) ----------------
-   Données réelles uniquement : /api/visual/overview (compté en direct,
-   lecture seule) + /api/transversal/overview (intégrité) +
-   /api/causal/overview (niveaux de preuve). Résultats scientifiques
-   déclarés et sourcés, étiquetés observation/interprétation/
-   incertitude. Aucun appel modèle déclenché par l'affichage. */
+/* ---------------- Plateforme complète 0.21 (type mempool) ----------------
+   Pages accueil/blocs/moteurs/cohortes/événements/sondes/anomalies/
+   résultats, recherche globale, graphiques maison, flux SSE animé.
+   Données réelles uniquement : /api/visual/* (lecture seule) +
+   /api/causal/overview. Aucun appel modèle déclenché par l'affichage. */
+const pf = {
+  page: "accueil", overview: null, causal: null, initialTotals: null,
+  fluxKeys: new Set(), blocksOffset: 0, eventsOffset: 0,
+  series: null, wired: false, stream: null, refreshTimer: null,
+};
 let lastVisualAt = 0;
 function hbars(items, color) {
   const max = Math.max(1, ...items.map((i) => i.value));
   return items.map((i) =>
-    '<div class="hbar-row"><span>' + esc(i.label) + '</span>' +
+    '<div class="hbar-row"><span>' + esc(i.label) + "</span>" +
     '<span class="hbar-track"><span class="hbar-fill ' + (color || "") +
     '" style="display:block;width:' + Math.round(100 * i.value / max) +
     '%"></span></span><span class="hbar-val">' + esc(i.display) +
     "</span></div>").join("");
 }
+function donut(items) {
+  const total = items.reduce((a, i) => a + i.value, 0) || 1;
+  let angle = -90, paths = "";
+  items.forEach((i, idx) => {
+    const sweep = 360 * i.value / total;
+    const a0 = angle * Math.PI / 180, a1 = (angle + sweep) * Math.PI / 180;
+    const large = sweep > 180 ? 1 : 0;
+    paths += '<path d="M60 60 L' + (60 + 52 * Math.cos(a0)).toFixed(1) + " " +
+      (60 + 52 * Math.sin(a0)).toFixed(1) + " A52 52 0 " + large + " 1 " +
+      (60 + 52 * Math.cos(a1)).toFixed(1) + " " +
+      (60 + 52 * Math.sin(a1)).toFixed(1) + ' Z" fill="' +
+      PALETTE[idx % PALETTE.length] + '"><title>' + esc(i.label) + " : " +
+      i.value + "</title></path>";
+    angle += sweep;
+  });
+  return '<div class="pf-donut-row"><svg class="pf-donut" viewBox="0 0 120 120" role="img" aria-label="Répartition">' +
+    paths + '<circle cx="60" cy="60" r="30" class="pf-donut-hole"/></svg>' +
+    '<div class="pf-donut-legend">' + items.map((i, idx) =>
+      '<span><span class="legend-swatch" style="background:' +
+      PALETTE[idx % PALETTE.length] + '"></span>' + esc(i.label) + " · " +
+      fmtNum(i.value) + "</span>").join("") + "</div></div>";
+}
+function gauge(label, value, total, note) {
+  const pct = total ? Math.round(100 * value / total) : 0;
+  return '<div class="pf-gauge"><div class="pf-gauge-head"><span>' +
+    esc(label) + "</span><strong>" + fmtNum(value) + " / " + fmtNum(total) +
+    " (" + pct + " %)</strong></div>" +
+    '<span class="hbar-track pf-gauge-track"><span class="hbar-fill" style="display:block;width:' +
+    pct + '%"></span></span>' +
+    (note ? '<p class="hint">' + esc(note) + "</p>" : "") + "</div>";
+}
+function seriesChart(points, type, scale) {
+  if (!points.length) return emptyState("Aucun point de série mesuré.");
+  const W = 720, H = 260, L = 52, R = 16, T = 14, B = 38;
+  const plotW = W - L - R, plotH = H - T - B;
+  const vals = points.map((p) => scale === "log"
+    ? Math.log10(1 + p.count) : p.count);
+  const maxY = Math.max(1, ...vals);
+  const x = (i) => L + (points.length === 1 ? plotW / 2
+    : (i / (points.length - 1)) * plotW);
+  const y = (v) => T + plotH - (v / maxY) * plotH;
+  let svg = '<svg class="chart" viewBox="0 0 ' + W + " " + H +
+    '" role="img" aria-label="Activité dans le temps">';
+  for (let g = 0; g <= 4; g++) {
+    const v = (maxY / 4) * g, yy = y(v);
+    const label = scale === "log" ? Math.round(Math.pow(10, v) - 1) : v;
+    svg += '<line class="grid-line" x1="' + L + '" y1="' + yy + '" x2="' +
+      (W - R) + '" y2="' + yy + '"/><text x="' + (L - 8) + '" y="' +
+      (yy + 4) + '" text-anchor="end">' + esc(fmtNum(label, 0)) + "</text>";
+  }
+  const idxs = [...new Set([0, Math.floor((points.length - 1) / 2),
+    points.length - 1])];
+  idxs.forEach((i) => {
+    svg += '<text x="' + x(i) + '" y="' + (H - 12) +
+      '" text-anchor="middle">' + esc(points[i].date) + "</text>";
+  });
+  if (type === "barres") {
+    const bw = Math.max(2, plotW / points.length * 0.7);
+    points.forEach((p, i) => {
+      svg += '<rect x="' + (x(i) - bw / 2).toFixed(1) + '" y="' +
+        y(vals[i]).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' +
+        (T + plotH - y(vals[i])).toFixed(1) +
+        '" fill="#5ec8a5"><title>' + esc(p.date) + " : " + p.count +
+        " événements</title></rect>";
+    });
+  } else {
+    let d = points.map((p, i) =>
+      (i ? "L" : "M") + x(i).toFixed(1) + " " + y(vals[i]).toFixed(1)
+    ).join(" ");
+    if (type === "aire") {
+      svg += '<path d="' + d + " L" + x(points.length - 1).toFixed(1) +
+        " " + (T + plotH) + " L" + x(0).toFixed(1) + " " + (T + plotH) +
+        ' Z" fill="rgba(94,200,165,.25)"/>';
+    }
+    svg += '<path d="' + d + '" fill="none" stroke="#5ec8a5" stroke-width="2.2" stroke-linejoin="round"/>';
+    if (points.length <= 90) {
+      points.forEach((p, i) => {
+        svg += '<circle cx="' + x(i).toFixed(1) + '" cy="' +
+          y(vals[i]).toFixed(1) + '" r="2.6" fill="#5ec8a5"><title>' +
+          esc(p.date) + " : " + p.count + " événements</title></circle>";
+      });
+    }
+  }
+  return svg + "</svg>";
+}
 function resultCard(r) {
-  const bars = (r.barres || []).map((b) => ({
-    label: b.label, value: b.valeur,
-    display: b.valeur + "/" + b.total,
-  }));
   const maxTotal = Math.max(1, ...(r.barres || []).map((b) => b.total));
   const barsHtml = (r.barres || []).map((b) =>
-    '<div class="hbar-row"><span>' + esc(b.label) + '</span>' +
+    '<div class="hbar-row"><span>' + esc(b.label) + "</span>" +
     '<span class="hbar-track"><span class="hbar-fill' +
     (b.valeur === 0 ? " red" : "") + '" style="display:block;width:' +
     Math.round(100 * b.valeur / maxTotal) + '%"></span></span>' +
@@ -2408,106 +2493,549 @@ function resultCard(r) {
     '<p class="oiu"><b>État de clôture :</b> ' + esc(r.etat_cloture) +
     "</p></article>";
 }
+function integrityBadge(status) {
+  const labels = {
+    verified: ["vérifiée", "ok"],
+    referentially_consistent: ["référentielle · integrity_unverified", "warn"],
+    incomplete: ["incomplète (source)", ""],
+    invalid: ["invalide", "bad"],
+    ambiguous: ["ambiguë", "warn"],
+  };
+  const [label, kind] = labels[status] || [status || "non mesurée", ""];
+  return '<span class="pf-badge ' + kind + '">' + esc(label) + "</span>";
+}
+function blockCard(b, compact) {
+  return '<button type="button" class="block-card' +
+    (compact ? " is-compact" : "") + '" data-instance="' +
+    esc(b.instance_id) + '"><span class="block-height">' +
+    fmtNum(b.height) + '</span><span class="block-name">' +
+    esc(b.name) + '</span><span class="block-meta">' +
+    esc(b.cohort) + " · " + esc(b.life_state || "—") + " · " +
+    esc(b.clock_mode || "—") + " · " + esc(b.model_id || "aucun modèle") +
+    "</span>" + integrityBadge(b.integrity) +
+    '<span class="block-meta">tête ' +
+    esc(b.head_hash_short || b.head_hash || "—") + " · " +
+    esc(b.last_event_type || "—") + "</span>" +
+    '<span class="block-meta">âge horloge instance : ' +
+    esc(b.age_seconds_instance_clock == null ? "non mesuré"
+      : fmtDuration(b.age_seconds_instance_clock)) + "</span></button>";
+}
+function wireBlocks(root) {
+  (root || document).querySelectorAll(".block-card").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      currentId = btn.dataset.instance;
+      localStorage.setItem("muse09.instance", currentId);
+      const sel = $("instance-select");
+      if (sel) sel.value = currentId;
+      document.querySelector('[data-tab="overview"]').click();
+      await loadState(false);
+    });
+  });
+}
+function fluxRow(f, fresh) {
+  const key = f.instance_id + ":" + f.revision + ":" + f.hash;
+  return '<button type="button" class="flux-row pf-flux-btn' +
+    (fresh ? " pf-fresh" : "") + '" data-event-instance="' +
+    esc(f.instance_id) + '" data-event-revision="' + esc(f.revision) +
+    '" data-flux-key="' + esc(key) + '"><span class="flux-type">' +
+    esc(f.type) + "</span><span>" + esc(f.name) +
+    ' <span class="hint">(' + esc(f.engine) + ")</span></span>" +
+    '<span class="block-meta">rév. ' + fmtNum(f.revision) + " · " +
+    esc(fmtDate(f.recorded_at)) + " · " + esc(shortHash(f.hash)) +
+    "</span></button>";
+}
+function wireFlux(root) {
+  (root || document).querySelectorAll(".pf-flux-btn").forEach((btn) => {
+    btn.addEventListener("click", () =>
+      pfEventDetail(btn.dataset.eventInstance, btn.dataset.eventRevision));
+  });
+}
+async function pfEventDetail(instanceId, revision) {
+  try {
+    const d = await api("/api/visual/event?instance_id=" +
+      encodeURIComponent(instanceId) + "&revision=" +
+      encodeURIComponent(revision));
+    pfShowPage("evenements");
+    const card = $("pf-event-detail-card");
+    card.hidden = false;
+    $("pf-event-detail").innerHTML = "<h2>Événement — " + esc(d.type) +
+      "</h2>" + kvHtml([
+        ["Instance", esc(d.name) + ' <span class="mono">' +
+          esc(d.instance_id) + "</span>"],
+        ["Cohorte / moteur", esc(d.cohort) + " · " + esc(d.engine)],
+        ["Révision", fmtNum(d.revision)],
+        ["occurred_at (horloge instance)", esc(fmtDate(d.occurred_at))],
+        ["recorded_at (horloge instance)", esc(fmtDate(d.recorded_at))],
+        ["hash", '<span class="mono">' + esc(d.hash) + "</span>"],
+        ["prev_hash", '<span class="mono">' + esc(d.prev_hash) + "</span>"],
+        ["cause", esc(d.cause || "—")],
+        ["Clés du payload", esc((d.payload_cles || []).join(", "))],
+      ]) + "<h3>Payload résumé</h3><pre class=\"pf-pre\">" +
+      esc(JSON.stringify(d.payload_resume, null, 2)) + "</pre>" +
+      '<p class="hint">' + esc(d.note || "") + "</p>";
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) { setStatus(e.message, true); }
+}
+
+function pfShowPage(page) {
+  pf.page = page;
+  document.querySelectorAll(".pf-nav-btn").forEach((b) =>
+    b.classList.toggle("is-active", b.dataset.pfPage === page));
+  document.querySelectorAll(".pf-page").forEach((el) => {
+    el.hidden = el.id !== "pf-page-" + page;
+  });
+  const loaders = { blocs: pfLoadBlocks, moteurs: pfLoadEngines,
+    cohortes: pfLoadCohorts, evenements: pfLoadEvents,
+    sondes: pfLoadSondes, anomalies: pfLoadAnomalies };
+  if (loaders[page]) loaders[page]().catch((e) => setStatus(e.message, true));
+}
+function pfFillSelect(id, items, valueKey) {
+  const sel = $(id);
+  if (!sel) return;
+  const current = sel.value;
+  const first = sel.options[0] ? sel.options[0].outerHTML : "";
+  sel.innerHTML = first + items.map((i) =>
+    '<option value="' + esc(i[valueKey || "label"]) + '">' +
+    esc(i.label) + " (" + fmtNum(i.count != null ? i.count : i.events) +
+    ")</option>").join("");
+  sel.value = current;
+}
+function pfRenderAccueil(v, c) {
+  const tot = v.totals || {};
+  const causal = v.causal || {};
+  const validity = causal.validite_par_statut || {};
+  $("visual-kpis").innerHTML = [
+    ["Instances", fmtNum(tot.instances),
+     fmtNum(tot.material) + " matérielles + " +
+     fmtNum(tot.source_reference) + " sources"],
+    ["Événements journalisés", fmtNum(tot.events), "toutes chaînes"],
+    ["Cohortes", fmtNum(tot.cohorts), "expériences et vies"],
+    ["Types d'événements", fmtNum(tot.event_types),
+     fmtNum(tot.engines_actifs) + " moteurs actifs journalisés"],
+    ["Fiches de transformation", fmtNum(causal.cartes),
+     fmtNum((causal.decisions_niveau || {}).accorde) + " niveau accordé, " +
+     fmtNum((causal.decisions_niveau || {}).refuse) + " refusés"],
+    ["Instruments validés", fmtNum(validity.valide || 0),
+     fmtNum(causal.validite_entrees) + " entrées, " +
+     fmtNum(causal.validite_provisoires) + " provisoires bornées"],
+    ["integrity_unverified", fmtNum(tot.integrity_unverified),
+     "filiations référentielles conservées"],
+    ["Latence LLM médiane",
+     v.latency_llm ? fmtNum(v.latency_llm.mediane_s, 1) + " s" : "—",
+     v.latency_llm ? "n=" + fmtNum(v.latency_llm.n) +
+       " appels journalisés" : "non mesurée"],
+  ].map(([label, value, sub]) =>
+    '<div class="kpi"><span class="kpi-label">' + esc(label) +
+    '</span><span class="kpi-value">' + esc(value) +
+    '</span><span class="kpi-sub">' + esc(sub) + "</span></div>").join("");
+  if (pf.initialTotals) {
+    const dI = tot.instances - pf.initialTotals.instances;
+    const dE = tot.events - pf.initialTotals.events;
+    $("pf-deltas").textContent = "Depuis l'ouverture de la page : " +
+      (dI >= 0 ? "+" : "") + dI + " instance(s), " +
+      (dE >= 0 ? "+" : "") + dE + " événement(s). Santé : plateforme " +
+      (v.version || "") + ", snapshot réel " +
+      fmtDate(v.generated_at_real) + ".";
+  }
+  const levels = ((v.results || {}).trois_niveaux || []);
+  $("visual-levels").innerHTML = levels.map((l) =>
+    '<div class="level-row"><span class="level-badge' +
+    (l.niveau === 2 ? " amber" : l.niveau === 3 ? " red" : "") + '">' +
+    l.niveau + "</span><div><strong>" + esc(l.nom) + " — " +
+    esc(l.statut) + '</strong><br><span class="hint">' +
+    esc(l.detail) + "</span></div></div>").join("");
+  $("visual-cohorts").innerHTML = donut(
+    (v.cohorts || []).map((x) => ({ label: x.label, value: x.count }))) +
+    hbars((v.cohorts || []).map((x) => ({ label: x.label, value: x.count,
+      display: fmtNum(x.count) })));
+  const integ = {};
+  (v.integrity || []).forEach((x) => { integ[x.label] = x.count; });
+  $("visual-integrity").innerHTML =
+    gauge("Chaînes vérifiées (journal, chaîne unique)",
+      integ.verified || 0, tot.instances,
+      "Filiation reconstruite ≠ provenance authentifiée ; audit complet identity+provenance dans Transversal.") +
+    hbars([
+      { label: "Vérifiées", value: integ.verified || 0,
+        display: fmtNum(integ.verified) },
+      { label: "Référentielles (integrity_unverified)",
+        value: integ.referentially_consistent || 0,
+        display: fmtNum(integ.referentially_consistent) },
+      { label: "Incomplètes (sources)", value: integ.incomplete || 0,
+        display: fmtNum(integ.incomplete) },
+      { label: "Invalides", value: integ.invalid || 0,
+        display: fmtNum(integ.invalid) },
+      { label: "Ambiguës", value: integ.ambiguous || 0,
+        display: fmtNum(integ.ambiguous) },
+    ], "blue");
+  $("visual-engines").innerHTML = hbars(
+    (v.engines || []).slice(0, 14).map((x) => ({ label: x.label,
+      value: x.events, display: fmtNum(x.events) })), "violet") +
+    '<button type="button" class="btn btn-ghost" id="pf-goto-engines">Toutes les pages moteurs →</button>';
+  $("pf-goto-engines").addEventListener("click", () => pfShowPage("moteurs"));
+  const group = (title, items) => "<h3>" + esc(title) + "</h3>" + hbars(
+    (items || []).map((x) => ({ label: x.label, value: x.count,
+      display: fmtNum(x.count) })), "amber");
+  $("visual-states").innerHTML =
+    group("États de vie (déclarés au registre)", v.states) +
+    group("Modèles", v.models) + group("Horloges", v.clocks);
+  const flux = v.flux || [];
+  $("visual-flux").innerHTML = flux.map((f) => fluxRow(f, false)).join("") ||
+    emptyState("Aucun événement journalisé.");
+  pf.fluxKeys = new Set(flux.map((f) =>
+    f.instance_id + ":" + f.revision + ":" + f.hash));
+  wireFlux($("visual-flux"));
+  const r = v.results || {};
+  $("visual-results").innerHTML =
+    '<p class="hint">Source : ' + esc(r.source || "") + ".</p>" +
+    [r.separation_h1h2h3, r.phase_e, r.calibration, r.integrite,
+     r.reparations_019].filter(Boolean).map(resultCard).join("");
+  pfFillSelect("pf-blocks-cohort", v.cohorts || []);
+  pfFillSelect("pf-blocks-state", v.states || []);
+  pfFillSelect("pf-blocks-model", v.models || []);
+  pfFillSelect("pf-blocks-integrity", v.integrity || []);
+  pfFillSelect("pf-events-type", v.event_types || []);
+  pfFillSelect("pf-events-engine", (v.engines || []).map((x) =>
+    ({ label: x.label, count: x.events })));
+}
+async function pfLoadSeries() {
+  const gran = $("pf-series-gran").value;
+  pf.series = await api("/api/visual/series?granularity=" +
+    encodeURIComponent(gran));
+  pfRenderSeries();
+}
+function pfRenderSeries() {
+  if (!pf.series) return;
+  let points = pf.series.points || [];
+  const period = $("pf-series-period").value;
+  if (period !== "all") points = points.slice(-Number(period));
+  $("pf-series-chart").innerHTML = seriesChart(
+    points, $("pf-series-type").value, $("pf-series-scale").value);
+  $("pf-series-note").textContent = pf.series.note || "";
+  const lat = pf.series.latency_llm;
+  $("pf-latency").innerHTML = lat
+    ? "<h3>Latences LLM journalisées</h3>" + kvHtml([
+        ["Appels mesurés", fmtNum(lat.n)],
+        ["Moyenne / médiane", fmtNum(lat.moyenne_s, 1) + " s / " +
+          fmtNum(lat.mediane_s, 1) + " s"],
+        ["p95 / max", fmtNum(lat.p95_s, 1) + " s / " +
+          fmtNum(lat.max_s, 1) + " s"],
+      ]) + Object.entries(pf.series.latency_by_model || {}).map(
+        ([model, s]) => s ? '<p class="hint">' + esc(model) + " : n=" +
+          fmtNum(s.n) + ", médiane " + fmtNum(s.mediane_s, 1) +
+          " s</p>" : "").join("")
+    : emptyState("Latence LLM non mesurée dans les journaux.");
+}
+async function pfLoadBlocks() {
+  const size = Number($("pf-blocks-size").value);
+  const params = new URLSearchParams({
+    q: $("pf-blocks-q").value, cohort: $("pf-blocks-cohort").value,
+    state: $("pf-blocks-state").value, model: $("pf-blocks-model").value,
+    integrity: $("pf-blocks-integrity").value,
+    sort: $("pf-blocks-sort").value,
+    offset: String(pf.blocksOffset), limit: String(size),
+  });
+  const page = await api("/api/visual/blocks?" + params);
+  const compact = $("pf-blocks-density").value === "compact";
+  $("visual-blocks").innerHTML = page.items.map((b) =>
+    blockCard(b, compact)).join("") ||
+    emptyState("Aucun bloc ne correspond aux filtres.");
+  wireBlocks($("visual-blocks"));
+  $("visual-blocks-note").textContent = fmtNum(page.total) +
+    " bloc(s) après filtres, sur " +
+    fmtNum(pf.overview ? pf.overview.totals.instances : page.total) +
+    " instances. Hauteur = événements propres journalisés.";
+  $("pf-blocks-page").textContent = "page " +
+    (Math.floor(page.offset / size) + 1) + " / " +
+    Math.max(1, Math.ceil(page.total / size));
+  $("pf-blocks-prev").disabled = page.offset <= 0;
+  $("pf-blocks-next").disabled = page.offset + size >= page.total;
+}
+async function pfLoadEvents() {
+  const size = Number($("pf-events-size").value);
+  const params = new URLSearchParams({
+    q: $("pf-events-q").value, type: $("pf-events-type").value,
+    engine: $("pf-events-engine").value, sort: $("pf-events-sort").value,
+    offset: String(pf.eventsOffset), limit: String(size),
+  });
+  const page = await api("/api/visual/events?" + params);
+  $("pf-events").innerHTML = page.items.map((f) => fluxRow(f, false)).join("") ||
+    emptyState("Aucun événement ne correspond aux filtres.");
+  wireFlux($("pf-events"));
+  $("pf-events-note").textContent = fmtNum(page.total) +
+    " événement(s) après filtres. " + (page.note || "");
+  $("pf-events-page").textContent = "page " +
+    (Math.floor(page.offset / size) + 1) + " / " +
+    Math.max(1, Math.ceil(page.total / size));
+  $("pf-events-prev").disabled = page.offset <= 0;
+  $("pf-events-next").disabled = page.offset + size >= page.total;
+}
+async function pfLoadEngines() {
+  const data = await api("/api/visual/engines");
+  $("pf-engines").innerHTML = data.engines.map((e) =>
+    '<button type="button" class="pf-row-btn" data-engine="' +
+    esc(e.name) + '"><span><strong>' + esc(e.name) + "</strong><br>" +
+    '<span class="hint">' + esc(e.module) + " · " + esc(e.role) +
+    '</span></span><span class="pf-row-meta">' + fmtNum(e.events) +
+    " événements · " + fmtNum(e.instances_touchees) +
+    " instances</span></button>").join("");
+  document.querySelectorAll("[data-engine]").forEach((btn) =>
+    btn.addEventListener("click", () => pfEngineDetail(btn.dataset.engine)));
+}
+async function pfEngineDetail(name) {
+  const e = await api("/api/visual/engine?name=" + encodeURIComponent(name));
+  const card = $("pf-engine-detail-card");
+  card.hidden = false;
+  $("pf-engine-detail").innerHTML = "<h2>" + esc(e.name) + "</h2>" +
+    kvHtml([
+      ["Module", '<span class="mono">' + esc(e.module) + "</span>"],
+      ["Rôle", esc(e.role)],
+      ["Usage réel vs démo (déclaré)", esc(e.usage)],
+      ["Mesure", esc(e.mesure)],
+      ["Événements journalisés", fmtNum(e.events)],
+      ["Instances touchées", fmtNum(e.instances_touchees)],
+    ]) + "<h3>Types d'événements</h3>" + hbars(
+      (e.types || []).map((x) => ({ label: x.label, value: x.count,
+        display: fmtNum(x.count) })), "violet") +
+    "<h3>Activité par jour (horloge des instances)</h3>" +
+    seriesChart((e.serie_jours || []).map((p) =>
+      ({ date: p.date, count: p.count })), "barres", "lineaire") +
+    "<h3>Derniers événements</h3>" +
+    (e.evenements_recents || []).map((f) => fluxRow(f, false)).join("");
+  wireFlux($("pf-engine-detail"));
+  card.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+async function pfLoadCohorts() {
+  const data = await api("/api/visual/cohorts");
+  $("pf-cohorts").innerHTML = data.cohorts.map((co) =>
+    '<button type="button" class="pf-row-btn" data-cohort="' +
+    esc(co.label) + '"><span><strong>' + esc(co.label) + "</strong><br>" +
+    '<span class="hint">hauteur max ' + fmtNum(co.hauteur_max) +
+    " · intégrité " + esc(JSON.stringify(co.integrity)) +
+    '</span></span><span class="pf-row-meta">' + fmtNum(co.instances) +
+    " instances · " + fmtNum(co.events) + " événements</span></button>"
+  ).join("");
+  document.querySelectorAll("[data-cohort]").forEach((btn) =>
+    btn.addEventListener("click", () => pfCohortDetail(btn.dataset.cohort)));
+}
+async function pfCohortDetail(name) {
+  const co = await api("/api/visual/cohorts?name=" + encodeURIComponent(name));
+  const card = $("pf-cohort-detail-card");
+  card.hidden = false;
+  $("pf-cohort-detail").innerHTML = "<h2>" + esc(co.label) + "</h2>" +
+    kvHtml([
+      ["Instances", fmtNum(co.instances)],
+      ["Événements", fmtNum(co.events)],
+      ["Intégrité", esc(JSON.stringify(co.integrity || {}))],
+      ["Modèles", esc(JSON.stringify(co.models || {}))],
+      ["États", esc(JSON.stringify(co.states || {}))],
+    ]) + "<h3>Types d'événements</h3>" + hbars(
+      (co.types || []).map((x) => ({ label: x.label, value: x.count,
+        display: fmtNum(x.count) }))) +
+    "<h3>Blocs de la cohorte</h3><div class=\"block-grid\">" +
+    (co.blocks || []).map((b) => blockCard(b, true)).join("") + "</div>" +
+    "<h3>Derniers événements</h3>" +
+    (co.evenements_recents || []).map((f) => fluxRow(f, false)).join("");
+  wireBlocks($("pf-cohort-detail"));
+  wireFlux($("pf-cohort-detail"));
+  card.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+async function pfLoadSondes() {
+  const [v, c] = await Promise.all([
+    Promise.resolve(pf.overview || api("/api/visual/overview")),
+    api("/api/causal/overview").catch(() => null),
+  ]);
+  const causal = v.causal || {};
+  const validity = causal.validite_par_statut || {};
+  const cal = (v.results || {}).calibration || {};
+  $("pf-sondes").innerHTML =
+    '<div class="kpi-grid">' + [
+      ["Définitions de sondes", fmtNum(causal.definitions_sondes)],
+      ["Sondes exécutées", fmtNum(causal.sondes_executees)],
+      ["Profils de référence", fmtNum(causal.profils)],
+      ["Fiches", fmtNum(causal.cartes)],
+      ["Niveau accordé", fmtNum((causal.decisions_niveau || {}).accorde)],
+      ["Refus journalisés", fmtNum((causal.decisions_niveau || {}).refuse)],
+      ["Instruments validés", fmtNum(validity.valide || 0)],
+      ["Bornés provisoires", fmtNum(causal.validite_provisoires)],
+    ].map(([label, value]) =>
+      '<div class="kpi"><span class="kpi-label">' + esc(label) +
+      '</span><span class="kpi-value">' + esc(value) + "</span></div>"
+    ).join("") + "</div>" +
+    gauge("Sondes validées", validity.valide || 0,
+      causal.validite_entrees || 0,
+      "Aucune sonde validée : non_observe est réservé aux instruments validés ; concordance ≠ stabilité.") +
+    "<h3>Conclusions des fiches</h3>" + hbars(
+      Object.entries(causal.conclusions || {}).map(([label, count]) =>
+        ({ label, value: count, display: fmtNum(count) })), "blue") +
+    (c ? '<p class="hint">Causal Trace ' + esc(c.version || "") +
+      " · hypothèses signées " + fmtNum(c.hypotheses_signed) +
+      " · validations " + fmtNum(c.validations) +
+      " · origine inconnue " + fmtNum(c.origin_unknown) + ".</p>" : "") +
+    resultCard(cal);
+}
+async function pfLoadAnomalies() {
+  const data = await api("/api/visual/anomalies");
+  const declared = (data.declarees.anomalies || []).map((a) =>
+    '<article class="result-card"><h3>' + esc(a.id) + "</h3>" +
+    '<p class="oiu"><b>Statut :</b> ' + esc(a.statut) + "</p>" +
+    '<p class="oiu">' + esc(a.resume) + "</p>" +
+    '<p class="oiu"><b>Traitement :</b> ' + esc(a.traitement) + "</p>" +
+    '<p class="hint">Référence : ' + esc(a.reference || "") + "</p></article>"
+  ).join("");
+  const counted = Object.entries(data.comptees || {}).map(([label, blocks]) =>
+    "<h3>" + esc(label) + " — " + fmtNum(blocks.length) + "</h3>" +
+    (blocks.length
+      ? '<div class="block-grid">' +
+        blocks.slice(0, 60).map((b) => blockCard(b, true)).join("") +
+        "</div>" + (blocks.length > 60
+          ? '<p class="hint">60 premiers affichés ; filtre intégrité dans Blocs pour les ' +
+            fmtNum(blocks.length) + ".</p>" : "")
+      : emptyState("Aucune instance dans cette catégorie."))
+  ).join("");
+  $("pf-anomalies").innerHTML = '<p class="hint">' + esc(data.note) +
+    "</p><h3>Déclarées au registre d'anomalies</h3>" + declared + counted;
+  wireBlocks($("pf-anomalies"));
+}
+async function pfSearch() {
+  const q = $("pf-search").value.trim();
+  if (!q) { $("pf-search-results").innerHTML = ""; return; }
+  const data = await api("/api/visual/search?q=" + encodeURIComponent(q));
+  $("pf-search-results").innerHTML =
+    "<h3>Résultats pour « " + esc(q) + " »</h3>" +
+    (data.blocks.length ? '<div class="block-grid">' +
+      data.blocks.map((b) => blockCard(b, true)).join("") + "</div>" : "") +
+    (data.engines.length ? data.engines.map((e) =>
+      '<button type="button" class="pf-row-btn" data-engine="' +
+      esc(e.name) + '"><span><strong>' + esc(e.name) + "</strong> " +
+      '<span class="hint">' + esc(e.module) + '</span></span>' +
+      '<span class="pf-row-meta">' + fmtNum(e.events) +
+      " événements</span></button>").join("") : "") +
+    (data.cohorts.length ? '<p class="hint">Cohortes : ' +
+      data.cohorts.map((co) => esc(co.label)).join(" · ") + "</p>" : "") +
+    (data.events.length ? data.events.map((f) => fluxRow(f, false)).join("")
+      : "") +
+    (!data.blocks.length && !data.events.length && !data.engines.length &&
+     !data.cohorts.length
+      ? emptyState("Aucun résultat réel pour cette recherche.") : "");
+  wireBlocks($("pf-search-results"));
+  wireFlux($("pf-search-results"));
+  document.querySelectorAll("#pf-search-results [data-engine]").forEach(
+    (btn) => btn.addEventListener("click", () => {
+      pfShowPage("moteurs"); pfEngineDetail(btn.dataset.engine);
+    }));
+}
+
+function pfSetLive(state, text) {
+  const el = $("pf-live");
+  if (!el) return;
+  el.className = "pf-live " + state;
+  $("pf-live-text").textContent = text;
+}
+function pfScheduleRefresh() {
+  if (pf.refreshTimer) return;
+  pf.refreshTimer = setTimeout(async () => {
+    pf.refreshTimer = null;
+    try {
+      const v = await api("/api/visual/overview");
+      pf.overview = v;
+      pfRenderAccueil(v, pf.causal);
+      if (pf.page !== "accueil") pfShowPage(pf.page);
+      pfLoadSeries().catch(() => {});
+    } catch (e) { /* le flux signalera la reconnexion */ }
+  }, 600);
+}
+function pfConnectStream() {
+  if (!window.EventSource || pf.stream) return;
+  const stream = new EventSource("/api/visual/stream");
+  pf.stream = stream;
+  stream.addEventListener("hello", (ev) => {
+    pfSetLive("is-live", "flux vivant · SSE connecté");
+    const data = JSON.parse(ev.data);
+    if (!pf.initialTotals && data.totals) pf.initialTotals = data.totals;
+  });
+  stream.addEventListener("heartbeat", () =>
+    pfSetLive("is-live", "flux vivant · SSE connecté"));
+  stream.addEventListener("update", (ev) => {
+    const data = JSON.parse(ev.data);
+    pfSetLive("is-live", "flux vivant · " +
+      (data.nouveaux_evenements || []).length + " nouvel événement");
+    const fluxEl = $("visual-flux");
+    (data.nouveaux_evenements || []).slice().reverse().forEach((f) => {
+      const key = f.instance_id + ":" + f.revision + ":" + f.hash;
+      if (pf.fluxKeys.has(key)) return;
+      pf.fluxKeys.add(key);
+      fluxEl.insertAdjacentHTML("afterbegin", fluxRow(f, true));
+    });
+    while (fluxEl.children.length > 60) fluxEl.lastChild.remove();
+    wireFlux(fluxEl);
+    pfScheduleRefresh();
+  });
+  stream.onerror = () => {
+    pfSetLive("is-wait", "flux interrompu · reconnexion automatique…");
+  };
+}
+function pfWire() {
+  if (pf.wired) return;
+  pf.wired = true;
+  document.querySelectorAll(".pf-nav-btn").forEach((btn) =>
+    btn.addEventListener("click", () => pfShowPage(btn.dataset.pfPage)));
+  $("pf-search-btn").addEventListener("click", () =>
+    pfSearch().catch((e) => setStatus(e.message, true)));
+  $("pf-search").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") pfSearch().catch((e) => setStatus(e.message, true));
+  });
+  ["pf-series-gran"].forEach((id) =>
+    $(id).addEventListener("change", () => pfLoadSeries()));
+  ["pf-series-period", "pf-series-type", "pf-series-scale"].forEach((id) =>
+    $(id).addEventListener("change", pfRenderSeries));
+  const blockFilters = ["pf-blocks-q", "pf-blocks-cohort", "pf-blocks-state",
+    "pf-blocks-model", "pf-blocks-integrity", "pf-blocks-sort",
+    "pf-blocks-density", "pf-blocks-size"];
+  blockFilters.forEach((id) => $(id).addEventListener("change", () => {
+    pf.blocksOffset = 0; pfLoadBlocks();
+  }));
+  $("pf-blocks-q").addEventListener("input", () => {
+    pf.blocksOffset = 0; pfLoadBlocks();
+  });
+  $("pf-blocks-prev").addEventListener("click", () => {
+    pf.blocksOffset = Math.max(0, pf.blocksOffset -
+      Number($("pf-blocks-size").value)); pfLoadBlocks();
+  });
+  $("pf-blocks-next").addEventListener("click", () => {
+    pf.blocksOffset += Number($("pf-blocks-size").value); pfLoadBlocks();
+  });
+  const eventFilters = ["pf-events-type", "pf-events-engine",
+    "pf-events-sort", "pf-events-size"];
+  eventFilters.forEach((id) => $(id).addEventListener("change", () => {
+    pf.eventsOffset = 0; pfLoadEvents();
+  }));
+  $("pf-events-q").addEventListener("input", () => {
+    pf.eventsOffset = 0; pfLoadEvents();
+  });
+  $("pf-events-prev").addEventListener("click", () => {
+    pf.eventsOffset = Math.max(0, pf.eventsOffset -
+      Number($("pf-events-size").value)); pfLoadEvents();
+  });
+  $("pf-events-next").addEventListener("click", () => {
+    pf.eventsOffset += Number($("pf-events-size").value); pfLoadEvents();
+  });
+}
 async function loadVisual(silent) {
   const now = Date.now();
   if (silent && now - lastVisualAt < 15000) return;
   lastVisualAt = now;
+  pfWire();
+  pfConnectStream();
   try {
-    const [v, t, c] = await Promise.all([
+    const [v, c] = await Promise.all([
       api("/api/visual/overview"),
-      api("/api/transversal/overview").catch(() => null),
       api("/api/causal/overview").catch(() => null),
     ]);
-    const tot = v.totals || {};
-    const counts = (t && t.counts) || {};
-    $("visual-kpis").innerHTML = [
-      ["Instances", fmtNum(tot.instances),
-       fmtNum(counts.material) + " matérielles + " +
-       fmtNum(counts.source_reference) + " sources"],
-      ["Événements journalisés", fmtNum(tot.events), "toutes chaînes"],
-      ["Cohortes", fmtNum(tot.cohorts), "expériences et vies"],
-      ["Types d'événements", fmtNum(tot.event_types), "moteurs réels"],
-      ["Fiches de transformation", c ? fmtNum(c.cards) : "—",
-       c ? fmtNum((c.level_decisions || {}).accorde) + " niveau accordé, " +
-           fmtNum((c.level_decisions || {}).refuse) + " refusés" : "non mesuré"],
-      ["Instruments validés", c ? fmtNum(((c.instrument_validity || {})
-        .par_statut || {}).valide) : "—",
-       "bornés provisoires, non_observe réservé au validé"],
-    ].map(([label, value, sub]) =>
-      '<div class="kpi"><span class="kpi-label">' + esc(label) +
-      '</span><span class="kpi-value">' + esc(value) +
-      '</span><span class="kpi-sub">' + esc(sub) + "</span></div>").join("");
-    const levels = ((v.results || {}).trois_niveaux || []);
-    $("visual-levels").innerHTML = levels.map((l) =>
-      '<div class="level-row"><span class="level-badge' +
-      (l.niveau === 2 ? " amber" : l.niveau === 3 ? " red" : "") + '">' +
-      l.niveau + '</span><div><strong>' + esc(l.nom) + " — " +
-      esc(l.statut) + "</strong><br><span class=\"hint\">" +
-      esc(l.detail) + "</span></div></div>").join("");
-    $("visual-cohorts").innerHTML = hbars(
-      (v.cohorts || []).map((x) => ({ label: x.label, value: x.count,
-        display: fmtNum(x.count) })));
-    const st = (t && t.status_counts) || {};
-    $("visual-integrity").innerHTML = t ? hbars([
-      { label: "Vérifiées (chaîne unique)", value: st.verified || 0,
-        display: fmtNum(st.verified) },
-      { label: "Référentielles (integrity_unverified)",
-        value: st.referentially_consistent || 0,
-        display: fmtNum(st.referentially_consistent) },
-      { label: "Incomplètes (sources)", value: st.incomplete || 0,
-        display: fmtNum(st.incomplete) },
-      { label: "Invalides", value: st.invalid || 0,
-        display: fmtNum(st.invalid) },
-      { label: "Non mesurées", value: st.not_measured || 0,
-        display: fmtNum(st.not_measured) },
-    ], "blue") +
-      '<p class="hint">Filiation reconstruite ≠ provenance authentifiée. ' +
-      "Relations : " + fmtNum(t.relations) + " · snapshots : " +
-      fmtNum(t.snapshots) + ".</p>"
-      : emptyState("Intégrité non mesurée (vue transversale indisponible).");
-    $("visual-engines").innerHTML = hbars(
-      (v.engines || []).slice(0, 14).map((x) => ({ label: x.label,
-        value: x.events, display: fmtNum(x.events) })), "violet");
-    const group = (title, items) => "<h3>" + esc(title) + "</h3>" + hbars(
-      (items || []).map((x) => ({ label: x.label, value: x.count,
-        display: fmtNum(x.count) })), "amber");
-    $("visual-states").innerHTML =
-      group("États de vie (déclarés au registre)", v.states) +
-      group("Modèles", v.models) + group("Horloges", v.clocks);
-    $("visual-blocks-note").textContent =
-      "Les " + (v.blocks || []).length + " blocs les plus hauts sur " +
-      fmtNum(v.blocks_total) + " instances. Cliquez pour ouvrir l'instance.";
-    $("visual-blocks").innerHTML = (v.blocks || []).map((b) =>
-      '<button type="button" class="block-card" data-instance="' +
-      esc(b.instance_id) + '"><span class="block-height">' +
-      fmtNum(b.height) + '</span><span class="block-name">' +
-      esc(b.name) + '</span><span class="block-meta">' +
-      esc(b.cohort) + " · " + esc(b.life_state || "—") + " · " +
-      esc(b.clock_mode || "—") + "</span>" +
-      '<span class="block-meta">tête ' + esc(b.head_hash || "—") +
-      " · " + esc(b.last_event_type || "—") + "</span></button>").join("");
-    document.querySelectorAll(".block-card").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        currentId = btn.dataset.instance;
-        localStorage.setItem("muse09.instance", currentId);
-        const sel = $("instance-select");
-        if (sel) sel.value = currentId;
-        document.querySelector('[data-tab="overview"]').click();
-        await loadState(false);
-      });
-    });
-    $("visual-flux").innerHTML = (v.flux || []).map((f) =>
-      '<div class="flux-row"><span class="flux-type">' + esc(f.type) +
-      '</span><span>' + esc(f.name) + ' <span class="hint">(' +
-      esc(f.engine) + ")</span></span>" +
-      '<span class="block-meta">rév. ' + fmtNum(f.revision) + " · " +
-      esc(fmtDate(f.recorded_at)) + " · " + esc(f.hash) +
-      "</span></div>").join("") || emptyState("Aucun événement journalisé.");
-    const r = v.results || {};
-    $("visual-results").innerHTML =
-      '<p class="hint">Source : ' + esc(r.source || "") + ".</p>" +
-      [r.separation_h1h2h3, r.phase_e, r.calibration, r.integrite,
-       r.reparations_019].filter(Boolean).map(resultCard).join("");
+    pf.overview = v;
+    pf.causal = c;
+    if (!pf.initialTotals) pf.initialTotals = v.totals;
+    pfRenderAccueil(v, c);
+    await pfLoadSeries();
   } catch (e) {
     if (!silent) setStatus("Plateforme indisponible : " + e.message, true);
   }
