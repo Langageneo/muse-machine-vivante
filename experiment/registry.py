@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .clock import VirtualClock
-from .journal import canonical_hash, canonical_json
+from .journal import MissingDatabaseError, canonical_hash, canonical_json
 from .llm_gateway import PROVIDER_CATALOG, LLMConfig, assert_no_secret_keys
 from .modulation import DEFAULT_MAX_BONUS, POLICY_VERSION
 
@@ -24,6 +24,13 @@ _UPDATABLE = ("life_state", "clock", "modulation", "name", "demo",
               "conservation_state", "instance_kind")
 _LIFE_STATES = ("created", "running", "paused", "interrupted")
 _INSTANCE_KINDS = ("material", "source_reference")
+# Bases matérielles attendues par instance (même liste que
+# integration.runtime_support.DB_FILES ; dupliquée ici pour que le
+# registre puisse constater une perte sans importer le runtime).
+EXPECTED_DB_FILES = (
+    "cognition.sqlite", "chronos.sqlite", "tdi001.sqlite",
+    "identity.sqlite", "provenance.sqlite", "experiment.sqlite",
+)
 
 
 class InstanceRegistry:
@@ -32,6 +39,23 @@ class InstanceRegistry:
         self.instances_dir = self.data_dir / "instances"
         self.snapshots_dir = self.data_dir / "snapshots"
         self.experiments_dir = self.data_dir / "experiments"
+        # 0.25 : registre absent/vide alors que des instances
+        # matérielles existent = perte explicite, jamais un registre
+        # neuf silencieux qui ferait disparaître le laboratoire.
+        registry_path = self.data_dir / "registry.sqlite"
+        if not registry_path.is_file() or registry_path.stat().st_size == 0:
+            material_evidence = (
+                self.instances_dir.is_dir() and any(
+                    child.is_dir()
+                    for child in self.instances_dir.iterdir()))
+            if material_evidence:
+                raise MissingDatabaseError(
+                    "registry.sqlite absent ou vide alors que des "
+                    f"instances matérielles existent dans "
+                    f"{self.instances_dir} — perte explicite, aucun "
+                    "registre neuf fabriqué, restauration requise",
+                    missing=("registry.sqlite",),
+                    path=str(registry_path))
         for directory in (self.data_dir, self.instances_dir,
                           self.snapshots_dir, self.experiments_dir):
             directory.mkdir(parents=True, exist_ok=True)
@@ -89,24 +113,34 @@ class InstanceRegistry:
             "experimental_state": "TEXT",
             "conservation_state": "TEXT",
         }
+        added = set()
         for name, decl in additions.items():
             if name not in cols:
                 self._db.execute(
                     f"ALTER TABLE instances ADD COLUMN {name} {decl}")
-        self._db.execute(
-            "UPDATE instances SET virtual_created_at=created_at "
-            "WHERE virtual_created_at IS NULL")
-        rows = self._db.execute(
-            "SELECT instance_id FROM instances").fetchall()
-        for row in rows:
-            inst_dir = self.instances_dir / row[0]
-            material = inst_dir.exists() and any(
-                f.suffix == ".sqlite" and f.stat().st_size > 0
-                for f in inst_dir.iterdir() if f.is_file())
-            if not material:
-                self._db.execute(
-                    "UPDATE instances SET instance_kind='source_reference' "
-                    "WHERE instance_id=?", (row[0],))
+                added.add(name)
+        # 0.25 : la migration de données ne court qu'une fois, quand
+        # la colonne vient d'être ajoutée. La relancer à chaque
+        # ouverture retypait silencieusement en source_reference
+        # toute instance ayant perdu ses bases (perte masquée) et
+        # mutait le registre sur un chemin de lecture.
+        if "virtual_created_at" in added:
+            self._db.execute(
+                "UPDATE instances SET virtual_created_at=created_at "
+                "WHERE virtual_created_at IS NULL")
+        if "instance_kind" in added:
+            rows = self._db.execute(
+                "SELECT instance_id FROM instances").fetchall()
+            for row in rows:
+                inst_dir = self.instances_dir / row[0]
+                material = inst_dir.exists() and any(
+                    f.suffix == ".sqlite" and f.stat().st_size > 0
+                    for f in inst_dir.iterdir() if f.is_file())
+                if not material:
+                    self._db.execute(
+                        "UPDATE instances SET "
+                        "instance_kind='source_reference' "
+                        "WHERE instance_id=?", (row[0],))
         self._db.commit()
 
     # -- interne ---------------------------------------------------------
@@ -327,6 +361,68 @@ class InstanceRegistry:
 
     def instance_dir(self, instance_id: str) -> Path:
         return self.instances_dir / instance_id
+
+    def material_state(self, instance_id: str) -> dict:
+        """État matériel constaté d'une instance (lecture seule).
+
+        Distingue la création fraîche légitime (fiche « created »,
+        aucun fichier : la genèse peut naître) de la perte sur une
+        instance existante (elle a vécu — life_state/état
+        opérationnel avancé — ou des bases subsistent, et une base
+        attendue manque ou est vide). Le runtime refuse alors
+        l'ouverture au lieu de recréer une base vide ou une fausse
+        genèse ; l'API s'en sert pour le health dégradé.
+        """
+        instance = self.get_instance(instance_id)
+        if instance is None:
+            raise KeyError(f"instance inconnue : {instance_id}")
+        inst_dir = self.instance_dir(instance_id)
+        present, empty, missing = [], [], []
+        for name in EXPECTED_DB_FILES:
+            path = inst_dir / name
+            if path.is_file() and path.stat().st_size > 0:
+                present.append(name)
+            elif path.is_file():
+                empty.append(name)
+            else:
+                missing.append(name)
+        other_files = []
+        if inst_dir.is_dir():
+            other_files = sorted(
+                f.name for f in inst_dir.iterdir()
+                if f.is_file() and f.name not in EXPECTED_DB_FILES
+                and not f.name.endswith(("-wal", "-shm", "-journal")))
+        reasons = []
+        if instance["life_state"] != "created":
+            reasons.append(f"life_state={instance['life_state']}")
+        if instance.get("operational_state") not in (None, "created"):
+            reasons.append(
+                f"operational_state={instance['operational_state']}")
+        if present:
+            reasons.append(f"bases présentes: {', '.join(present)}")
+        if other_files:
+            reasons.append(f"autres fichiers: {', '.join(other_files)}")
+        existing = bool(reasons)
+        return {
+            "instance_id": instance_id,
+            "instance_kind": instance.get("instance_kind") or "material",
+            "life_state": instance["life_state"],
+            "dir": str(inst_dir),
+            "present": present,
+            "empty": empty,
+            "missing": missing,
+            "other_files": other_files,
+            "existing_evidence": existing,
+            "evidence_reasons": reasons,
+            "fresh": not existing,
+            # Perte = existante mais incomplète. Une fiche fraîche
+            # sans bases n'est pas une perte ; une source de
+            # référence non plus (elle n'a pas de vie matérielle).
+            "degraded": bool(
+                existing and (missing or empty)
+                and (instance.get("instance_kind") or "material")
+                == "material"),
+        }
 
     def close(self) -> None:
         with self._lock:

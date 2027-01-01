@@ -112,12 +112,16 @@ from experiment.llm_gateway import (
     LLMConfig,
     LLMError,
     LLMProviderClient,
+    LLMResult,
     make_client,
     new_call_id,
     parse_structured_decision,
     redact_secrets,
 )
-from experiment.journal import EventJournal, canonical_hash, canonical_json
+from experiment.correlation import (CORRELATION_VERSION, new_correlation_id,
+                                    trace_block)
+from experiment.journal import (EventJournal, MissingDatabaseError,
+                                canonical_hash, canonical_json)
 from experiment.modulation import (
     POLICY_VERSION as MODULATION_POLICY_VERSION,
     compute_adjustments,
@@ -156,12 +160,39 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
         self._heartbeat_thread: threading.Thread | None = None
         self._heartbeat_error: str | None = None
         self._last_chronos_step: dict | None = None
+        self._correlation_stack: list[dict] = []  # 0.24 fil commun
 
         self.clock = VirtualClock.from_state(instance["clock"])
         self.user_id = instance["user_id"]
         self.dir = registry.instance_dir(instance_id)
-        self.dir.mkdir(parents=True, exist_ok=True)
         previous_life_state = instance["life_state"]
+
+        # 0.25 (volet base) : constat matériel AVANT d'ouvrir le
+        # moindre moteur (les ouvrir crée les fichiers). Instance
+        # existante incomplète = erreur explicite nommée, aucune
+        # base recréée vide, aucune fausse genèse. Seule la fiche
+        # fraîche « created » sans aucun fichier naît légitimement.
+        material = registry.material_state(instance_id)
+        self._material_state_at_open = material
+        if material["instance_kind"] != "material":
+            raise MissingDatabaseError(
+                f"instance {instance_id} de type "
+                f"{material['instance_kind']} : source de référence "
+                "sans vie matérielle, ouverture en runtime refusée "
+                "(aucune genèse fabriquée)",
+                instance_id=instance_id,
+                status="source_reference_sans_vie_materielle")
+        if material["degraded"]:
+            lost = material["missing"] + material["empty"]
+            raise MissingDatabaseError(
+                f"base(s) manquante(s) ou vide(s) sur l'instance "
+                f"existante {instance_id} : {', '.join(lost)} "
+                f"(preuves d'existence : "
+                f"{'; '.join(material['evidence_reasons'])}) — "
+                "ouverture refusée, rien recréé en silence, "
+                "restauration requise",
+                missing=lost, instance_id=instance_id)
+        self.dir.mkdir(parents=True, exist_ok=True)
 
         self.journal = None
         self.store = None
@@ -175,7 +206,9 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
         self.identity = None
         self.provenance = None
         try:
-            self.journal = EventJournal(self.dir / "experiment.sqlite", self.clock)
+            self.journal = EventJournal(
+                self.dir / "experiment.sqlite", self.clock,
+                must_exist=material["existing_evidence"])
             store_kwargs = {}
             if _accepts(Store.__init__, "clock"):
                 store_kwargs["clock"] = self.clock.now
@@ -217,6 +250,14 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
             # Genèse seulement si aucun journal hérité : un clone porte le
             # journal du parent (sous l'UUID du parent) + son événement clone.
             is_new = self._journal_count() == 0
+            if is_new and material["existing_evidence"]:
+                raise MissingDatabaseError(
+                    f"journal sans événement de la lignée sur "
+                    f"l'instance existante {instance_id} — histoire "
+                    "perdue ou fichier étranger, aucune genèse "
+                    "fabriquée",
+                    missing=("experiment.sqlite",),
+                    instance_id=instance_id)
             if is_new:
                 self._genesis(instance)
             self._reconcile_outbox()
@@ -334,21 +375,90 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 "contract": ("segments+liaison ; global vrai pour clones "
                              "0.18+, référentiel pour clones historiques")}
 
+    def _scan_organ_orphans(self, correlation_id: str) -> dict:
+        """Lignes d'organes portant ce fil, constatées avant divergence.
+
+        Lecture seule générique (tables/colonnes texte) : les
+        écritures partielles de l'opération interrompue sont
+        qualifiées telles quelles, jamais réconciliées en silence
+        ni effacées. Limite honnête : une écriture d'organe sans le
+        correlation_id (ex. TDI-002 direct) reste invisible ici.
+        """
+        found: dict = {}
+        pattern = "%" + correlation_id.replace("\\", "\\\\") \
+            .replace("%", "\\%").replace("_", "\\_") + "%"
+        for name in DB_FILES:
+            if name == "experiment.sqlite":
+                continue
+            path = self.dir / name
+            if not path.is_file():
+                continue
+            try:
+                conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+                try:
+                    tables = [r[0] for r in conn.execute(
+                        "SELECT name FROM sqlite_master WHERE "
+                        "type='table' AND name NOT LIKE 'sqlite_%'")]
+                    for table in tables:
+                        cols = [r[1] for r in conn.execute(
+                            f'PRAGMA table_info("{table}")')
+                            if not r[2] or any(
+                                token in r[2].upper() for token in
+                                ("CHAR", "TEXT", "CLOB"))]
+                        if not cols:
+                            continue
+                        where = " OR ".join(
+                            f'CAST("{col}" AS TEXT) LIKE ? ESCAPE \'\\\''
+                            for col in cols)
+                        count = conn.execute(
+                            f'SELECT COUNT(*) FROM "{table}" WHERE {where}',
+                            [pattern] * len(cols)).fetchone()[0]
+                        if count:
+                            found.setdefault(name, {})[table] = int(count)
+                finally:
+                    conn.close()
+            except sqlite3.Error as exc:
+                found[name] = {"erreur_scan": f"{type(exc).__name__}: {exc}"}
+        return found
+
     def _reconcile_outbox(self) -> None:
         pending = []
         for instance_id in self._lineage_ids():
             pending += self.journal.outbox_pending(instance_id)
         for intent in pending:
+            # 0.25 : la divergence hérite du fil de l'intention
+            # interrompue (pas un nouveau fil) : correlation_thread
+            # retrouve la tentative. Orphelins d'organes constatés
+            # AVANT les écritures de la divergence elle-même.
+            origin_cid = intent["payload"].get("correlation_id")
+            orphans = (self._scan_organ_orphans(origin_cid)
+                       if origin_cid else {})
+            journal_before = (len(self.journal.correlation_thread(
+                origin_cid)) if origin_cid else 0)
             self._feed_fact(
                 "divergence_detected",
                 {
                     "intent_id": intent["intent_id"],
                     "action": intent["action"],
                     "intent_payload": intent["payload"],
+                    "correlation_id_origine": origin_cid,
+                    "journal_events_avant_divergence": journal_before,
+                    "organ_orphans_avant_divergence": orphans,
+                    "orphelins_qualification": (
+                        "qualifiés_non_réconciliés : écritures "
+                        "d'organes constatées par correlation_id, "
+                        "conservées telles quelles, ni complétées ni "
+                        "effacées ; une écriture sans correlation_id "
+                        "reste invisible à ce scan"
+                        if origin_cid else
+                        "intention antérieure à 0.24 sans "
+                        "correlation_id : orphelins non cherchables "
+                        "par fil, divergence sous fil neuf qualifié"),
                     "detail": ("écriture inter-moteurs interrompue avant "
                                "journalisation complète ; état à inspecter"),
                 },
                 cause="outbox_reconciliation",
+                correlation_id=origin_cid,
             )
             self.journal.outbox_mark(
                 intent["intent_id"], "diverged",
@@ -378,7 +488,12 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
         if chronos_type == "artifact":
             payload.setdefault("uses", [])
         if chronos_type in ("start", "stop"):
+            # 0.25 : le bloc de corrélation survit à start/stop
+            # (avant : chronos alimenté mais fil perdu, couverture
+            # surdéclarée dans organs_fed).
             payload = {"fine_type": fine_type}
+            if data and data.get("correlation") is not None:
+                payload["correlation"] = data["correlation"]
         self.chronos_journal.append(ChronosEvent(
             id=str(uuid.uuid4()), type=chronos_type,
             occurred_at=now, recorded_at=now,
@@ -392,25 +507,238 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                    chronos_data: dict | None = None,
                    tdi002_event: str | None = None,
                    artifact_refs: tuple = (),
-                   chain_seed: dict | None = None) -> dict:
-        """Alimente identity + provenance + Chronos + TDI-001 (+TDI-002) puis journal."""
-        payload = _jsonable(payload)
-        if identity_event:
-            self.identity.record_event(
-                self.instance_id, event_type.upper(), payload)
-        self._provenance_append(event_type, payload, actor or "muse-runtime",
-                                artifact_refs)
-        self._chronos_append(event_type, chronos_key or f"{event_type}:{uuid.uuid4()}",
-                             chronos_data, chronos_type)
-        self.tdi001.record_event(event_type, payload)
-        if tdi002_event:
-            self.temporal.record_event(tdi002_event, payload)
-        return self.journal.append(
-            self.instance_id, event_type, payload,
-            parent_id=parent_id, cause=cause, chain_seed=chain_seed)
+                   chain_seed: dict | None = None,
+                   causation_id: str | None = None,
+                   causation_kind: str | None = None,
+                   correlation_id: str | None = None) -> dict:
+        """Alimente identity + provenance + Chronos + TDI-001 (+TDI-002) puis journal.
 
-    def _begin(self, action: str, payload: dict) -> str:
-        return self.journal.outbox_begin(self.instance_id, action, _jsonable(payload))
+        0.24 : le correlation_id de l'opération en cours (ou né ici
+        pour un fait isolé) traverse tous les organes alimentés.
+        0.25 (causation honnête) : ``causation_kind`` étiquette le
+        lien réellement établi par le mécanisme, sans le survendre —
+        ``declenchement_direct`` seulement quand l'appelant désigne
+        explicitement l'événement dont le contenu a produit celui-ci
+        (sortie modèle parsée/rejetée, délivrance RELATION) ;
+        ``orchestration`` quand un ``parent_id`` explicite est posé
+        (parent_id et causation_id coïncident alors, jamais en
+        contradiction) ; sinon ``precedent_intra_operation`` pour le
+        précédent événement du fil, production non prouvée.
+        """
+        payload = _jsonable(payload)
+        frame = self._correlation_stack[-1] if self._correlation_stack else None
+        # 0.25 (volet base) : correlation_id explicite = rattachement
+        # à un fil existant (divergence -> fil de l'intention
+        # interrompue) ; le frame ne fournit causation/opération que
+        # s'il porte le même fil.
+        if correlation_id is None:
+            correlation_id = (frame["correlation_id"] if frame
+                              else new_correlation_id())
+        same_frame = frame if frame and \
+            frame["correlation_id"] == correlation_id else None
+        if causation_id is not None:
+            causation_kind = causation_kind or "precedent_intra_operation"
+        elif parent_id is not None:
+            causation_id = parent_id
+            causation_kind = causation_kind or "orchestration"
+        elif same_frame and same_frame["last_event_id"]:
+            causation_id = same_frame["last_event_id"]
+            causation_kind = causation_kind or "precedent_intra_operation"
+        elif causation_kind is not None:
+            raise ValueError(
+                "causation_kind sans causation_id ni parent_id : "
+                "étiquette sans événement désigné refusée")
+        operation = same_frame["action"] if same_frame else event_type
+
+        # 0.25 (volet base) : organs_fed CONSTATÉ, pas déclaré.
+        # Chaque organe n'entre dans la liste qu'au moment de son
+        # écriture réelle pour ce fait ; la copie portée par un
+        # organe liste les organes alimentés jusqu'à lui inclus, le
+        # journal (dernier) porte la liste complète constatée. Un
+        # organe non alimenté (identity à la genèse, TDI-002 sans
+        # événement) n'apparaît nulle part. Les écritures directes
+        # hors _feed_fact (store, record_interaction) ne sont pas
+        # comptées : elles ne portent pas ce bloc.
+        fed: list[str] = []
+
+        def _payload() -> dict:
+            block = trace_block(
+                correlation_id, causation_id, operation,
+                causation_kind=causation_kind,
+                parent_correlation_id=(
+                    same_frame.get("parent_correlation_id")
+                    if same_frame else None),
+                link=same_frame.get("link") if same_frame else None)
+            block["organs_fed"] = list(fed)
+            block["organs_fed_scope"] = "fait_constate_par_ecriture"
+            return {**payload, "correlation": block}
+
+        def _write(organ: str, write) -> None:
+            fed.append(organ)
+            try:
+                write(_payload())
+            except Exception:
+                fed.remove(organ)
+                raise
+
+        if identity_event:
+            _write("identity", lambda p: self.identity.record_event(
+                self.instance_id, event_type.upper(), p))
+        _write("provenance", lambda p: self._provenance_append(
+            event_type, p, actor or "muse-runtime", artifact_refs))
+        _write("chronos", lambda p: self._chronos_append(
+            event_type, chronos_key or f"{event_type}:{uuid.uuid4()}",
+            {**(chronos_data or {}), "correlation": p["correlation"]},
+            chronos_type))
+        _write("tdi001", lambda p: self.tdi001.record_event(
+            event_type, p))
+        if tdi002_event:
+            _write("tdi002", lambda p: self.temporal.record_event(
+                tdi002_event, p))
+        fed.append("journal")
+        try:
+            event = self.journal.append(
+                self.instance_id, event_type, _payload(),
+                parent_id=parent_id, cause=cause,
+                correlation_id=correlation_id, causation_id=causation_id,
+                chain_seed=chain_seed)
+        except Exception:
+            fed.remove("journal")
+            raise
+        if same_frame is not None:
+            same_frame["last_event_id"] = event["event_id"]
+        return event
+
+    def _begin(self, action: str, payload: dict, *,
+               correlation_id: str | None = None,
+               link: str | None = None,
+               parent_correlation_id: str | None = None) -> str:
+        # 0.24 : naissance du fil à l'opération ; une opération
+        # imbriquée hérite du fil parent (décision -> appel modèle),
+        # RELATION peut partager explicitement le fil des deux côtés.
+        # 0.25 (scope) : le lien nommé du scope englobant (fil parent
+        # distinct ou traversée d'instance) est hérité par les
+        # intentions imbriquées du même fil, pour que chaque
+        # événement porte le lien, pas seulement le premier.
+        enclosing = (self._correlation_stack[-1]
+                     if self._correlation_stack else None)
+        if correlation_id is None:
+            correlation_id = (enclosing["correlation_id"] if enclosing
+                              else new_correlation_id())
+        same_thread = (enclosing is not None
+                       and enclosing["correlation_id"] == correlation_id)
+        last = enclosing["last_event_id"] if same_thread else None
+        if link is None and same_thread:
+            link = enclosing.get("link")
+            parent_correlation_id = enclosing.get(
+                "parent_correlation_id")
+        intent_id = self.journal.outbox_begin(
+            self.instance_id, action,
+            {**_jsonable(payload), "correlation_id": correlation_id,
+             "correlation_version": CORRELATION_VERSION})
+        self._correlation_stack.append({
+            "intent_id": intent_id, "action": action,
+            "correlation_id": correlation_id, "last_event_id": last,
+            "parent_correlation_id": parent_correlation_id,
+            "link": link})
+        return intent_id
+
+    def _pop_correlation(self, intent_id: str) -> None:
+        for i in range(len(self._correlation_stack) - 1, -1, -1):
+            if self._correlation_stack[i]["intent_id"] == intent_id:
+                frame = self._correlation_stack.pop(i)
+                # Le dernier événement ne remonte que dans le même
+                # fil : un fil distinct imbriqué ne doit pas devenir
+                # le prédécesseur mécanique du fil parent.
+                if (self._correlation_stack and frame["last_event_id"]
+                        and self._correlation_stack[-1]["correlation_id"]
+                        == frame["correlation_id"]):
+                    self._correlation_stack[-1]["last_event_id"] = \
+                        frame["last_event_id"]
+                return
+
+    def _operation_scope(self, action: str, *,
+                         correlation_id: str | None = None,
+                         link: str | None = None):
+        """Fil parent d'une opération composée (snapshot+appel+action).
+
+        0.25 (scope) : par défaut le scope hérite du fil englobant
+        (même correlation_id, prédécesseur mécanique hérité, dernier
+        événement remonté à la sortie) ou en ouvre un nouveau. Un
+        ``correlation_id`` explicite différent ouvre un fil distinct
+        relié par un lien nommé (``link``, défaut
+        ``explicit_scope``) vers le fil englobant : relié, jamais
+        fusionné en silence. Aucune corrélation rétroactive : le
+        scope ne vaut que pour les événements émis dedans.
+        """
+        import contextlib
+        @contextlib.contextmanager
+        def scope():
+            enclosing = (self._correlation_stack[-1]
+                         if self._correlation_stack else None)
+            if correlation_id is None:
+                cid = (enclosing["correlation_id"] if enclosing
+                       else new_correlation_id())
+                parent_cid = (enclosing.get("parent_correlation_id")
+                              if enclosing else None)
+                frame_link = link or (enclosing.get("link")
+                                      if enclosing else None)
+                last = (enclosing["last_event_id"] if enclosing
+                        else None)
+            else:
+                cid = correlation_id
+                if enclosing and enclosing["correlation_id"] == cid:
+                    parent_cid = enclosing.get("parent_correlation_id")
+                    frame_link = link or enclosing.get("link")
+                    last = enclosing["last_event_id"]
+                else:
+                    parent_cid = (enclosing["correlation_id"]
+                                  if enclosing else None)
+                    frame_link = link or (
+                        "explicit_scope" if enclosing else None)
+                    last = None
+            frame = {"intent_id": None, "action": action,
+                     "correlation_id": cid, "last_event_id": last,
+                     "parent_correlation_id": parent_cid,
+                     "link": frame_link}
+            self._correlation_stack.append(frame)
+            try:
+                yield cid
+            finally:
+                if frame in self._correlation_stack:
+                    self._correlation_stack.remove(frame)
+                if (self._correlation_stack and frame["last_event_id"]
+                        and self._correlation_stack[-1]["correlation_id"]
+                        == cid):
+                    self._correlation_stack[-1]["last_event_id"] = \
+                        frame["last_event_id"]
+        return scope()
+
+    def operation_scope(self, action: str, *,
+                        correlation_id: str | None = None,
+                        link: str | None = None):
+        """Scope public d'opération de vie composée (0.25).
+
+        Déclare explicitement qu'une suite d'opérations (ex.
+        avance CHRONOS → tick → snapshot → appel modèle → action)
+        est une même opération composée : un seul correlation_id
+        la traverse. Sans ce scope, chaque opération garde son fil
+        propre — la machine ne fusionne jamais d'elle-même des
+        opérations distinctes. ``correlation_id`` explicite
+        différent = fil distinct relié par lien nommé (``link``).
+        Rend le correlation_id du scope.
+        """
+        if not isinstance(action, str) or not action.strip():
+            raise ValueError("action de scope requise")
+        return self._operation_scope(
+            action.strip(), correlation_id=correlation_id, link=link)
+
+    @property
+    def current_correlation_id(self) -> str | None:
+        """Fil de l'opération en cours, ou None hors opération."""
+        if self._correlation_stack:
+            return self._correlation_stack[-1]["correlation_id"]
+        return None
 
     def _maybe_crash(self) -> None:
         if self._crash_after == "engine_write":
@@ -420,8 +748,10 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
 
     def _finish(self, intent_id: str) -> None:
         self.journal.outbox_complete(intent_id)
+        self._pop_correlation(intent_id)
 
     def _fail(self, intent_id: str, exc: Exception) -> None:
+        self._pop_correlation(intent_id)
         if not self._crashed:
             try:
                 self.journal.outbox_mark(
@@ -459,9 +789,13 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
         def loop() -> None:
             while not self._heartbeat_stop.wait(interval):
                 try:
-                    with self._lock:
-                        if not self._closed:
-                            self.temporal.heartbeat()
+                    # Sans le verrou runtime : il est tenu pendant les
+                    # appels modèle longs (100 s+ en horloge réelle) et
+                    # empêcherait le renouvellement du lease TDI-002,
+                    # qui a son propre verrou. Bug vie continue dense
+                    # 2026-12-31 : lease expiré en plein appel.
+                    if not self._closed:
+                        self.temporal.heartbeat()
                 except Exception as exc:  # capturé, visible dans health
                     self._heartbeat_error = f"{type(exc).__name__}: {exc}"
                     self._heartbeat_stop.set()
@@ -481,24 +815,100 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
     # ------------------------------------------------------------------
     # Opérations vivantes
     # ------------------------------------------------------------------
-    def interact(self, text: str, actor: str = "parfait") -> dict:
+    def _interact_body(self, text: str, actor: str = "parfait", *,
+                       idempotency_key: str | None = None,
+                       retry_of: str | None = None) -> dict:
+        """Interaction journalisée, réémission identifiable (0.25).
+
+        ``idempotency_key`` : même clé + même texte/acteur = même
+        message logique réémis — l'événement d'origine est rendu
+        (``deduplicated: true``), aucun second comptage journal ni
+        TDI-002, seule une notice ``interaction_deduplicated``
+        journalise la réémission. Même clé, contenu différent =
+        conflit explicite. ``retry_of`` (event_id d'une interaction
+        antérieure) : reprise journalisée comme nouvel événement
+        relié à l'origine, sans second comptage TDI-002 du même
+        message logique.
+        """
         if not isinstance(text, str) or not text.strip():
             raise ValueError("text requis")
         with self._lock:
             self._ensure_open()
-            intent = self._begin("interact", {"actor": actor, "text": text})
+            if idempotency_key:
+                prior = self._find_interaction_by_key(idempotency_key)
+                if prior is not None:
+                    payload = prior.get("payload") or {}
+                    if (payload.get("text") != text
+                            or payload.get("actor") != actor):
+                        raise ValueError(
+                            "idempotency_key déjà utilisée pour un "
+                            "autre message logique (texte/acteur "
+                            "différents) : clé refusée, rien écrit")
+                    self._feed_fact(
+                        "interaction_deduplicated",
+                        {"idempotency_key": idempotency_key,
+                         "original_event_id": prior["event_id"],
+                         "actor": actor,
+                         "note": ("réémission du même message logique : "
+                                  "aucun double comptage journal/"
+                                  "TDI-002")},
+                        cause="interact_idempotent_replay", actor=actor)
+                    return {**prior, "deduplicated": True}
+            retry_payload = {}
+            if retry_of:
+                origin = next(
+                    (e for e in self.history(limit=10000)
+                     if e.get("event_id") == retry_of
+                     and e.get("type") == "interaction"), None)
+                if origin is None:
+                    raise ValueError(
+                        f"retry_of inconnu ou non-interaction : "
+                        f"{retry_of!r} (reprise non reliée refusée)")
+                retry_payload = {
+                    "retry_of_event_id": retry_of,
+                    "retry_of_verified": True,
+                    "tdi002_deduplicated": True,
+                }
+            intent = self._begin("interact", {
+                "actor": actor, "text": text,
+                "idempotency_key": idempotency_key,
+                "retry_of": retry_of})
             try:
-                self.temporal.record_interaction(
-                    self.user_id, {"actor": actor, "text": text})
+                if not retry_of:
+                    self.temporal.record_interaction(
+                        self.user_id, {"actor": actor, "text": text})
                 self._maybe_crash()
                 event = self._feed_fact(
-                    "interaction", {"actor": actor, "text": text},
+                    "interaction",
+                    {"actor": actor, "text": text,
+                     "idempotency_key": idempotency_key,
+                     **retry_payload},
                     cause="user_interaction", actor=actor)
                 self._finish(intent)
                 return event
             except Exception as exc:
                 self._fail(intent, exc)
                 raise
+
+    def _find_interaction_by_key(self, idempotency_key: str):
+        for event in self.history(limit=10000):
+            if event.get("type") != "interaction":
+                continue
+            if (event.get("payload") or {}).get(
+                    "idempotency_key") == idempotency_key:
+                return event
+        return None
+
+    def interact(self, text: str, actor: str = "parfait", *,
+                 idempotency_key: str | None = None,
+                 retry_of: str | None = None) -> dict:
+        # 0.25 (scope) : interaction composée sous un fil hérité ou
+        # nouveau ; sous un operation_scope englobant, elle rejoint
+        # le fil de l'opération composée déclarée.
+        with self._operation_scope("interact"):
+            return self._interact_body(
+                text, actor=actor, idempotency_key=idempotency_key,
+                retry_of=retry_of)
 
     _DETECTION_EVENT_TYPES = (
         "probe_run_started", "probe_run_completed", "probe_run_refused",
@@ -514,14 +924,48 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
         est explicite : une sonde n'est jamais cachée à l'instance.
         Le module causal (experiment/causal_trace.py) reste sinon en
         lecture sur les moteurs et n'écrit que dans sa propre base.
+
+        0.25 (scope) : un événement ``*_started`` ouvre un scope de
+        sonde persistant, clé par run_id / reference_profile_id,
+        qui reste ouvert pendant l'appel modèle du passage
+        (decide/act_free héritent du fil) et se ferme sur
+        l'événement terminal de même clé : started → appel →
+        résultat → completed = un seul fil, au lieu de trois.
+        Contrat synchrone : le passage se déroule entre started et
+        terminal ; un terminal sans started ouvert garde un fil
+        propre (rien n'est fusionné rétroactivement). Un profil de
+        référence englobe ses passages dans son fil (opération
+        composée déclarée par started/completed du profil).
         """
         if event_type not in self._DETECTION_EVENT_TYPES:
             raise ValueError(
                 f"type d'événement de détection inconnu : {event_type!r}")
         if not isinstance(payload, dict):
             raise TypeError("payload doit être un dict")
+        detection_key = (payload.get("run_id")
+                         or payload.get("reference_profile_id"))
+        opens_scope = event_type.endswith("_started")
         with self._lock:
             self._ensure_open(allow_paused=True)
+            scope_frame = None
+            if opens_scope:
+                enclosing = (self._correlation_stack[-1]
+                             if self._correlation_stack else None)
+                scope_frame = {
+                    "intent_id": None, "action": event_type,
+                    "correlation_id": (
+                        enclosing["correlation_id"] if enclosing
+                        else new_correlation_id()),
+                    "last_event_id": (enclosing["last_event_id"]
+                                      if enclosing else None),
+                    "parent_correlation_id": (
+                        enclosing.get("parent_correlation_id")
+                        if enclosing else None),
+                    "link": (enclosing.get("link")
+                             if enclosing else None),
+                    "detection_key": detection_key,
+                }
+                self._correlation_stack.append(scope_frame)
             intent = self._begin(event_type, payload)
             try:
                 event = self._feed_fact(
@@ -529,10 +973,32 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                     actor="causal-detection",
                     tdi002_event="detection_probe")
                 self._finish(intent)
-                return event
             except Exception as exc:
                 self._fail(intent, exc)
+                if scope_frame is not None and \
+                        scope_frame in self._correlation_stack:
+                    self._correlation_stack.remove(scope_frame)
                 raise
+            if not opens_scope and detection_key is not None:
+                # Fermeture du scope de sonde de même clé (le plus
+                # récent) : son dernier événement remonte au fil
+                # englobant si c'est le même.
+                for i in range(len(self._correlation_stack) - 1,
+                               -1, -1):
+                    frame = self._correlation_stack[i]
+                    if frame.get("detection_key") == detection_key \
+                            and frame["intent_id"] is None:
+                        del self._correlation_stack[i]
+                        if (self._correlation_stack
+                                and frame["last_event_id"]
+                                and self._correlation_stack[-1]
+                                ["correlation_id"]
+                                == frame["correlation_id"]):
+                            self._correlation_stack[-1][
+                                "last_event_id"] = \
+                                frame["last_event_id"]
+                        break
+            return event
 
     def remember(self, kind: str, content: str, importance: int = 3,
                  provenance: str = "user_explicit") -> dict:
@@ -716,8 +1182,19 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
 
     def llm_status(self) -> dict:
         config = self.llm_config()
+        # 0.25 : compteurs par statut d'appel — un timeout au statut
+        # modèle inconnu n'est ni un succès ni une erreur sèche.
+        by_status = {"ok": 0, "error": 0, "timeout_unknown": 0,
+                     "autre_ou_ancien": 0}
+        for event in self.history(limit=10000):
+            if event.get("type") != "llm_call":
+                continue
+            status = (event.get("payload") or {}).get("status")
+            by_status[status if status in by_status
+                      else "autre_ou_ancien"] += 1
         base = {
             "calls": self._journal_count("llm_call"),
+            "calls_by_status": by_status,
             "errors": self._journal_count("llm_error"),
         }
         if config is None:
@@ -754,11 +1231,16 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
             "aucun modèle réel introduit dans cette instance : "
             "introduisez une vraie IA via la Porte des IA "
             "(Ollama local, OpenAI-compatible, Anthropic ou Gemini). "
-            "La machine ne simule aucune réponse ni décision.")
+            "La machine ne simule aucune réponse ni décision.",
+            attempts=0, latency_seconds=0.0, attempt_records=[],
+            model_status="non_sollicite")
         self._feed_fact(
             "llm_error",
             {"call_id": new_call_id(), "purpose": purpose,
-             "status": "error", "error": error.to_dict(),
+             "status": "error", "model_status": "non_sollicite",
+             "attempt_number": 1, "attempts": 0,
+             "attempt_records": [], "latency_seconds": 0.0,
+             "error": error.to_dict(),
              "provider": None, "model_id": None},
             cause=f"llm_{purpose}_refused_no_model",
             tdi002_event="llm_call_error")
@@ -981,15 +1463,150 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
             mnemos=mnemos_excluded_summary(mnemos_now),
             relations=relations_context_summary(self.relations()))
 
+    def _find_llm_call(self, *, call_id: str | None = None,
+                       event_id: str | None = None,
+                       idempotency_key: str | None = None):
+        """Événement llm_call journalisé correspondant, ou None."""
+        for event in self.history(limit=10000):
+            if event.get("type") != "llm_call":
+                continue
+            payload = event.get("payload") or {}
+            if call_id and payload.get("call_id") == call_id:
+                return event
+            if event_id and event.get("event_id") == event_id:
+                return event
+            if (idempotency_key
+                    and payload.get("idempotency_key") == idempotency_key):
+                return event
+        return None
+
+    def _logical_attempt_number(self, retry_of: str | None):
+        """(numéro de tentative logique, événement d'origine, vérifié).
+
+        Sans ``retry_of`` : tentative 1. Avec : 1 + longueur de la
+        chaîne ``retry_of_call_id`` journalisée. Origine introuvable
+        dans ce journal (ex. tentative jamais journalisée) : lien
+        déclaré conservé, ``vérifié=False``, numéro ``None`` — la
+        machine ne fabrique pas une filiation qu'elle ne voit pas.
+        """
+        if not retry_of:
+            return 1, None, True
+        origin = (self._find_llm_call(call_id=retry_of)
+                  or self._find_llm_call(event_id=retry_of))
+        if origin is None:
+            return None, None, False
+        number = 2
+        seen = {origin["event_id"]}
+        current = origin
+        while True:
+            parent_call = (current.get("payload") or {}).get(
+                "retry_of_call_id")
+            if not parent_call:
+                break
+            parent = self._find_llm_call(call_id=parent_call)
+            if parent is None or parent["event_id"] in seen:
+                break
+            seen.add(parent["event_id"])
+            number += 1
+            current = parent
+        return number, origin, True
+
     def _call_llm(self, *, purpose: str, prompt: str, context: dict,
                   client: LLMProviderClient, key_source: str | None,
-                  arm: str) -> tuple[dict, object]:
-        """Appel journalisé intégralement (succès comme erreur), clé redactée."""
+                  arm: str, retry_of: str | None = None,
+                  idempotency_key: str | None = None
+                  ) -> tuple[dict, object]:
+        """Appel journalisé intégralement, tentative identifiable (0.25).
+
+        Chaque appel logique porte ``call_id``, ``attempt_number``
+        (rang dans la chaîne de reprises), ``attempts`` et
+        ``attempt_records`` (tentatives transport), ``latency_seconds``
+        et un statut explicite — en échec comme en succès :
+        ``ok`` / ``error`` / ``timeout_unknown``. Timeout = statut
+        modèle ``inconnu`` (le modèle a pu traiter, résultat non
+        reçu, aucune réémission automatique), jamais « error » sec.
+
+        ``retry_of`` (call_id ou event_id de la tentative d'origine)
+        relie une reprise à son fil d'origine ; la reprise est un
+        appel réel nouveau, compté comme tel et identifiable.
+        ``idempotency_key`` : réémission du même appel logique —
+        si un llm_call de même clé (et même purpose) est déjà
+        journalisé, le modèle n'est pas rappelé, aucun double
+        comptage journal/TDI-002 ; succès d'origine rejoué tel quel
+        (``deduplicated``), issue non-ok d'origine signalée par une
+        erreur explicite portant le statut d'origine (pour réessayer
+        vraiment : nouvelle clé + ``retry_of``). La clé part aussi
+        en en-tête provider, sans garantie qu'il la respecte.
+        """
         config = client.config
+        secret = getattr(client, "_api_key", None)
+        if idempotency_key:
+            prior = self._find_llm_call(
+                idempotency_key=idempotency_key)
+            if prior is not None:
+                prior_payload = prior.get("payload") or {}
+                if prior_payload.get("purpose") != purpose:
+                    raise ValueError(
+                        "idempotency_key déjà utilisée pour un autre "
+                        f"purpose ({prior_payload.get('purpose')!r} "
+                        f"≠ {purpose!r}) : clé refusée, rien écrit")
+                self._feed_fact(
+                    "llm_call_deduplicated",
+                    {"idempotency_key": idempotency_key,
+                     "purpose": purpose,
+                     "original_call_id": prior_payload.get("call_id"),
+                     "original_event_id": prior["event_id"],
+                     "original_status": prior_payload.get("status"),
+                     "note": ("réémission du même appel logique : "
+                              "modèle non rappelé, aucun double "
+                              "comptage journal/TDI-002")},
+                    cause=f"llm_{purpose}_idempotent_replay",
+                    artifact_refs=(prior_payload.get("call_id"),))
+                if prior_payload.get("status") == "ok":
+                    record = {**prior_payload,
+                              "event_id": prior["event_id"],
+                              "deduplicated": True}
+                    result = LLMResult(
+                        text=prior_payload.get("output") or "",
+                        provider=prior_payload.get("provider"),
+                        model_id=prior_payload.get("model_id"),
+                        model_returned=prior_payload.get(
+                            "model_returned"),
+                        usage=prior_payload.get("usage") or {},
+                        latency_seconds=prior_payload.get(
+                            "latency_seconds") or 0.0,
+                        attempts=prior_payload.get("attempts") or 0,
+                        attempt_records=tuple(
+                            prior_payload.get("attempt_records")
+                            or ()),
+                        provider_request_id=prior_payload.get(
+                            "provider_request_id"))
+                    return record, result
+                raise LLMError(
+                    "idempotent_replay",
+                    "appel logique déjà journalisé sous cette clé "
+                    f"d'idempotence (call_id "
+                    f"{prior_payload.get('call_id')}, statut "
+                    f"{prior_payload.get('status')!r}, statut modèle "
+                    f"{prior_payload.get('model_status')!r}) : modèle "
+                    "non rappelé ; pour une reprise réelle, nouvelle "
+                    "clé + retry_of vers cette tentative",
+                    provider=config.provider, attempts=0,
+                    latency_seconds=0.0, attempt_records=[],
+                    model_status=prior_payload.get("model_status"))
         call_id = new_call_id()
-        secret = getattr(client, "_api_key", None) or ""
+        attempt_number, origin, retry_verified = \
+            self._logical_attempt_number(retry_of)
         base_payload = {
             "call_id": call_id,
+            "attempt_number": attempt_number,
+            "retry_of": retry_of,
+            "retry_of_call_id": (
+                (origin.get("payload") or {}).get("call_id")
+                if origin else retry_of),
+            "retry_of_event_id": origin["event_id"] if origin else None,
+            "retry_of_verified": retry_verified if retry_of else None,
+            "idempotency_key": idempotency_key,
             "purpose": purpose,
             "arm": arm,
             "provider": config.provider,
@@ -1015,31 +1632,52 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
         }
         intent = self._begin("llm_call", {
             "call_id": call_id, "purpose": purpose, "arm": arm,
+            "attempt_number": attempt_number, "retry_of": retry_of,
+            "idempotency_key": idempotency_key,
             "provider": config.provider, "model_id": config.model_id,
             "context_hash": context.get("context_hash")})
         try:
-            result = client.generate(config.system_prompt, prompt,
-                                     context=context)
+            result = client.generate(
+                config.system_prompt, prompt, context=context,
+                idempotency_key=idempotency_key or call_id)
         except LLMError as exc:
-            payload = redact_secrets(
-                {**base_payload, "status": "error", "error": exc.to_dict()},
-                (secret,))
-            self._feed_fact("llm_call", payload, cause=f"llm_{purpose}",
-                            tdi002_event="llm_call_error",
-                            artifact_refs=(call_id,))
+            status = ("timeout_unknown" if exc.kind == "timeout"
+                      else "error")
+            payload = redact_secrets({
+                **base_payload, "status": status,
+                "model_status": exc.model_status or (
+                    "inconnu" if status == "timeout_unknown"
+                    else "repondu"),
+                "attempts": exc.attempts,
+                "attempt_records": exc.attempt_records,
+                "latency_seconds": exc.latency_seconds,
+                "provider_request_id": exc.provider_request_id,
+                "error": exc.to_dict()}, (secret,))
+            event = self._feed_fact(
+                "llm_call", payload, cause=f"llm_{purpose}",
+                tdi002_event="llm_call_error",
+                artifact_refs=(call_id,))
             self._finish(intent)
+            exc.call_id = call_id
+            exc.event_id = event["event_id"]
             raise
         except Exception as exc:  # jamais de secret dans le journal
             error = LLMError("network", redact_secrets(
                 f"{type(exc).__name__}: {exc}", (secret,)),
-                provider=config.provider)
-            payload = redact_secrets(
-                {**base_payload, "status": "error", "error": error.to_dict()},
-                (secret,))
-            self._feed_fact("llm_call", payload, cause=f"llm_{purpose}",
-                            tdi002_event="llm_call_error",
-                            artifact_refs=(call_id,))
+                provider=config.provider, model_status="inconnu")
+            payload = redact_secrets({
+                **base_payload, "status": "error",
+                "model_status": "inconnu", "attempts": None,
+                "attempt_records": None, "latency_seconds": None,
+                "provider_request_id": None,
+                "error": error.to_dict()}, (secret,))
+            event = self._feed_fact(
+                "llm_call", payload, cause=f"llm_{purpose}",
+                tdi002_event="llm_call_error",
+                artifact_refs=(call_id,))
             self._finish(intent)
+            error.call_id = call_id
+            error.event_id = event["event_id"]
             raise error from None
         raw = result.raw_response
         raw_text = json.dumps(raw, ensure_ascii=False, default=str) \
@@ -1047,12 +1685,14 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
         payload = redact_secrets({
             **base_payload,
             "status": "ok",
+            "model_status": "repondu",
             "output": result.text,
             "model_returned": result.model_returned,
             "usage": result.usage,
             "latency_seconds": result.latency_seconds,
             "attempts": result.attempts,
-            
+            "attempt_records": list(result.attempt_records),
+            "provider_request_id": result.provider_request_id,
             "raw_response": (raw_text[:20000] if raw_text else None),
             "raw_response_truncated": bool(raw_text and len(raw_text) > 20000),
         }, (secret,))
@@ -1065,7 +1705,9 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
     def test_llm_connection(self, *, session_secrets: dict | None = None,
                             transport=None, environ: dict | None = None,
                             client: LLMProviderClient | None = None,
-                            config: LLMConfig | None = None) -> dict:
+                            config: LLMConfig | None = None,
+                 retry_of: str | None = None,
+                 idempotency_key: str | None = None) -> dict:
         """Appel minimal journalisé : coût/latence/usage affichables."""
         with self._lock:
             self._ensure_open(allow_paused=True)
@@ -1085,7 +1727,8 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
             record, result = self._call_llm(
                 purpose="test", prompt="Réponds uniquement : OK",
                 context=context, client=test_client,
-                key_source=key_source, arm="present_only")
+                key_source=key_source, arm="present_only",
+                retry_of=retry_of, idempotency_key=idempotency_key)
             return {
                 "ok": True, "journalized": True, "call_id": record["call_id"],
                 "provider": cfg.provider, "model_id": cfg.model_id,
@@ -1095,11 +1738,13 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 "key_source": key_source,
             }
 
-    def ask_llm(self, question: str, *, arm: str = "memory_time",
+    def _ask_llm_body(self, question: str, *, arm: str = "memory_time",
                 session_secrets: dict | None = None, transport=None,
                 environ: dict | None = None,
                 client: LLMProviderClient | None = None,
-                config: LLMConfig | None = None) -> dict:
+                config: LLMConfig | None = None,
+                 retry_of: str | None = None,
+                 idempotency_key: str | None = None) -> dict:
         """Question libre au modèle de l'instance, contexte selon le bras."""
         if not isinstance(question, str) or not question.strip():
             raise ValueError("question requise")
@@ -1115,7 +1760,9 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
             prompt = build_ask_prompt(question=question, context=context)
             record, result = self._call_llm(
                 purpose="ask", prompt=prompt, context=context,
-                client=llm_client, key_source=key_source, arm=arm)
+                client=llm_client, key_source=key_source, arm=arm,
+                retry_of=retry_of,
+                idempotency_key=idempotency_key)
             return {
                 "answer": result.text,
                 "call_id": record["call_id"],
@@ -1128,13 +1775,19 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 "context_provenance": context["provenance"],
             }
 
-    def decide_with_llm(self, query: str, candidates: list[dict], *,
+    def ask_llm(self, *args, **kwargs):
+        with self._operation_scope("ask_llm"):
+            return self._ask_llm_body(*args, **kwargs)
+
+    def _decide_with_llm_body(self, query: str, candidates: list[dict], *,
                         arm: str = "memory_time",
                         session_secrets: dict | None = None,
                         transport=None, environ: dict | None = None,
                         client: LLMProviderClient | None = None,
                         config: LLMConfig | None = None,
-                        snapshot_mode: str = "auto") -> dict:
+                        snapshot_mode: str = "auto",
+                 retry_of: str | None = None,
+                 idempotency_key: str | None = None) -> dict:
         """Décision structurée par la vraie IA introduite dans l'instance.
 
         Réponse invalide : événement ``llm_error`` journalisé et erreur
@@ -1161,7 +1814,9 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 context=context)
             record, result = self._call_llm(
                 purpose="decide", prompt=prompt, context=context,
-                client=llm_client, key_source=key_source, arm=arm)
+                client=llm_client, key_source=key_source, arm=arm,
+                retry_of=retry_of,
+                idempotency_key=idempotency_key)
             try:
                 parsed = parse_structured_decision(
                     result.text, [c["action_id"] for c in normalized])
@@ -1173,6 +1828,8 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                      "output": redact_secrets(result.text),
                      "context_hash": context["context_hash"]},
                     cause="llm_decide_invalid",
+                    causation_id=record["event_id"],
+                    causation_kind="declenchement_direct",
                     tdi002_event="llm_decision_invalid",
                     artifact_refs=(record["call_id"],))
                 raise
@@ -1230,6 +1887,8 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 self._feed_fact(
                     "decision", {"decision": decision_dict},
                     cause="llm_decide",
+                    causation_id=record["event_id"],
+                    causation_kind="declenchement_direct",
                     chronos_key=f"decision:{decision_id}",
                     tdi002_event="llm_decision_recorded",
                     artifact_refs=(decision_id, record["call_id"]))
@@ -1238,6 +1897,10 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 self._fail(intent, exc)
                 raise
             return decision_dict
+
+    def decide_with_llm(self, *args, **kwargs):
+        with self._operation_scope("decide_with_llm"):
+            return self._decide_with_llm_body(*args, **kwargs)
 
     def llm_calls(self, limit: int = 50) -> list[dict]:
         """Historique des appels LLM (journal), plus récents d'abord."""
@@ -1264,6 +1927,22 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                     "output": payload.get("output"),
                     "usage": payload.get("usage"),
                     "latency_seconds": payload.get("latency_seconds"),
+                    "model_status": payload.get("model_status"),
+                    "attempt_number": payload.get("attempt_number"),
+                    "attempts": payload.get("attempts"),
+                    "attempt_records": payload.get("attempt_records"),
+                    "retry_of": payload.get("retry_of"),
+                    "retry_of_call_id": payload.get("retry_of_call_id"),
+                    "retry_of_event_id": payload.get(
+                        "retry_of_event_id"),
+                    "retry_of_verified": payload.get(
+                        "retry_of_verified"),
+                    "idempotency_key": payload.get("idempotency_key"),
+                    "provider_request_id": payload.get(
+                        "provider_request_id"),
+                    "causation_id": event.get("causation_id"),
+                    "causation_kind": (payload.get("correlation")
+                                       or {}).get("causation_kind"),
                                         "error": payload.get("error"),
                     "prompt": payload.get("prompt"),
                     "context": payload.get("context"),
@@ -1280,13 +1959,15 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
     # travaux et conséquences réelles. Aucun candidat imposé, aucun
     # texte de consigne ajouté par la machine, aucune reformulation.
     # ------------------------------------------------------------------
-    def act_free(self, situation: str, *, objective: str | None = None,
+    def _act_free_body(self, situation: str, *, objective: str | None = None,
                  arm: str = "memory_time", work_id: str | None = None,
                  session_secrets: dict | None = None, transport=None,
                  environ: dict | None = None,
                  client: LLMProviderClient | None = None,
                  config: LLMConfig | None = None,
-                 snapshot_mode: str = "auto") -> dict:
+                 snapshot_mode: str = "auto",
+                 retry_of: str | None = None,
+                 idempotency_key: str | None = None) -> dict:
         """Action libre : l'instance propose sa propre action.
 
         Situation + objectif présentés, aucun candidat imposé. Réponse
@@ -1322,7 +2003,9 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 context=context, work=work)
             record, result = self._call_llm(
                 purpose="act_free", prompt=prompt, context=context,
-                client=llm_client, key_source=key_source, arm=arm)
+                client=llm_client, key_source=key_source, arm=arm,
+                retry_of=retry_of,
+                idempotency_key=idempotency_key)
             try:
                 parsed = parse_free_action(result.text)
             except LLMError as exc:
@@ -1333,6 +2016,8 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                      "output": redact_secrets(result.text),
                      "context_hash": context["context_hash"]},
                     cause="llm_act_free_invalid",
+                    causation_id=record["event_id"],
+                    causation_kind="declenchement_direct",
                     tdi002_event="llm_decision_invalid",
                     artifact_refs=(record["call_id"],))
                 raise
@@ -1364,7 +2049,9 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
             try:
                 event = self._feed_fact(
                     "free_action", {"free_action": action},
-                    cause="llm_act_free", actor=f"instance:{self.instance_id}",
+                    cause="llm_act_free",
+                    causation_id=record["event_id"],
+                    causation_kind="declenchement_direct", actor=f"instance:{self.instance_id}",
                     chronos_key=f"free_action:{action['action_id']}",
                     tdi002_event="llm_decision_recorded",
                     artifact_refs=(action["action_id"], record["call_id"]))
@@ -1373,6 +2060,10 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 self._fail(intent, exc)
                 raise
             return {**action, "event_id": event["event_id"]}
+
+    def act_free(self, *args, **kwargs):
+        with self._operation_scope("act_free"):
+            return self._act_free_body(*args, **kwargs)
 
     def free_actions(self, limit: int = 50) -> list[dict]:
         """Actions libres journalisées, plus récentes d'abord."""
@@ -1411,13 +2102,15 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
             trigger["event"] = event_view
         return trigger or None
 
-    def write_self_memory(self, *, note: str | None = None,
+    def _write_self_memory_body(self, *, note: str | None = None,
                           event_id: str | None = None,
                           arm: str = "memory_time",
                           session_secrets: dict | None = None,
                           transport=None, environ: dict | None = None,
                           client: LLMProviderClient | None = None,
-                          config: LLMConfig | None = None) -> dict:
+                          config: LLMConfig | None = None,
+                 retry_of: str | None = None,
+                 idempotency_key: str | None = None) -> dict:
         """Mémoire auto-écrite : l'instance retient, ou non.
 
         Texte libre et importance choisis par elle, origine « self »
@@ -1444,7 +2137,9 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                                               trigger=trigger)
             record, result = self._call_llm(
                 purpose="remember_self", prompt=prompt, context=context,
-                client=llm_client, key_source=key_source, arm=arm)
+                client=llm_client, key_source=key_source, arm=arm,
+                retry_of=retry_of,
+                idempotency_key=idempotency_key)
             try:
                 parsed = parse_self_memory(result.text)
             except LLMError as exc:
@@ -1456,6 +2151,8 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                      "output": redact_secrets(result.text),
                      "context_hash": context["context_hash"]},
                     cause="llm_remember_self_invalid",
+                    causation_id=record["event_id"],
+                    causation_kind="declenchement_direct",
                     tdi002_event="llm_decision_invalid",
                     artifact_refs=(record["call_id"],))
                 raise
@@ -1480,6 +2177,8 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                     event = self._feed_fact(
                         "self_memory_declined", dict(base),
                         cause="llm_remember_self_declined",
+                    causation_id=record["event_id"],
+                    causation_kind="declenchement_direct",
                         actor=f"instance:{self.instance_id}",
                         artifact_refs=(record["call_id"],))
                     self._finish(intent)
@@ -1501,6 +2200,8 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                     "self_memory_recorded",
                     {**base, "memory": memory_dict, "origin": "self"},
                     cause="llm_remember_self",
+                    causation_id=record["event_id"],
+                    causation_kind="declenchement_direct",
                     actor=f"instance:{self.instance_id}",
                     chronos_key=f"memory:{memory_dict['memory_id']}",
                     tdi002_event="memory_recorded",
@@ -1512,6 +2213,12 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 raise
             return {**base, "retained": True, "memory": memory_dict,
                     "event_id": event["event_id"]}
+
+    def write_self_memory(self, *args, **kwargs):
+        # 0.25 (scope) : snapshot -> appel -> mémoire auto-écrite
+        # (ou refus/erreur journalisé) = un seul fil.
+        with self._operation_scope("write_self_memory"):
+            return self._write_self_memory_body(*args, **kwargs)
 
     def self_memories(self, limit: int = 50) -> list[dict]:
         """Mémoires d'origine « self » uniquement, récentes d'abord."""
@@ -1535,12 +2242,14 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
         statements = self.self_model_statements(limit=1)
         return statements[0] if statements else None
 
-    def state_self_model(self, *, note: str | None = None,
+    def _state_self_model_body(self, *, note: str | None = None,
                          arm: str = "memory_time",
                          session_secrets: dict | None = None,
                          transport=None, environ: dict | None = None,
                          client: LLMProviderClient | None = None,
-                         config: LLMConfig | None = None) -> dict:
+                         config: LLMConfig | None = None,
+                 retry_of: str | None = None,
+                 idempotency_key: str | None = None) -> dict:
         """L'instance énonce elle-même ce qu'elle croit être (0.17).
 
         Texte libre structuré minimal, daté, hashé, versionné, delta
@@ -1564,7 +2273,9 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
             prompt = build_self_model_prompt(context=context, note=note)
             record, result = self._call_llm(
                 purpose="self_model", prompt=prompt, context=context,
-                client=llm_client, key_source=key_source, arm=arm)
+                client=llm_client, key_source=key_source, arm=arm,
+                retry_of=retry_of,
+                idempotency_key=idempotency_key)
             try:
                 fields = parse_self_model_statement(result.text)
             except LLMError as exc:
@@ -1575,6 +2286,8 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                      "output": redact_secrets(result.text),
                      "context_hash": context["context_hash"]},
                     cause="llm_self_model_invalid",
+                    causation_id=record["event_id"],
+                    causation_kind="declenchement_direct",
                     tdi002_event="llm_decision_invalid",
                     artifact_refs=(record["call_id"],))
                 raise
@@ -1620,6 +2333,8 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 event = self._feed_fact(
                     "self_model_stated", statement,
                     cause="llm_self_model",
+                    causation_id=record["event_id"],
+                    causation_kind="declenchement_direct",
                     actor=f"instance:{self.instance_id}",
                     artifact_refs=(statement["statement_id"],
                                    record["call_id"]))
@@ -1628,6 +2343,12 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 self._fail(intent, exc)
                 raise
             return {**statement, "event_id": event["event_id"]}
+
+    def state_self_model(self, *args, **kwargs):
+        # 0.25 (scope) : snapshot -> appel -> énoncé de soi = un
+        # seul fil.
+        with self._operation_scope("state_self_model"):
+            return self._state_self_model_body(*args, **kwargs)
 
     def mnemos_state(self, at: str | None = None) -> dict:
         """État MNEMOS reconstructible à T (défaut : horloge instance)."""
@@ -1709,7 +2430,9 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
     def _record_consolidation(self, sources: list[dict], *,
                               content: str, importance: int,
                               actor: str, origin: str,
-                              call: dict | None = None) -> dict:
+                              call: dict | None = None,
+                              causation_event_id: str | None = None
+                              ) -> dict:
         provenance = "self" if origin == "self" else "user_explicit"
         memory = self.store.add_memory(
             self.user_id, "experience", content,
@@ -1736,6 +2459,9 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
             event = self._feed_fact(
                 "mnemos_consolidation", payload,
                 cause="mnemos_consolidation", actor=actor,
+                causation_id=causation_event_id,
+                causation_kind=("declenchement_direct"
+                                if causation_event_id else None),
                 chronos_key=f"memory:{memory_dict['memory_id']}",
                 tdi002_event="memory_recorded",
                 artifact_refs=(payload["consolidation_id"],
@@ -1746,9 +2472,10 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
             raise
         return {**payload, "event_id": event["event_id"]}
 
-    def consolidate_memories(self, memory_ids: list[str], *,
-                             content: str, importance: int = 3,
-                             actor: str = "operateur") -> dict:
+    def _consolidate_memories_body(
+            self, memory_ids: list[str], *,
+            content: str, importance: int = 3,
+            actor: str = "operateur") -> dict:
         """Consolidation écrite par l'opérateur (origine operateur)."""
         if not isinstance(content, str) or not content.strip():
             raise ValueError("content requis")
@@ -1763,12 +2490,20 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 sources, content=content, importance=importance,
                 actor=actor, origin="operateur")
 
-    def consolidate_memories_by_instance(
+    def consolidate_memories(self, *args, **kwargs):
+        # 0.25 (scope) : consolidation opérateur sous fil hérité ou
+        # nouveau, comme les autres opérations composées.
+        with self._operation_scope("consolidate_memories"):
+            return self._consolidate_memories_body(*args, **kwargs)
+
+    def _consolidate_memories_by_instance_body(
             self, memory_ids: list[str], *, arm: str = "memory_time",
             session_secrets: dict | None = None, transport=None,
             environ: dict | None = None,
             client: LLMProviderClient | None = None,
-            config: LLMConfig | None = None) -> dict:
+            config: LLMConfig | None = None,
+                 retry_of: str | None = None,
+                 idempotency_key: str | None = None) -> dict:
         """Consolidation écrite par l'instance elle-même (origine self).
 
         Elle peut aussi choisir de ne pas consolider : choix
@@ -1797,7 +2532,9 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
             record, result = self._call_llm(
                 purpose="mnemos_consolidate", prompt=prompt,
                 context=context, client=llm_client,
-                key_source=key_source, arm=arm)
+                key_source=key_source, arm=arm,
+                retry_of=retry_of,
+                idempotency_key=idempotency_key)
             try:
                 parsed = parse_consolidation(result.text)
             except LLMError as exc:
@@ -1809,6 +2546,8 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                      "output": redact_secrets(result.text),
                      "context_hash": context["context_hash"]},
                     cause="llm_mnemos_consolidate_invalid",
+                    causation_id=record["event_id"],
+                    causation_kind="declenchement_direct",
                     tdi002_event="llm_decision_invalid",
                     artifact_refs=(record["call_id"],))
                 raise
@@ -1838,6 +2577,8 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                     event = self._feed_fact(
                         "mnemos_consolidation_declined", payload,
                         cause="llm_mnemos_consolidate_declined",
+                    causation_id=record["event_id"],
+                    causation_kind="declenchement_direct",
                         actor=f"instance:{self.instance_id}",
                         artifact_refs=(record["call_id"],))
                     self._finish(intent)
@@ -1850,8 +2591,15 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 sources, content=parsed["contenu"],
                 importance=parsed["importance"],
                 actor=f"instance:{self.instance_id}", origin="self",
-                call=call)
+                call=call, causation_event_id=record["event_id"])
             return {**result_payload, "consolidated": True}
+
+    def consolidate_memories_by_instance(self, *args, **kwargs):
+        # 0.25 (scope) : snapshot -> appel -> consolidation (ou
+        # refus journalisé) = un seul fil.
+        with self._operation_scope("consolidate_memories_by_instance"):
+            return self._consolidate_memories_by_instance_body(
+                *args, **kwargs)
 
     def relations(self) -> dict:
         """Relations persistantes dérivées du journal (lecture).
@@ -1889,14 +2637,16 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                     if later else None)
             return folded
 
-    def send_relation_message(
+    def _send_relation_message_body(
             self, recipient: "InstanceRuntime", *,
             note: str | None = None, in_reply_to: str | None = None,
             arm: str = "memory_time",
             session_secrets: dict | None = None, transport=None,
             environ: dict | None = None,
             client: LLMProviderClient | None = None,
-            config: LLMConfig | None = None) -> dict:
+            config: LLMConfig | None = None,
+                 retry_of: str | None = None,
+                 idempotency_key: str | None = None) -> dict:
         """L'instance compose et envoie un message à une autre instance.
 
         Composition par le modèle réel de l'émettrice (journalisée),
@@ -1960,7 +2710,9 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
             record, result = self._call_llm(
                 purpose="relation_compose", prompt=prompt,
                 context=context, client=llm_client,
-                key_source=key_source, arm=arm)
+                key_source=key_source, arm=arm,
+                retry_of=retry_of,
+                idempotency_key=idempotency_key)
             try:
                 parsed = parse_relation_message(result.text)
             except LLMError as exc:
@@ -1972,6 +2724,8 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                      "output": redact_secrets(result.text),
                      "context_hash": context["context_hash"]},
                     cause="llm_relation_invalid",
+                    causation_id=record["event_id"],
+                    causation_kind="declenchement_direct",
                     tdi002_event="llm_decision_invalid",
                     artifact_refs=(record["call_id"],))
                 raise
@@ -2005,14 +2759,24 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
             sent_intent = self._begin("relation_message_sent", {
                 "message_id": message_id,
                 "recipient_instance_id": recipient.instance_id})
+            sender_frame = (self._correlation_stack[-1]
+                            if self._correlation_stack else None)
             received_intent = recipient._begin(
                 "relation_message_received", {
                     "message_id": message_id,
-                    "sender_instance_id": self.instance_id})
+                    "sender_instance_id": self.instance_id},
+                correlation_id=(sender_frame["correlation_id"]
+                                if sender_frame else None),
+                link="relation_delivery",
+                parent_correlation_id=(
+                    sender_frame["correlation_id"]
+                    if sender_frame else None))
             try:
                 sent_event = self._feed_fact(
                     "relation_message_sent", dict(base),
                     cause="relation_send",
+                    causation_id=record["event_id"],
+                    causation_kind="declenchement_direct",
                     actor=f"instance:{self.instance_id}",
                     artifact_refs=(message_id, record["call_id"]))
                 memory = recipient.store.add_memory(
@@ -2021,6 +2785,14 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 memory_dict = {**_jsonable(memory), "origin": "relation"}
                 received_payload = {
                     **base,
+                    "sent_event_id": sent_event["event_id"],
+                    # Qualification explicite du lien inter-journaux
+                    # (causation = envoi, journal de l'émettrice) :
+                    # étiquetée, jamais présentée comme vérifiée
+                    # dans le journal destinataire.
+                    "causation_qualification": (
+                        "inter_journaux_relation_delivery:"
+                        f"instance:{self.instance_id}"),
                     "received_at": recipient.clock.now_iso(),
                     "memory_id": memory_dict["memory_id"],
                     "memory": memory_dict,
@@ -2032,6 +2804,8 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 received_event = recipient._feed_fact(
                     "relation_message_received", received_payload,
                     cause="relation_receive",
+                    causation_id=sent_event["event_id"],
+                    causation_kind="declenchement_direct",
                     actor=f"instance:{self.instance_id}",
                     chronos_key=f"memory:{memory_dict['memory_id']}",
                     tdi002_event="memory_recorded",
@@ -2050,6 +2824,14 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 "sent_event_id": sent_event["event_id"],
                 "received_event_id": received_event["event_id"],
             }
+
+    def send_relation_message(self, *args, **kwargs):
+        # 0.25 (scope) : snapshot -> composition -> envoi ->
+        # réception chez la destinataire = un seul fil partagé
+        # entre les deux instances (lien nommé relation_delivery
+        # côté destinataire, pas fusion silencieuse).
+        with self._operation_scope("send_relation_message"):
+            return self._send_relation_message_body(*args, **kwargs)
 
     def organes_state(self, computed_self_model: dict) -> dict:
         """Vue d'ensemble des trois organes pour l'Observatoire."""
@@ -2422,11 +3204,13 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                         "absence_detected",
                         {"absence_seconds": total, "from": before,
                          "to": self.clock.now_iso()},
-                        cause="advance_time", parent_id=event["event_id"])
+                        cause="advance_time", parent_id=event["event_id"],
+                        causation_kind="orchestration")
                     self._feed_fact(
                         "resumed_after_absence",
                         {"absence_seconds": total, "resumed_at": self.clock.now_iso()},
                         cause="advance_time", parent_id=event["event_id"],
+                        causation_kind="orchestration",
                         chronos_type="start")
                 self._finish(intent)
                 trajectory_persisted = (
@@ -2444,7 +3228,7 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 self._fail(intent, exc)
                 raise
 
-    def tick(self) -> dict:
+    def _tick_body(self) -> dict:
         """Cycle temporel explicite : heartbeat TDI-002 + step Chronos."""
         with self._lock:
             self._ensure_open()
@@ -2486,6 +3270,15 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 "trajectory_persisted": trajectory_persisted,
                 "mnemos_counts": mnemos_counts,
             }
+
+    def tick(self) -> dict:
+        # 0.25 (scope) : le tick porte un fil (hérité d'un
+        # operation_scope englobant, sinon nouveau) au lieu d'un
+        # fait isolé né dans _feed_fact ; le fil est rendu à
+        # l'appelant pour être suivi, pas seulement journalisé.
+        with self._operation_scope("tick") as correlation_id:
+            return {**self._tick_body(),
+                    "correlation_id": correlation_id}
 
     def set_modulation(self, enabled: bool, max_bonus: float | None = None) -> dict:
         with self._lock:
@@ -2567,13 +3360,44 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
     # ------------------------------------------------------------------
     # Lectures
     # ------------------------------------------------------------------
+    def correlation_thread(self, correlation_id: str) -> dict:
+        """Fil complet d'une opération : organes, causation, succession."""
+        with self._lock:
+            events = self.journal.correlation_thread(correlation_id)
+            return {
+                "version": CORRELATION_VERSION,
+                "correlation_id": correlation_id,
+                "instance_id": self.instance_id,
+                "events": events,
+                "organs_traversed": sorted({
+                    organ for e in events
+                    for organ in (e["payload"].get("correlation") or {})
+                    .get("organs_fed", [])}),
+                "note": ("causation_kind dit le lien réel : "
+                         "declenchement_direct (construit depuis le "
+                         "contenu désigné), precedent_intra_operation "
+                         "(précédent du fil, production non prouvée), "
+                         "orchestration (parent explicite) ; "
+                         "révision/prev_hash = succession seule ; "
+                         "événements antérieurs à 0.24 : null ; "
+                         "aucun lien n'est une causalité "
+                         "comportementale ou scientifique"),
+            }
+
     def state(self) -> dict:
         with self._lock:
             self._ensure_open(allow_paused=True)
             instance = self.instance
             journal_verify = self._journal_verify()
-            identity_chain = self.identity.verify_chain(self.instance_id)
-            provenance_chain = self.provenance.verify_chain()
+            try:
+                identity_chain = self.identity.verify_chain(
+                    self.instance_id)
+            except Exception:
+                identity_chain = False
+            try:
+                provenance_chain = self.provenance.verify_chain()
+            except Exception:
+                provenance_chain = False
             outbox = self.journal.outbox_counts(self.instance_id)
             divergences = self._journal_count("divergence_detected")
             counters = self._counters()
@@ -2608,12 +3432,55 @@ class InstanceRuntime(WorksReadMixin, RuntimeReadMixin):
                 "note": "registre explicite de capacités/limites, pas une preuve de conscience",
             }
             organes = self.organes_state(self_model)
+            # 0.25 (volet base) : health dégradé nommé — divergence,
+            # causation orpheline, identité absente, provenance vide
+            # ou base perdue en cours de vie rendent ok=false.
+            material_now = self.registry.material_state(
+                self.instance_id)
+            degraded_reasons = []
+            if divergences:
+                degraded_reasons.append(f"divergences:{divergences}")
+            if outbox["pending"]:
+                degraded_reasons.append(
+                    f"outbox_pending:{outbox['pending']}")
+            if not journal_verify["valid"]:
+                degraded_reasons.append("journal_invalide")
+            orphan_causations = [
+                orphan for segment in journal_verify["segments"]
+                for orphan in segment.get("orphan_causations", [])]
+            if orphan_causations:
+                degraded_reasons.append(
+                    f"causations_orphelines:{len(orphan_causations)}")
+            if not identity_chain:
+                degraded_reasons.append("identity_chain_invalide")
+            if identity_dict is None:
+                degraded_reasons.append("identity_absente")
+            if not provenance_chain:
+                degraded_reasons.append("provenance_chain_invalide")
+            if counters["provenance_events"] == 0 \
+                    and journal_verify["count"] > 0:
+                degraded_reasons.append("provenance_vide")
+            if material_now["degraded"]:
+                degraded_reasons.append(
+                    "base_manquante:" + ",".join(
+                        material_now["missing"]
+                        + material_now["empty"]))
+            if self._heartbeat_error:
+                degraded_reasons.append("heartbeat_error")
+            health_ok = not degraded_reasons
             return {
                 "instance": instance,
                 "clock": self.clock.state(),
                 "health": {
-                    "ok": bool(journal_verify["valid"] and identity_chain
-                               and provenance_chain and outbox["pending"] == 0),
+                    "ok": health_ok,
+                    "status": "ok" if health_ok else "degraded",
+                    "degraded_reasons": degraded_reasons,
+                    "missing_databases": (
+                        material_now["missing"]
+                        + material_now["empty"]
+                        if material_now["degraded"] else []),
+                    "material_state": material_now,
+                    "orphan_causations": orphan_causations,
                     "journal_chain": journal_verify,
                     "identity_chain": identity_chain,
                     "provenance_chain": provenance_chain,

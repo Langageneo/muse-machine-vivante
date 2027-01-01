@@ -1,5 +1,5 @@
 "use strict";
-/* MUSE 0.22 « Plateforme spectaculaire type mempool » — Observatoire. Vanilla JS, zéro CDN, zéro build.
+/* MUSE 0.23 « Plateforme MUSE — identité Nuit lagune » — Observatoire. Vanilla JS, zéro CDN, zéro build.
    Règle d'or : données réelles de l'API uniquement. Un champ absent ou
    null s'affiche « — » ; une section en erreur ne casse jamais la page. */
 
@@ -12,7 +12,7 @@ const ARMS = [
   ["correction", "Correction"],
   ["memory_time_modulation", "Mémoire + temps + modulation"],
 ];
-const PALETTE = ["#5ec8a5", "#6aa8e0", "#e8b34b", "#a78bda", "#e06c5f", "#7fd1c0"];
+const PALETTE = ["#2ee6a8", "#ff7a66", "#e6c98c", "#4cc9d8", "#d69aab", "#8bd450"];
 
 let instances = [];
 let currentId = null;
@@ -2371,7 +2371,7 @@ async function init() {
 }
 document.addEventListener("DOMContentLoaded", init);
 
-/* ---------------- Plateforme spectaculaire 0.22 (fidèle esprit mempool) ----------------
+/* ---------------- Plateforme MUSE 0.23 — identité Nuit lagune ----------------
    Pages accueil/blocs/moteurs/cohortes/événements/sondes/anomalies/
    résultats, recherche globale, graphiques maison, flux SSE animé.
    Données réelles uniquement : /api/visual/* (lecture seule) +
@@ -2454,7 +2454,7 @@ function seriesChart(points, type, scale) {
       svg += '<rect x="' + (x(i) - bw / 2).toFixed(1) + '" y="' +
         y(vals[i]).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' +
         (T + plotH - y(vals[i])).toFixed(1) +
-        '" fill="#5ec8a5"><title>' + esc(p.date) + " : " + p.count +
+        '" fill="#2ee6a8"><title>' + esc(p.date) + " : " + p.count +
         " événements</title></rect>";
     });
   } else {
@@ -2466,11 +2466,11 @@ function seriesChart(points, type, scale) {
         " " + (T + plotH) + " L" + x(0).toFixed(1) + " " + (T + plotH) +
         ' Z" fill="rgba(94,200,165,.25)"/>';
     }
-    svg += '<path d="' + d + '" fill="none" stroke="#5ec8a5" stroke-width="2.2" stroke-linejoin="round"/>';
+    svg += '<path d="' + d + '" fill="none" stroke="#2ee6a8" stroke-width="2.2" stroke-linejoin="round"/>';
     if (points.length <= 90) {
       points.forEach((p, i) => {
         svg += '<circle cx="' + x(i).toFixed(1) + '" cy="' +
-          y(vals[i]).toFixed(1) + '" r="2.6" fill="#5ec8a5"><title>' +
+          y(vals[i]).toFixed(1) + '" r="2.6" fill="#2ee6a8"><title>' +
           esc(p.date) + " : " + p.count + " événements</title></circle>";
       });
     }
@@ -2570,14 +2570,53 @@ async function pfEventDetail(instanceId, revision) {
         ["hash", '<span class="mono">' + esc(d.hash) + "</span>"],
         ["prev_hash", '<span class="mono">' + esc(d.prev_hash) + "</span>"],
         ["cause", esc(d.cause || "—")],
+        ["correlation_id (fil 0.24)", d.correlation_id
+          ? '<span class="mono">' + esc(d.correlation_id) + "</span>"
+          : "null — antérieur à 0.24, non reconstruit"],
+        ["causation_id (production mécanique)", d.causation_id
+          ? '<span class="mono">' + esc(d.causation_id) + "</span>"
+          : "— début d'opération ou historique"],
         ["Clés du payload", esc((d.payload_cles || []).join(", "))],
       ]) + "<h3>Payload résumé</h3><pre class=\"pf-pre\">" +
       esc(JSON.stringify(d.payload_resume, null, 2)) + "</pre>" +
-      '<p class="hint">' + esc(d.note || "") + "</p>";
+      '<p class="hint">' + esc(d.note || "") + "</p>" +
+      (d.correlation_id
+        ? '<button type="button" class="pf-thread-btn" ' +
+          'data-correlation="' + esc(d.correlation_id) +
+          '">🧵 Suivre le fil complet (temps → action)</button>' +
+          '<div id="pf-thread"></div>'
+        : "");
+    const tb = card.querySelector(".pf-thread-btn");
+    if (tb) tb.addEventListener("click", () =>
+      pfCorrelationThread(tb.dataset.correlation));
     card.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (e) { setStatus(e.message, true); }
 }
 
+async function pfCorrelationThread(cid) {
+  try {
+    const t = await api("/api/visual/correlation?id=" +
+      encodeURIComponent(cid));
+    const el = $("pf-thread");
+    if (!el) return;
+    el.innerHTML = "<h3>🧵 Fil " + esc(cid.slice(0, 8)) + "… — " +
+      fmtNum(t.events.length) + " événements · moteurs : " +
+      esc(t.engines_traversed.join(", ")) + "</h3>" +
+      '<p class="hint">⬇ succession (révision/prev_hash) ≠ ' +
+      "causalité · ⟵ causation_id = production mécanique</p>" +
+      t.events.map((e) =>
+        '<div class="pf-thread-row"><b>' + esc(e.type) + "</b> · " +
+        esc(e.engine) + " · rév. " + fmtNum(e.revision) +
+        (e.causation_id
+          ? ' <span class="hint">⟵ causé par ' +
+            esc(e.causation_id.slice(0, 8)) + "…</span>"
+          : ' <span class="hint">(début du fil)</span>') +
+        "<br><span class=\"hint\">" + esc(e.name) + " · " +
+        esc(fmtDate(e.recorded_at)) + " · " + esc(shortHash(e.hash)) +
+        "</span></div>").join("") +
+      '<p class="hint">' + esc(t.note) + "</p>";
+  } catch (e) { setStatus(e.message, true); }
+}
 function pfShowPage(page) {
   pf.page = page;
   document.querySelectorAll(".pf-nav-btn").forEach((b) =>
@@ -2602,7 +2641,7 @@ function pfFillSelect(id, items, valueKey) {
   sel.value = current;
 }
 
-/* ---- 0.22 spectaculaire : cubes 3D, treemap, aires, entrants, tableaux ---- */
+/* ---- 0.23 identité Nuit lagune : cubes 3D, treemap, aires, entrants, tableaux ---- */
 function pfCube(b, waiting) {
   const fresh = pf.freshInstances.has(b.instance_id) ? " pf-cube-fresh" : "";
   return '<div class="pf-cube-wrap' + (waiting ? " is-waiting" : "") + '">' +
@@ -2661,7 +2700,7 @@ function pfTreemap(items) {
     if (w >= h) { layout(a, x, y, w * frac, h); layout(b, x + w * frac, y, w * (1 - frac), h); }
     else { layout(a, x, y, w, h * frac); layout(b, x, y + h * frac, w, h * (1 - frac)); }
   })(items.slice().sort((a, b) => b.value - a.value), 0, 0, 100, 100);
-  const colors = ["#b45309","#7c3aed","#2563eb","#059669","#db2777","#d97706","#0891b2","#65a30d","#9333ea","#dc2626","#0d9488","#ca8a04","#4f46e5","#be185d","#15803d","#0369a1","#a16207"];
+  const colors = ["#c94a38","#087f6d","#c9a45c","#1789a3","#a95d72","#6f9e3f","#d97b4f","#14919b","#b85c50","#7fae6d","#2a9db8","#b08d57","#3f9e7a","#c25e6e","#5da85f","#4a90b8","#a68a4f"];
   return cells.map((c, i) =>
     '<button type="button" class="pf-tree-cell" data-cohort="' + esc(c.label) +
     '" style="left:' + c.x + "%;top:" + c.y + "%;width:" + c.w + "%;height:" + c.h +
@@ -2681,7 +2720,7 @@ function pfStackedChart(series) {
   const maxY = Math.max(1, ...totals);
   const x = (i) => L + (dates.length === 1 ? pw / 2 : i / (dates.length - 1) * pw);
   const y = (v) => T + ph - v / maxY * ph;
-  const colors = ["#db2777","#7c3aed","#2563eb","#0891b2","#65a30d","#d97706"];
+  const colors = ["#ff7a66","#12b981","#e6c98c","#4cc9d8","#d69aab","#8bd450"];
   let svg = '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Aires empilées par moteur">';
   const cum = dates.map(() => 0);
   engines.forEach((e, ei) => {

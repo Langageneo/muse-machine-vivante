@@ -130,13 +130,13 @@ class PlateformeComplete021Test(unittest.TestCase):
                                   self.ctx)
         self.assertEqual(status, 200, overview)
         self.assertEqual(overview["version"],
-                         "plateforme-visuelle-0.22.0")
+                         "plateforme-visuelle-0.25.1")
         self.assertEqual(len(overview["blocks"]), 1)
         self.assertIn("causal", overview)
         self.assertIn("latency_llm", overview)
 
         status, health = handle("GET", "/api/health", {}, None, self.ctx)
-        self.assertEqual(health["version"], "0.22.0")
+        self.assertEqual(health["version"], "0.25.1")
         self.assertEqual(
             health["plateforme_visuelle"]["flux_temps_reel"],
             "GET /api/visual/stream (SSE, diffs réels)")

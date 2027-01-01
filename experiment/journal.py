@@ -19,9 +19,40 @@ from pathlib import Path
 
 from .clock import VirtualClock
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 0.24 : correlation_id/causation_id hashés ; v1 vérifié tel quel
 GENESIS_HASH = "0" * 64
 OUTBOX_STATUSES = ("pending", "completed", "diverged", "failed")
+
+
+class MissingDatabaseError(RuntimeError):
+    """Base attendue absente/vide sur une instance existante.
+
+    Réparation 0.25 (volet base) : une perte de base est une erreur
+    explicite et nommée, jamais une recréation vide silencieuse ni
+    une fausse genèse. ``missing`` nomme les fichiers perdus ;
+    ``status`` est le statut machine (« base_manquante » par défaut).
+    """
+
+    def __init__(self, message: str, *, missing=(), instance_id=None,
+                 path=None, status: str = "base_manquante"):
+        super().__init__(message)
+        self.missing = tuple(missing)
+        self.instance_id = instance_id
+        self.path = path
+        self.status = status
+
+
+class OrphanCausationError(ValueError):
+    """causation_id inexistant ou hors fil, refusé à l'écriture.
+
+    Seule exception : une qualification explicite portée par le
+    payload (``causation_qualification``, ex. production
+    inter-instances dont l'événement source vit dans un autre
+    journal) — alors le lien est accepté comme qualifié, jamais
+    comme vérifié localement.
+    """
+
+    status = "causation_orpheline"
 
 
 def canonical_json(value) -> str:
@@ -48,14 +79,39 @@ def _normalize_instant(value: datetime | str) -> str:
 class EventJournal:
     """Journal chaîné + outbox, un fichier par instance."""
 
-    def __init__(self, path: str | Path, clock: VirtualClock):
+    def __init__(self, path: str | Path, clock: VirtualClock, *,
+                 must_exist: bool = False):
+        """``must_exist`` : instance existante — un journal absent,
+        vide ou sans table est une perte explicite
+        (MissingDatabaseError), jamais recréé en silence. Sans ce
+        drapeau (instance fraîche, tests, outils), création légitime.
+        """
         self.path = str(path)
         self.clock = clock
         self._lock = threading.RLock()
         self._closed = False
+        if must_exist and self.path != ":memory:":
+            journal_path = Path(self.path)
+            if not journal_path.is_file() or journal_path.stat().st_size == 0:
+                raise MissingDatabaseError(
+                    "journal experiment.sqlite absent ou vide sur une "
+                    f"instance existante : {self.path} — perte de base "
+                    "explicite, aucune genèse fabriquée, restauration "
+                    "requise",
+                    missing=("experiment.sqlite",), path=self.path)
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
+        if must_exist and self.path != ":memory:":
+            tables = {r[0] for r in self._db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'")}
+            if "journal_events" not in tables:
+                self._db.close()
+                raise MissingDatabaseError(
+                    "experiment.sqlite présent mais sans table "
+                    f"journal_events : {self.path} — perte de base "
+                    "explicite, aucune genèse fabriquée",
+                    missing=("experiment.sqlite",), path=self.path)
         self._db.row_factory = sqlite3.Row
         with self._lock:
             self._db.execute("PRAGMA journal_mode=WAL")
@@ -104,6 +160,29 @@ class EventJournal:
                 """
             )
             self._db.commit()
+            # 0.24 : colonnes de corrélation, ajoutées sans réécrire
+            # l'historique (anciennes lignes : NULL, étiquetées telles).
+            cols = {r[1] for r in self._db.execute(
+                "PRAGMA table_info(journal_events)")}
+            for col in ("correlation_id", "causation_id"):
+                if col not in cols:
+                    self._db.execute(
+                        f"ALTER TABLE journal_events ADD COLUMN {col} TEXT")
+            self._db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_journal_correlation "
+                "ON journal_events(correlation_id, revision)")
+            self._db.commit()
+            if must_exist:
+                count = self._db.execute(
+                    "SELECT COUNT(*) FROM journal_events").fetchone()[0]
+                if count == 0:
+                    self._db.close()
+                    raise MissingDatabaseError(
+                        "journal experiment.sqlite vide (0 événement) "
+                        "sur une instance existante : "
+                        f"{self.path} — histoire perdue ou base "
+                        "recréée à vide, aucune genèse fabriquée",
+                        missing=("experiment.sqlite",), path=self.path)
 
     # -- interne ---------------------------------------------------------
     def _ensure_open(self) -> None:
@@ -122,6 +201,10 @@ class EventJournal:
             "recorded_at": row["recorded_at"],
             "parent_id": row["parent_id"],
             "cause": row["cause"],
+            "correlation_id": (row["correlation_id"]
+                               if "correlation_id" in row.keys() else None),
+            "causation_id": (row["causation_id"]
+                             if "causation_id" in row.keys() else None),
             "payload": json.loads(row["payload_json"]),
             "prev_hash": row["prev_hash"],
             "hash": row["hash"],
@@ -129,16 +212,19 @@ class EventJournal:
 
     @staticmethod
     def _event_hash(event: dict) -> str:
-        body = {k: event[k] for k in (
-            "event_id", "instance_id", "revision", "schema_version", "type",
-            "occurred_at", "recorded_at", "parent_id", "cause", "payload",
-            "prev_hash",
-        )}
-        return canonical_hash(body)
+        keys = ["event_id", "instance_id", "revision", "schema_version",
+                "type", "occurred_at", "recorded_at", "parent_id",
+                "cause", "payload", "prev_hash"]
+        if event.get("schema_version", 1) >= 2:
+            # 0.24 : le fil est dans le hash. Les événements v1
+            # gardent leur corps d'origine, vérifiés inchangés.
+            keys += ["correlation_id", "causation_id"]
+        return canonical_hash({k: event.get(k) for k in keys})
 
     # -- journal ---------------------------------------------------------
     def append(self, instance_id: str, event_type: str, payload: dict, *,
                occurred_at=None, parent_id=None, cause=None,
+               correlation_id=None, causation_id=None,
                chain_seed: dict | None = None) -> dict:
         # 0.18 : chain_seed (clonage futur) continue la chaîne du parent :
         # premier événement propre prev_hash=parent_journal_head et
@@ -150,6 +236,11 @@ class EventJournal:
             raise ValueError("event_type requis")
         if not isinstance(payload, dict):
             raise TypeError("payload doit être un dict")
+        for label, value in (("correlation_id", correlation_id),
+                             ("causation_id", causation_id)):
+            if value is not None and (not isinstance(value, str)
+                                      or not value.strip()):
+                raise ValueError(f"{label} doit être une chaîne non vide ou None")
         canonical_json(payload)  # valide JSON fini avant toute écriture
         recorded_at = self.clock.now_iso()
         occurred = _normalize_instant(occurred_at) if occurred_at is not None else recorded_at
@@ -157,6 +248,33 @@ class EventJournal:
             self._ensure_open()
             try:
                 self._db.execute("BEGIN IMMEDIATE")
+                if causation_id is not None:
+                    # 0.25 : causation orpheline refusée. L'événement
+                    # source doit exister dans ce journal (segment de
+                    # lignée inclus) et porter le même fil ; un v1
+                    # (correlation null) est hors fil. Qualification
+                    # explicite dans le payload = seule exception,
+                    # étiquetée telle quelle, jamais vérifiée ici.
+                    source = self._db.execute(
+                        "SELECT correlation_id FROM journal_events "
+                        "WHERE event_id=?", (causation_id,)).fetchone()
+                    qualification = payload.get("causation_qualification")
+                    qualified = isinstance(qualification, str) \
+                        and bool(qualification.strip())
+                    if source is None and not qualified:
+                        raise OrphanCausationError(
+                            "causation_id inexistant dans ce journal : "
+                            f"{causation_id} — écriture refusée "
+                            "(qualification explicite requise pour un "
+                            "lien inter-journaux)")
+                    if source is not None and not qualified and (
+                            correlation_id is None
+                            or source[0] != correlation_id):
+                        raise OrphanCausationError(
+                            "causation_id hors fil : l'événement "
+                            f"{causation_id} porte correlation_id="
+                            f"{source[0]!r}, pas {correlation_id!r} — "
+                            "écriture refusée")
                 last = self._db.execute(
                     "SELECT revision, hash FROM journal_events "
                     "WHERE instance_id=? ORDER BY revision DESC LIMIT 1",
@@ -184,17 +302,24 @@ class EventJournal:
                     "recorded_at": recorded_at,
                     "parent_id": parent_id,
                     "cause": cause,
+                    "correlation_id": correlation_id,
+                    "causation_id": causation_id,
                     "payload": payload,
                     "prev_hash": first_prev,
                 }
                 event["hash"] = self._event_hash(event)
                 self._db.execute(
-                    "INSERT INTO journal_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "INSERT INTO journal_events (event_id, instance_id,"
+                    " revision, schema_version, type, occurred_at,"
+                    " recorded_at, parent_id, cause, payload_json,"
+                    " prev_hash, hash, correlation_id, causation_id)"
+                    " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (
                         event["event_id"], instance_id, event["revision"],
                         SCHEMA_VERSION, event_type, occurred, recorded_at,
                         parent_id, cause, canonical_json(payload),
                         event["prev_hash"], event["hash"],
+                        correlation_id, causation_id,
                     ),
                 )
                 self._db.commit()
@@ -222,6 +347,15 @@ class EventJournal:
             rows = self._db.execute(sql, params).fetchall()
         return [self._row_to_event(r) for r in rows]
 
+    def correlation_thread(self, correlation_id: str) -> list[dict]:
+        """Fil complet d'une opération, ordonné par révision."""
+        with self._lock:
+            self._ensure_open()
+            rows = self._db.execute(
+                "SELECT * FROM journal_events WHERE correlation_id=? "
+                "ORDER BY revision ASC", (correlation_id,)).fetchall()
+        return [self._row_to_event(r) for r in rows]
+
     def count(self, instance_id: str, event_type: str | None = None) -> int:
         sql = "SELECT COUNT(*) AS n FROM journal_events WHERE instance_id=?"
         params: list = [instance_id]
@@ -240,6 +374,41 @@ class EventJournal:
                 "ORDER BY revision DESC LIMIT 1", (instance_id,),
             ).fetchone()
             return row["hash"] if row else None
+
+    def _causation_issues(self, events: list[dict]) -> tuple[list, list]:
+        """Causations orphelines (inexistantes/hors fil) vs qualifiées.
+
+        La recherche couvre tout le fichier : un segment de lignée
+        (clone) peut légitimement désigner un événement du parent
+        copié dans le même journal. Une qualification explicite dans
+        le payload classe le lien à part, sans le valider.
+        """
+        with self._lock:
+            lookup = {r[0]: r[1] for r in self._db.execute(
+                "SELECT event_id, correlation_id FROM journal_events")}
+        orphans, qualified = [], []
+        for event in events:
+            causation_id = event.get("causation_id")
+            if causation_id is None:
+                continue
+            if causation_id not in lookup:
+                reason = "inexistant"
+            elif event.get("correlation_id") is None or \
+                    lookup[causation_id] != event.get("correlation_id"):
+                reason = "hors_fil"
+            else:
+                continue
+            entry = {"event_id": event["event_id"],
+                     "revision": event["revision"],
+                     "causation_id": causation_id, "reason": reason}
+            qualification = event["payload"].get(
+                "causation_qualification")
+            if isinstance(qualification, str) and qualification.strip():
+                qualified.append({**entry,
+                                  "qualification": qualification})
+            else:
+                orphans.append(entry)
+        return orphans, qualified
 
     def verify(self, instance_id: str) -> dict:
         with self._lock:
@@ -274,8 +443,14 @@ class EventJournal:
                         break
                     prev_hash = event["hash"]
                     expected_revision += 1
+        orphans, qualified = self._causation_issues(
+            [self._row_to_event(r) for r in rows])
         return {
-            "valid": valid,
+            "valid": valid and not orphans,
+            "chain_valid": valid,
+            "causation_valid": not orphans,
+            "orphan_causations": orphans,
+            "qualified_causations": qualified,
             "count": len(rows),
             "head_hash": rows[-1]["hash"] if rows else None,
             "empty": not rows,
@@ -305,7 +480,13 @@ class EventJournal:
                 valid = False
                 break
             prev_hash = event["hash"]
-        return {"valid": valid, "count": len(rows),
+        orphans, qualified = self._causation_issues(
+            [self._row_to_event(r) for r in rows])
+        return {"valid": valid and not orphans, "chain_valid": valid,
+                "causation_valid": not orphans,
+                "orphan_causations": orphans,
+                "qualified_causations": qualified,
+                "count": len(rows),
                 "head_hash": rows[-1]["hash"] if rows else None,
                 "empty": not rows}
 

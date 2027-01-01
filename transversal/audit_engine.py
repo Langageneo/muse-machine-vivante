@@ -42,7 +42,10 @@ def _journal_rows(path: Path) -> list[dict]:
         "revision": r["revision"], "schema_version": r["schema_version"],
         "type": r["type"], "occurred_at": r["occurred_at"],
         "recorded_at": r["recorded_at"], "parent_id": r["parent_id"],
-        "cause": r["cause"], "payload": json.loads(r["payload_json"]),
+        "cause": r["cause"],
+        "correlation_id": (r["correlation_id"] if "correlation_id" in r.keys() else None),
+        "causation_id": (r["causation_id"] if "causation_id" in r.keys() else None),
+        "payload": json.loads(r["payload_json"]),
         "prev_hash": r["prev_hash"], "hash": r["hash"],
     } for r in rows]
 

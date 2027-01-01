@@ -1,4 +1,4 @@
-"""Plateforme spectaculaire 0.22 : cubes 3D, graphiques, tableaux, export."""
+"""Plateforme MUSE : cubes 3D, graphiques, tableaux, identité Nuit lagune 0.23."""
 import unittest
 from pathlib import Path
 
@@ -20,12 +20,19 @@ class Plateforme022Tests(unittest.TestCase):
                        ".pf-hero-sep", "border-left:3px dashed"):
             self.assertIn(needle, css)
         self.assertNotIn("cdn", html.lower())
+        # Identité propre MUSE 0.23, distincte de mempool.
+        for needle in ("--muse-coral:#ff7a66", "--muse-emerald:#12b981",
+                       "--muse-sand:#f0d9a7", "Nuit lagune"):
+            self.assertIn(needle, css)
+        for mempool_color in ("#7c3aed", "#d9a514", "#e7b91e"):
+            self.assertNotIn(mempool_color, css)
+            self.assertNotIn(mempool_color, js)
 
-    def test_version_022(self):
+    def test_version_023(self):
         from app import __version__
         from app.visual import VISUAL_VERSION
-        self.assertEqual(__version__, "0.22.0")
-        self.assertEqual(VISUAL_VERSION, "plateforme-visuelle-0.22.0")
+        self.assertEqual(__version__, "0.25.1")
+        self.assertEqual(VISUAL_VERSION, "plateforme-visuelle-0.25.1")
 
 if __name__ == "__main__":
     unittest.main()

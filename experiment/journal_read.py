@@ -63,6 +63,8 @@ def read_journal_events(registry, instance_id: str) -> list[dict]:
                     "recorded_at": row["recorded_at"],
                     "parent_id": row["parent_id"],
                     "cause": row["cause"],
+                    "correlation_id": (row["correlation_id"] if "correlation_id" in row.keys() else None),
+                    "causation_id": (row["causation_id"] if "causation_id" in row.keys() else None),
                     "payload": json.loads(row["payload_json"]),
                     "prev_hash": row["prev_hash"],
                     "hash": row["hash"],
@@ -82,10 +84,13 @@ def verify_journal_readonly(registry, instance_id: str) -> dict:
     for segment in segments.values():
         prev_hash = GENESIS_HASH
         for expected_revision, event in enumerate(segment, start=1):
-            body = {k: event[k] for k in (
-                "event_id", "instance_id", "revision", "schema_version",
-                "type", "occurred_at", "recorded_at", "parent_id",
-                "cause", "payload", "prev_hash")}
+            keys = ["event_id", "instance_id", "revision",
+                    "schema_version", "type", "occurred_at",
+                    "recorded_at", "parent_id", "cause", "payload",
+                    "prev_hash"]
+            if event.get("schema_version", 1) >= 2:
+                keys += ["correlation_id", "causation_id"]
+            body = {k: event.get(k) for k in keys}
             if event["revision"] != expected_revision \
                     or event["prev_hash"] != prev_hash \
                     or canonical_hash(body) != event["hash"]:

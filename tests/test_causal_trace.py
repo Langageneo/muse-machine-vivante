@@ -353,7 +353,7 @@ class ApiCausalTests(unittest.TestCase):
                 status, health = handle(
                     "GET", "/api/health", {}, None, ctx)
                 self.assertEqual(status, 200)
-                self.assertEqual(health["version"], "0.22.0")
+                self.assertEqual(health["version"], "0.25.1")
                 status, probes = handle(
                     "GET", "/api/causal/probes", {}, None, ctx)
                 self.assertEqual(status, 200)

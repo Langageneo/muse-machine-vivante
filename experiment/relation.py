@@ -15,6 +15,11 @@ sans injection cachée :
   l'émettrice, ``relation_message_received`` chez la destinataire,
   avec le même ``message_id`` et l'identité émettrice attribuée
   (instance, nom, modèle). Aucun message anonyme, aucun canal caché.
+  Causation portée (0.25) : ``sent`` désigne l'appel modèle de
+  composition dont le message parsé est issu, ``received`` désigne
+  l'événement ``sent`` (délivrance mécanique du contenu), tous deux
+  ``causation_kind="declenchement_direct"`` ; le payload reçu porte
+  aussi ``sent_event_id``.
 - Pour la destinataire, le message reçu est un événement de vie
   attribué et une mémoire d'origine ``relation`` (MNEMOS) : il entre
   dans ses contextes futurs comme donnée observée, jamais comme
@@ -126,6 +131,12 @@ def fold_relations(events: list[dict], own_instance_id: str) -> dict:
             "model_id": payload.get("model_id"),
             "event_id": event.get("event_id"),
             "journal_revision": event.get("revision"),
+            # 0.25 : causation portée par l'événement (sent désigne
+            # l'appel de composition, received désigne sent).
+            "causation_id": event.get("causation_id"),
+            "causation_kind": (payload.get("correlation") or {}).get(
+                "causation_kind"),
+            "sent_event_id": payload.get("sent_event_id"),
         }
         messages.append(message)
         relation = relations.setdefault(counterpart_id, {

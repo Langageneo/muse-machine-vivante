@@ -45,6 +45,26 @@ uniquement sur erreur réseau ou 5xx, jamais sur 4xx, jamais après timeout.
 Usage tokens, latence, modèle retourné et nombre de tentatives sont capturés
 quand l'API les fournit.
 
+Tentatives identifiables (réparations 0.25) : chaque appel logique
+journalisé porte `call_id`, `attempt_number` (rang dans la chaîne de
+reprises), `attempts` et `attempt_records` (chaque tentative
+transport : numéro, issue, statut HTTP, latence, identifiant provider
+quand il en fournit un), `latency_seconds` et un statut explicite —
+en échec comme en succès : `ok` / `error` / `timeout_unknown`.
+Timeout = statut modèle `inconnu` (`model_status: "inconnu"`, le
+modèle a pu traiter la demande, résultat non reçu, aucune réémission
+automatique), jamais un échec sec supposé ; les compteurs
+`llm_status.calls_by_status` distinguent les trois issues.
+`retry_of` (call_id ou event_id d'origine) relie une reprise réelle à
+sa tentative d'origine, vérifiée dans le journal quand elle y est.
+`idempotency_key` (interact et appels modèle, côté runtime) :
+réémission du même message/appel logique dédupliquée — modèle non
+rappelé, aucun double comptage journal/TDI-002, notice
+`*_deduplicated` journalisée, succès d'origine rejoué, issue non-ok
+d'origine signalée explicitement. La clé part aussi en en-tête
+`Idempotency-Key` vers le provider, sans garantie qu'il la respecte
+(Ollama l'ignore) : la déduplication est assurée côté machine.
+
 ## Sécurité des clés
 
 - Sources, par priorité : saisie de session dans l'interface locale

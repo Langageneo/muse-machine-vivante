@@ -424,7 +424,7 @@ class LayerAndApiTests(ValidityTestCase):
             try:
                 status, health = handle(
                     "GET", "/api/health", {}, None, ctx)
-                self.assertEqual(health["version"], "0.22.0")
+                self.assertEqual(health["version"], "0.25.1")
                 status, registry = handle(
                     "GET", "/api/causal/instrument-validity", {},
                     None, ctx)

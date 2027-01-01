@@ -1,4 +1,4 @@
-# MUSE 0.22 — Plateforme spectaculaire type mempool, Machine vivante & Observatoire
+# MUSE 0.25.1 — Réparations corrélation et vie continue dense, identité Nuit lagune, Machine vivante & Observatoire
 
 **QAfrica-Intelligence · projet de recherche de Parfait Guiri**
 
@@ -408,20 +408,16 @@ réécrire leurs histoires. Détail : `docs/TRANSVERSAL.md`.
   implémentation pur Python RFC 8032 (voir section 0.19).
 
 
-## Plateforme spectaculaire (0.22, fidèle à l'esprit mempool)
+## Plateforme spectaculaire (0.23, identité visuelle propre à MUSE)
 
-Onglet **Plateforme** de l'Observatoire, inspiration mempool.space,
-rangement mempool : barre sombre logo/icônes/recherche, rangée de
-**cubes 3D** — à gauche de la ligne pointillée les blocs vivants
-dorés (instances actives récentes), à droite les blocs confirmés
-violets/bleus (plus hautes chaînes), hauteur #, nom, événements,
-modèle, horloge, âge, badge cohorte comme les pools, défilement
+Onglet **Plateforme** de l'Observatoire, rangement spectaculaire en cubes, cartes et graphiques, palette propre à MUSE « Nuit lagune » (nuit lagune, corail vivant, émeraude confirmée, sable) : barre sombre logo/icônes/recherche, rangée de
+**cubes 3D** — à gauche de la ligne pointillée les blocs vivants corail (instances actives récentes), à droite les blocs confirmés émeraude (plus hautes chaînes), hauteur #, nom, événements,
+modèle, horloge, âge, badge cohorte sable, défilement
 horizontal, cubes animés à l'arrivée d'événements SSE. Cartes
 métriques en grille 2 colonnes, compte à rebours réel du verdict
 temps réel du 5 janvier 2027 12h45 Abidjan, anneau des cohortes,
-courbe d'activité type hashrate, aires empilées par moteur type
-memory usage, courbe des événements entrants SSE de la session,
-treemap Goggles des cohortes cliquable, tableaux derniers blocs /
+courbe d'activité, aires empilées par moteur, courbe des événements entrants SSE de la session,
+treemap des cohortes cliquable, tableaux derniers blocs /
 derniers événements cliquables. Pages navigables : **Accueil** (KPI vivants et deltas depuis
 l'ouverture, trois niveaux de continuité, activité dans le temps
 aire/courbe/barres échelle linéaire/log granularité jour/heure,
@@ -584,7 +580,7 @@ avec répétitions pour mesurer sa variance.
 python3 -m unittest discover -s tests -t . -v
 ```
 
-Tests verts au 31 décembre 2026 (MUSE 0.22.0, plateforme spectaculaire incluse). Une seule
+366 tests verts au 31 décembre 2026 (MUSE 0.25.1, réparations corrélation et vie continue dense incluses). Une seule
 commande lance toute la suite depuis la racine : les tests
 d'origine adaptés plus les tests de la machine, du protocole et de la Porte
 des IA (serveurs HTTP locaux de test par format de provider, erreurs
@@ -696,3 +692,15 @@ intégrité face à qui peut écrire les fichiers.
   publiée, signalée seulement).
 - `MANIFEST.json` — empreintes de 100 % des fichiers livrés
   (`python3 -m tools.manifest verify`).
+
+
+## Identifiant de corrélation commun (0.24)
+
+Chaque opération de vie porte un `correlation_id` commun traversant
+journal, identity, provenance, CHRONOS et TDI, hashé dans la chaîne
+(schéma v2) ; `causation_id` + `causation_kind` distinguent
+déclenchement direct prouvé, précédent intra-opération et
+orchestration, distincts de la succession. Historiques antérieurs :
+`null`, non reconstruits. Détail et couverture honnête par organe :
+`docs/CORRELATION.md`. Lecture : `GET /api/visual/correlation?id=…`
+et fil cliquable dans le détail d'événement de la plateforme.

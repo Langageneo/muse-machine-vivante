@@ -120,19 +120,43 @@ _LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 
 class LLMError(Exception):
-    """Erreur LLM typée et lisible, sans secret."""
+    """Erreur LLM typée et lisible, sans secret.
+
+    Réparations 0.25 (volet tentatives) : une erreur porte aussi le
+    nombre de tentatives réellement émises, leur détail et la latence
+    mesurée, pour être journalisée aussi complètement qu'un succès.
+    ``model_status`` dit ce qu'on sait du côté modèle : ``inconnu``
+    après un timeout (le modèle a pu traiter la demande, le résultat
+    n'a pas été reçu — jamais présenté comme un échec du modèle),
+    ``repondu`` quand le provider a répondu (erreur HTTP, réponse
+    inexploitable), ``non_sollicite`` quand aucun appel n'est parti.
+    """
 
     def __init__(self, kind: str, message: str, *,
-                 status: int | None = None, provider: str | None = None):
+                 status: int | None = None, provider: str | None = None,
+                 attempts: int | None = None,
+                 latency_seconds: float | None = None,
+                 attempt_records: list | None = None,
+                 model_status: str | None = None,
+                 provider_request_id: str | None = None):
         super().__init__(message)
         self.kind = kind
         self.message = message
         self.status = status
         self.provider = provider
+        self.attempts = attempts
+        self.latency_seconds = latency_seconds
+        self.attempt_records = attempt_records
+        self.model_status = model_status
+        self.provider_request_id = provider_request_id
 
     def to_dict(self) -> dict:
         return {"kind": self.kind, "message": self.message,
-                "status": self.status, "provider": self.provider}
+                "status": self.status, "provider": self.provider,
+                "attempts": self.attempts,
+                "latency_seconds": self.latency_seconds,
+                "model_status": self.model_status,
+                "provider_request_id": self.provider_request_id}
 
 
 def redact_secrets(value: Any, secrets: tuple[str, ...] = ()) -> Any:
@@ -365,6 +389,10 @@ class LLMResult:
     latency_seconds: float
     attempts: int = 1
     raw_response: Any = None
+    # 0.25 : détail de chaque tentative émise (numéro, issue, latence,
+    # statut HTTP) et identifiant provider quand il en fournit un.
+    attempt_records: tuple = ()
+    provider_request_id: str | None = None
 
 
 class LLMProviderClient:
@@ -548,7 +576,22 @@ class LLMProviderClient:
 
     # -- appel ------------------------------------------------------------
     def generate(self, system: str, user: str, *,
-                 context: dict | None = None) -> LLMResult:
+                 context: dict | None = None,
+                 idempotency_key: str | None = None) -> LLMResult:
+        """Appel réel, chaque tentative identifiable (0.25).
+
+        Politique de retry inchangée : 1 retry réseau ou 5xx, jamais
+        sur 4xx, jamais sur timeout (réémettre après un timeout
+        risquerait une double génération invisible : le modèle a pu
+        traiter la demande). Chaque tentative émise est consignée
+        (numéro, issue, statut HTTP, latence) et portée par le
+        résultat comme par l'erreur. Un timeout lève ``kind=timeout``
+        avec ``model_status="inconnu"`` : statut modèle inconnu
+        explicite, pas un échec supposé. ``idempotency_key``, quand
+        elle est fournie, part en en-tête ``Idempotency-Key`` ; son
+        respect par le provider n'est pas garanti (Ollama l'ignore),
+        la déduplication journal/TDI-002 est assurée côté machine.
+        """
         cfg = self.config
         if cfg.requires_key and not self._api_key:
             env_names = ", ".join(_ENV_KEYS.get(cfg.provider, []))
@@ -557,62 +600,121 @@ class LLMProviderClient:
                 f"aucune clé pour le provider {cfg.provider} : définissez "
                 f"{env_names} ou saisissez une clé de session dans "
                 "l'Observatoire (jamais persistée)",
-                provider=cfg.provider)
+                provider=cfg.provider, attempts=0, latency_seconds=0.0,
+                attempt_records=[], model_status="non_sollicite")
         url, headers, body = self._build_request(system, user)
+        if idempotency_key:
+            headers["Idempotency-Key"] = str(idempotency_key)
         payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
         started = time.monotonic()
-        attempts = 0
+        records: list[dict] = []
+
+        def _record(outcome, http_status, attempt_started,
+                    provider_request_id=None):
+            records.append({
+                "attempt": len(records) + 1,
+                "outcome": outcome,
+                "http_status": http_status,
+                "latency_seconds": round(
+                    time.monotonic() - attempt_started, 6),
+                "provider_request_id": provider_request_id,
+            })
+
+        def _fail(kind, message, *, status=None, model_status=None,
+                  provider_request_id=None):
+            return LLMError(
+                kind, message, status=status, provider=cfg.provider,
+                attempts=len(records),
+                latency_seconds=round(time.monotonic() - started, 6),
+                attempt_records=list(records),
+                model_status=model_status,
+                provider_request_id=provider_request_id)
+
+        def _timeout_error():
+            return _fail(
+                "timeout",
+                f"délai dépassé après {cfg.timeout_seconds:.0f} s "
+                f"({cfg.provider}, modèle {cfg.model_id}) : statut "
+                "modèle inconnu, le modèle a pu traiter la demande ; "
+                "aucune réémission automatique",
+                model_status="inconnu")
+
         while True:
-            attempts += 1
+            attempt_started = time.monotonic()
             try:
-                status, _resp_headers, raw = self.transport(
+                status, resp_headers, raw = self.transport(
                     "POST", url, headers, payload, cfg.timeout_seconds)
             except TimeoutError:
-                raise LLMError(
-                    "timeout",
-                    f"délai dépassé après {cfg.timeout_seconds:.0f} s "
-                    f"({cfg.provider}, modèle {cfg.model_id})",
-                    provider=cfg.provider) from None
+                _record("timeout_unknown", None, attempt_started)
+                raise _timeout_error() from None
             except (urllib.error.URLError, ConnectionError, OSError) as exc:
                 reason = getattr(exc, "reason", exc)
                 if isinstance(reason, TimeoutError) or "timed out" in str(reason).lower():
-                    raise LLMError(
-                        "timeout",
-                        f"délai dépassé après {cfg.timeout_seconds:.0f} s "
-                        f"({cfg.provider}, modèle {cfg.model_id})",
-                        provider=cfg.provider) from None
-                if attempts < 2:  # 1 retry réseau, documenté, jamais sur 4xx
+                    _record("timeout_unknown", None, attempt_started)
+                    raise _timeout_error() from None
+                _record("network_error", None, attempt_started)
+                if len(records) < 2:  # 1 retry réseau, jamais sur 4xx
                     if self.retry_sleep:
                         time.sleep(self.retry_sleep)
                     continue
-                raise LLMError(
+                raise _fail(
                     "network",
                     f"provider injoignable ({cfg.provider}) : "
                     f"{redact_secrets(str(reason), (self._api_key or '',))}",
-                    provider=cfg.provider) from None
-            if status >= 500 and attempts < 2:  # 1 retry sur 5xx
+                    model_status="inconnu") from None
+            provider_request_id = _provider_request_id(resp_headers, raw)
+            if status >= 500 and len(records) < 1:
+                # 1 retry sur 5xx ; la tentative reste consignée.
+                _record("http_5xx_retry", status, attempt_started,
+                        provider_request_id)
                 if self.retry_sleep:
                     time.sleep(self.retry_sleep)
                 continue
             if status < 200 or status >= 300:
-                raise self._http_error(status, raw)
+                _record("http_error", status, attempt_started,
+                        provider_request_id)
+                error = self._http_error(status, raw)
+                raise _fail(error.kind, error.message, status=status,
+                            model_status="repondu",
+                            provider_request_id=provider_request_id)
+            _record("ok", status, attempt_started, provider_request_id)
             break
         latency = time.monotonic() - started
         try:
             data = json.loads(raw.decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
-            raise LLMError("invalid_response",
-                           "réponse du provider non-JSON",
-                           provider=cfg.provider) from None
-        text, model_returned, usage = self._parse_response(data)
+            raise _fail("invalid_response",
+                        "réponse du provider non-JSON",
+                        model_status="repondu",
+                        provider_request_id=provider_request_id) from None
+        try:
+            text, model_returned, usage = self._parse_response(data)
+        except LLMError as exc:
+            raise _fail(exc.kind, exc.message, model_status="repondu",
+                        provider_request_id=provider_request_id) from None
+        if provider_request_id is None and isinstance(data, dict):
+            candidate = data.get("id")
+            if isinstance(candidate, str) and candidate:
+                provider_request_id = candidate
         return LLMResult(
             text=text, provider=cfg.provider, model_id=cfg.model_id,
             model_returned=model_returned, usage=usage,
             latency_seconds=round(latency, 6),
-            attempts=attempts,
+            attempts=len(records),
             raw_response=redact_secrets(data, (self._api_key or "",)),
+            attempt_records=tuple(records),
+            provider_request_id=provider_request_id,
         )
 
+
+def _provider_request_id(headers: dict | None, raw: bytes) -> str | None:
+    """Identifiant de requête provider quand il en fournit un (0.25)."""
+    for name, value in (headers or {}).items():
+        if str(name).lower() in ("x-request-id", "request-id",
+                                 "x-amzn-requestid", "cf-ray"):
+            if value:
+                return str(value)
+    return None
 
 
 def make_client(config: LLMConfig, session_secrets: dict | None = None,

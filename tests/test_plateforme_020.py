@@ -85,7 +85,7 @@ class PlateformeVisuelleTest(unittest.TestCase):
     def test_health_annonce_plateforme(self):
         status, body = handle("GET", "/api/health", {}, None, self.ctx)
         self.assertEqual(status, 200)
-        self.assertEqual(body["version"], "0.22.0")
+        self.assertEqual(body["version"], "0.25.1")
         self.assertEqual(
             body["plateforme_visuelle"]["route"],
             "GET /api/visual/overview")

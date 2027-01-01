@@ -46,7 +46,7 @@ from typing import Any
 
 from experiment.llm_gateway import LLMError
 
-VERSION = "0.22.0"
+VERSION = "0.25.1"
 ARMS = [
     "present_only",
     "memory",
@@ -221,7 +221,17 @@ class AppContext:
                     "Le runtime d'instance (integration.runtime) est "
                     f"indisponible : {type(exc).__name__}: {exc}",
                 ) from exc
-            runtime = InstanceRuntime(registry, instance_id)
+            try:
+                runtime = InstanceRuntime(registry, instance_id)
+            except Exception as exc:
+                # 0.25 (volet base) : perte de base = erreur nommée
+                # et health dégradé, jamais fausse genèse servie.
+                if type(exc).__name__ == "MissingDatabaseError":
+                    raise _err(
+                        503, getattr(exc, "status", "base_manquante"),
+                        f"Health dégradé, ouverture refusée : {exc}",
+                    ) from exc
+                raise
             self._runtimes[instance_id] = runtime
             return runtime
 
@@ -579,15 +589,33 @@ def _health(ctx: AppContext) -> tuple[int, dict]:
     available = ctx.registry_available
     count = None
     counts = None
+    degraded_instances = []
     if available:
         try:
             with ctx.lock:
                 counts = ctx.registry.counts()
                 count = counts["total"]
+                # 0.25 (volet base) : constat matériel par instance
+                # (listing seul, aucun moteur ouvert) — une instance
+                # existante ayant perdu une base dégrade le health.
+                for inst in ctx.registry.list_instances():
+                    material = ctx.registry.material_state(
+                        inst["instance_id"])
+                    if material["degraded"]:
+                        degraded_instances.append({
+                            "instance_id": inst["instance_id"],
+                            "missing_databases": (
+                                material["missing"]
+                                + material["empty"]),
+                            "status": "base_manquante",
+                        })
         except Exception:
             count = None
     return 200, {
-        "ok": available,
+        "ok": bool(available and not degraded_instances),
+        "status": ("ok" if available and not degraded_instances
+                   else "degraded"),
+        "degraded_instances": degraded_instances,
         "service": "muse-observatory",
         "version": VERSION,
         "runtime_available": available,
@@ -634,20 +662,30 @@ def _health(ctx: AppContext) -> tuple[int, dict]:
                                  "aucune décision"),
         },
         "plateforme_visuelle": {
-            "version": "plateforme-visuelle-0.22.0",
+            "version": "plateforme-visuelle-0.25.1",
             "route": "GET /api/visual/overview",
             "flux_temps_reel": "GET /api/visual/stream (SSE, diffs réels)",
             "routes": ["/api/visual/blocks", "/api/visual/events",
                        "/api/visual/event", "/api/visual/engines",
                        "/api/visual/engine", "/api/visual/cohorts",
                        "/api/visual/series", "/api/visual/anomalies",
-                       "/api/visual/search", "/api/visual/stream"],
-            "note": ("plateforme spectaculaire type mempool : tous les "
+                       "/api/visual/search", "/api/visual/correlation",
+                       "/api/visual/stream"],
+            "note": ("plateforme MUSE identité Nuit lagune : tous les "
                      "blocs, pages moteurs/cohortes/événements/"
                      "sondes/anomalies/résultats, graphiques, "
                      "recherche globale, flux SSE animé ; lecture "
                      "seule, aucun appel modèle déclenché par "
                      "l'affichage"),
+        },
+        "correlation": {
+            "version": "correlation-0.25.1",
+            "route": "GET /api/visual/correlation?id=<correlation_id>",
+            "note": ("correlation_id né à chaque opération de vie, "
+                     "propagé journal/identity/provenance/CHRONOS/TDI, "
+                     "hashé (schéma v2) ; causation_id mécanique "
+                     "distinct de la succession ; antérieurs à 0.24 "
+                     "null, non reconstruits"),
         },
         "signature": {
             "algorithm": "Ed25519",
@@ -863,10 +901,15 @@ def _instance_post(ctx: AppContext, instance_id: str, action: str,
         runtime = ctx.get_runtime(instance_id)
 
         if action == "interact":
-            _reject_unknown(body, {"text", "actor"})
+            _reject_unknown(body, {"text", "actor", "idempotency_key",
+                                   "retry_of"})
             text = _str_field(body, "text", required=True, max_len=4000)
             actor = _ident_field(body, "actor", default="parfait")
-            return 200, _jsonable(runtime.interact(text, actor=actor))
+            idem = _str_field(body, "idempotency_key", max_len=200)
+            retry_of = _str_field(body, "retry_of", max_len=200)
+            return 200, _jsonable(runtime.interact(
+                text, actor=actor, idempotency_key=idem or None,
+                retry_of=retry_of or None))
 
         if action == "remember":
             _reject_unknown(body, {"kind", "content", "importance", "provenance"})
@@ -2126,6 +2169,8 @@ def handle(method: str, path: str, query: dict | None, body: Any,
                 "anomalies": lambda: _visual.visual_anomalies(
                     ctx.registry, ctx.data_dir),
                 "search": lambda: _visual.visual_search(
+                    ctx.registry, ctx.data_dir, query),
+                "correlation": lambda: _visual.visual_correlation(
                     ctx.registry, ctx.data_dir, query),
             }
             name = segments[2]

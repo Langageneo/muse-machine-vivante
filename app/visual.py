@@ -1,4 +1,4 @@
-"""Plateforme visuelle MUSE 0.22 — agrégation LECTURE SEULE.
+"""Plateforme visuelle MUSE 0.23 — agrégation LECTURE SEULE.
 
 Inspiration mempool.space : blocs d'instances (hauteur = événements
 journalisés, tête de chaîne), flux d'événements, moteurs et activité
@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 from collections import Counter
 from pathlib import Path
 
-VISUAL_VERSION = "plateforme-visuelle-0.22.0"
+VISUAL_VERSION = "plateforme-visuelle-0.25.1"
 
 # Cohortes par préfixe de nom d'instance (registre réel). L'ordre
 # compte : premier préfixe qui correspond.
@@ -215,7 +215,7 @@ RESULTS = {
 
 
 # ---------------------------------------------------------------------------
-# 0.21 — plateforme spectaculaire type mempool.
+# 0.21 — plateforme MUSE identité Nuit lagune.
 #
 # Un seul snapshot lecture seule alimente toutes les pages : blocs (toutes
 # les instances), événements, moteurs, cohortes, séries, anomalies,
@@ -479,6 +479,8 @@ def _scan_instance(data_dir: Path, inst: dict) -> tuple[dict, list[dict]]:
                     "recorded_at": r["recorded_at"],
                     "parent_id": r["parent_id"],
                     "cause": r["cause"],
+                    "correlation_id": (r["correlation_id"] if "correlation_id" in r.keys() else None),
+                    "causation_id": (r["causation_id"] if "causation_id" in r.keys() else None),
                     "payload": payload if isinstance(payload, dict) else {},
                     "prev_hash": r["prev_hash"],
                     "hash": r["hash"],
@@ -505,6 +507,8 @@ def _scan_instance(data_dir: Path, inst: dict) -> tuple[dict, list[dict]]:
             "recorded_at": r["recorded_at"],
             "hash": r["hash"], "prev_hash": r["prev_hash"],
             "cause": r["cause"],
+            "correlation_id": r.get("correlation_id"),
+            "causation_id": r.get("causation_id"),
         })
     block = {
         "instance_id": iid, "name": name, "cohort": _cohort(name),
@@ -978,7 +982,8 @@ def visual_search(registry, data_dir, query: dict) -> dict:
               or q in b["cohort"].lower()][:30]
     events = [_public_event(e) for e in snap["events"]
               if q in e["hash"].lower() or q in e["type"].lower()
-              or q in e["name"].lower()][:30]
+              or q in e["name"].lower()
+              or q in (e.get("correlation_id") or "").lower()][:30]
     cohorts = [c for c in snap["cohorts"] if q in c["label"].lower()]
     engines = [r for r in _engine_rows(snap)
                if q in r["name"].lower() or q in r["module"].lower()]
@@ -986,6 +991,31 @@ def visual_search(registry, data_dir, query: dict) -> dict:
             "cohorts": cohorts,
             "engines": [{k: r[k] for k in ("name", "module", "events")}
                         for r in engines]}
+
+
+def visual_correlation(registry, data_dir, query: dict) -> dict:
+    """Fil complet d'une opération (0.24), toutes instances confondues.
+
+    Succession (révision/prev_hash) et causation mécanique
+    (causation_id) sont rendues séparément ; les événements
+    antérieurs à 0.24 portent null, jamais reconstruits.
+    """
+    snap = snapshot(registry, data_dir)
+    cid = (query.get("id") or query.get("correlation_id") or "").strip()
+    events = [e for e in snap["events"]
+              if e.get("correlation_id") == cid]
+    events.sort(key=lambda e: (e["recorded_at"] or "", e["revision"]))
+    return {
+        "version": VISUAL_VERSION,
+        "correlation_id": cid or None,
+        "nature": "computed",
+        "events": [_public_event(e) for e in events],
+        "instances": sorted({e["instance_id"] for e in events}),
+        "engines_traversed": sorted({e["engine"] for e in events}),
+        "note": ("causation_id = production mécanique "
+                 "intra-opération ; révision/prev_hash = succession "
+                 "seule ; antérieurs à 0.24 : correlation null"),
+    }
 
 
 def stream_events(registry, data_dir, *, max_seconds: float = 3600.0):
