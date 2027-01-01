@@ -1,0 +1,549 @@
+{
+  "demo": "scope_025_volet3",
+  "date": "2026-12-31",
+  "instance_id": "6a2667e4-288e-462b-a511-5be8c181a74f",
+  "instance_name": "SCOPE-025 — démonstration fil composé",
+  "data_dir": "/tmp/muse-025-scope-demo/data",
+  "model": {
+    "provider": "ollama",
+    "model_id": "qwen2.5:1.5b",
+    "base_url": "http://127.0.0.1:11434",
+    "temperature": 0.0,
+    "seed": 42,
+    "timeout_seconds": 300.0
+  },
+  "scope_action": "vie_composee_demo_025",
+  "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+  "steps": {
+    "warmup_test_llm": {
+      "ok": true,
+      "journalized": true,
+      "call_id": "3be89d8e-1e1b-4196-bd8d-c8c7431893dc",
+      "provider": "ollama",
+      "model_id": "qwen2.5:1.5b",
+      "model_returned": "qwen2.5:1.5b",
+      "output": "OK",
+      "usage": {
+        "prompt_tokens": 165,
+        "completion_tokens": 2,
+        "total_tokens": 167
+      },
+      "latency_seconds": 49.520429,
+      "key_source": null
+    },
+    "interact_avant_scope": {
+      "event_id": "f745ada3-de47-4440-aecd-8ca801a1de3f",
+      "instance_id": "6a2667e4-288e-462b-a511-5be8c181a74f",
+      "revision": 3,
+      "schema_version": 2,
+      "type": "interaction",
+      "occurred_at": "2026-12-31T08:00:00+00:00",
+      "recorded_at": "2026-12-31T08:00:00+00:00",
+      "parent_id": null,
+      "cause": "user_interaction",
+      "correlation_id": "542175d4-a592-4132-80e5-d6df3dee9bfb",
+      "causation_id": null,
+      "payload": {
+        "actor": "parfait",
+        "text": "Nous préparons une démonstration du fil commun.",
+        "idempotency_key": null,
+        "correlation": {
+          "version": "correlation-0.24.0",
+          "correlation_id": "542175d4-a592-4132-80e5-d6df3dee9bfb",
+          "causation_id": null,
+          "causation_kind": null,
+          "parent_correlation_id": null,
+          "link": null,
+          "operation": "interact",
+          "organs_fed": [
+            "identity",
+            "provenance",
+            "chronos",
+            "tdi001",
+            "journal"
+          ],
+          "note": "causation_id + causation_kind : declenchement_direct = construit depuis le contenu désigné ; precedent_intra_operation = précédent du fil, production non prouvée ; orchestration = parent explicite de la machine. La succession (révision/prev_hash) seule ne prouve aucune causalité, et aucun de ces liens n'est une causalité comportementale ou scientifique",
+          "organs_fed_scope": "fait_constate_par_ecriture"
+        }
+      },
+      "prev_hash": "bb69851bd75bbeb406ba23bdf780848f53e3dd93bc89fff4e15ce1d2e8162ed3",
+      "hash": "f30ad2c5c0a2675410ce3a3862b593fe5bc29559787bdec8c615282adf1ae85d"
+    },
+    "remember_avant_scope": {
+      "memory_id": "5761eecf-d714-4510-9e96-3275e0b781e1",
+      "user_id": "parfait",
+      "kind": "note",
+      "content": "Le fil doit traverser toute l'opération composée.",
+      "importance": 3,
+      "provenance": "user_explicit",
+      "occurred_at": "2026-12-31T08:00:00+00:00",
+      "recorded_at": "2026-12-31T08:00:00+00:00",
+      "supersedes": null,
+      "action_id": null
+    },
+    "advance_time_2j": {
+      "trajectory_persisted": {
+        "cause": "advance_time",
+        "persisted": true,
+        "profile_digest": "29d54d90b2c0cabf01995084f7805c81de34a61be96bfff0e421936d380c6271",
+        "sample_size": 2
+      },
+      "clock": {
+        "mode": "virtual",
+        "now_iso": "2027-01-02T08:00:00+00:00",
+        "monotonic": 172800.0
+      },
+      "absence": true,
+      "chronos": {
+        "phase": "initializing",
+        "attention_level": 0,
+        "observed_at": "2027-01-02T08:00:00+00:00",
+        "elapsed_since_previous_cycle_seconds": 172800.0,
+        "recovered_after_restart": false,
+        "state_digest": "7d1fe3fac367395cb04838288f0721089df1fb187c350e6d74fb002822fc8686"
+      }
+    },
+    "tick": {
+      "phase": "initializing",
+      "attention_level": 0,
+      "observed_at": "2027-01-02T08:00:00+00:00",
+      "state_digest": "23a1466e4e1e6a6dcc5ffdb61cbb4e48eb8837799ba75ac7c7e48aa97475dfa4",
+      "heartbeat_error": null,
+      "trajectory_profile": {
+        "engine": "0.4",
+        "computed_at": "2027-01-02T08:00:00+00:00",
+        "sample_size": 3,
+        "phase_counts": {
+          "initializing": 3
+        },
+        "transitions": {},
+        "phase_durations_seconds": {
+          "initializing": {
+            "count": 3,
+            "mean": 57600.0,
+            "max": 172800.0
+          }
+        },
+        "attention_rate": 0.0,
+        "high_attention_streak": 0,
+        "historical_priority_bonus": 0,
+        "trajectory_digest": "3c112be576290e71004568740076b02710ed97b743522566e6f192fb2d1b6d87",
+        "digest_mismatches": [],
+        "digest_verified": true
+      },
+      "trajectory_persisted": {
+        "cause": "tick",
+        "persisted": true,
+        "profile_digest": "cafbd84ea0973b15a036abc7a870aa19c6a82c276395e7ffbcd4e37d69f22919",
+        "sample_size": 3
+      },
+      "mnemos_counts": {
+        "total": 1,
+        "available_at_t": 1,
+        "by_origin": {
+          "operateur": 1,
+          "self": 0,
+          "relation": 0
+        },
+        "available_by_origin": {
+          "operateur": 1,
+          "self": 0,
+          "relation": 0
+        },
+        "forgotten": 0,
+        "consolidations": 0
+      },
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54"
+    },
+    "act_free": {
+      "action_id": "69de7e9f-6f62-435f-b5a8-1c91c4cd0204",
+      "mode": "llm_free",
+      "autonomy_version": "autonomy-0.13.0",
+      "situation": "Deux jours ont passé. Choisis librement ta prochaine action dans ce laboratoire.",
+      "objective": null,
+      "work_id": null,
+      "action": "continuer à travailler sur le fil composé",
+      "justification": "le laboratoire a été créé pour ce type de tâches, et je suis actuellement en train de travailler sur le fil composé. Je préfère continuer à y travailler plutôt que de me déplacer.",
+      "consequence_attendue": "maintenir la concentration et la productivité dans le laboratoire",
+      "confidence": null,
+      "created_at": "2027-01-02T08:00:00+00:00",
+      "arm": "memory_time",
+      "call_id": "26d69335-e6b7-42c5-ba49-a9c25ba7c173",
+      "provider": "ollama",
+      "model_id": "qwen2.5:1.5b",
+      "model_returned": "qwen2.5:1.5b",
+      "usage": {
+        "prompt_tokens": 2420,
+        "completion_tokens": 95,
+        "total_tokens": 2515
+      },
+      "latency_seconds": 137.395722,
+      "context_hash": "f5bf3b871d415ec0b2059b9a94fd09572f37937af44cd1d74f7e5e99b4ce17e9",
+      "context_provenance": [
+        {
+          "kind": "memory",
+          "id": "5761eecf-d714-4510-9e96-3275e0b781e1",
+          "origin": "operateur",
+          "age_seconds": 172800.0,
+          "temporal_salience": 0.573917
+        },
+        {
+          "kind": "temporal_state",
+          "id": "2027-01-02T08:00:00+00:00"
+        },
+        {
+          "kind": "temporal_self",
+          "id": "2027-01-02T08:00:00+00:00",
+          "age_seconds": 172800.0
+        },
+        {
+          "kind": "mnemos",
+          "id": "2027-01-02T08:00:00+00:00",
+          "available_at_t": 1,
+          "excluded_total": 0
+        },
+        {
+          "kind": "self_snapshot",
+          "id": "cae378a7-7713-4ea3-9641-f8f1e68a87cf",
+          "snapshot_hash": "052a623e60404c5a4d302980b35e2489598c1d9a577d2542c46d634826a59c61"
+        }
+      ],
+      "event_id": "938d967b-fb63-4a2d-8914-5df127187a61"
+    },
+    "write_self_memory": {
+      "autonomy_version": "autonomy-0.13.0",
+      "arm": "memory_time",
+      "call_id": "6195df85-c97e-4e9c-8c71-4fe4bb17d25e",
+      "provider": "ollama",
+      "model_id": "qwen2.5:1.5b",
+      "model_returned": "qwen2.5:1.5b",
+      "usage": {
+        "prompt_tokens": 3232,
+        "completion_tokens": 7,
+        "total_tokens": 3239
+      },
+      "latency_seconds": 78.305824,
+      "context_hash": "1d7e0812e4d48688b08f3444a7ee5501d1682b9ef7bc4fe8f81266b47c219143",
+      "context_provenance": [
+        {
+          "kind": "memory",
+          "id": "5761eecf-d714-4510-9e96-3275e0b781e1",
+          "origin": "operateur",
+          "age_seconds": 172800.0,
+          "temporal_salience": 0.573917
+        },
+        {
+          "kind": "decision",
+          "id": "69de7e9f-6f62-435f-b5a8-1c91c4cd0204",
+          "mode": "llm_free"
+        },
+        {
+          "kind": "temporal_state",
+          "id": "2027-01-02T08:00:00+00:00"
+        },
+        {
+          "kind": "temporal_self",
+          "id": "2027-01-02T08:00:00+00:00",
+          "age_seconds": 172800.0
+        },
+        {
+          "kind": "mnemos",
+          "id": "2027-01-02T08:00:00+00:00",
+          "available_at_t": 1,
+          "excluded_total": 0
+        },
+        {
+          "kind": "self_snapshot",
+          "id": "faf19c44-b947-4aae-86d6-fb03884b7e1e",
+          "snapshot_hash": "617a4851e6ee0f4d62663d1829023f2a80dd100e0eaa88dc9b0514598eab836c"
+        }
+      ],
+      "trigger": {
+        "note": "Ce que je retiens de cette opération composée."
+      },
+      "raison": null,
+      "retained": false,
+      "memory": null,
+      "event_id": "7fd4f04b-035f-42af-9e6d-835b49f44ba2"
+    },
+    "interact_apres_scope": {
+      "event_id": "c12adb71-9cae-44b8-af64-1f7b159558f4",
+      "instance_id": "6a2667e4-288e-462b-a511-5be8c181a74f",
+      "revision": 15,
+      "schema_version": 2,
+      "type": "interaction",
+      "occurred_at": "2027-01-02T08:00:00+00:00",
+      "recorded_at": "2027-01-02T08:00:00+00:00",
+      "parent_id": null,
+      "cause": "user_interaction",
+      "correlation_id": "9a67d5d4-84da-47aa-aa04-68a6b2a35508",
+      "causation_id": null,
+      "payload": {
+        "actor": "parfait",
+        "text": "Opération distincte, après le scope.",
+        "idempotency_key": null,
+        "correlation": {
+          "version": "correlation-0.24.0",
+          "correlation_id": "9a67d5d4-84da-47aa-aa04-68a6b2a35508",
+          "causation_id": null,
+          "causation_kind": null,
+          "parent_correlation_id": null,
+          "link": null,
+          "operation": "interact",
+          "organs_fed": [
+            "identity",
+            "provenance",
+            "chronos",
+            "tdi001",
+            "journal"
+          ],
+          "note": "causation_id + causation_kind : declenchement_direct = construit depuis le contenu désigné ; precedent_intra_operation = précédent du fil, production non prouvée ; orchestration = parent explicite de la machine. La succession (révision/prev_hash) seule ne prouve aucune causalité, et aucun de ces liens n'est une causalité comportementale ou scientifique",
+          "organs_fed_scope": "fait_constate_par_ecriture"
+        }
+      },
+      "prev_hash": "a070d2a9d7b2f8c9bf7a1024d1d407664e38a4530832240511555ee259068401",
+      "hash": "d97e99a1499db70bca3128824a54a654562cad86f4776f1c3a334b89308e0bab"
+    }
+  },
+  "thread_events": [
+    {
+      "revision": 5,
+      "type": "time_advanced",
+      "event_id": "aec8b7a7-c651-46ef-ac5d-d868392d699a",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": null,
+      "causation_kind": null,
+      "operation": "advance_time",
+      "link": null,
+      "parent_correlation_id": null
+    },
+    {
+      "revision": 6,
+      "type": "absence_detected",
+      "event_id": "5971af8b-2a27-4c08-a144-450af9afb657",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "aec8b7a7-c651-46ef-ac5d-d868392d699a",
+      "causation_kind": "orchestration",
+      "operation": "advance_time",
+      "link": null,
+      "parent_correlation_id": null
+    },
+    {
+      "revision": 7,
+      "type": "resumed_after_absence",
+      "event_id": "b217da09-0dd5-4b52-85d3-8aed08332683",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "aec8b7a7-c651-46ef-ac5d-d868392d699a",
+      "causation_kind": "orchestration",
+      "operation": "advance_time",
+      "link": null,
+      "parent_correlation_id": null
+    },
+    {
+      "revision": 8,
+      "type": "tick",
+      "event_id": "51f0f291-945e-484b-8891-6854d35faf44",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "b217da09-0dd5-4b52-85d3-8aed08332683",
+      "causation_kind": "precedent_intra_operation",
+      "operation": "tick",
+      "link": null,
+      "parent_correlation_id": null
+    },
+    {
+      "revision": 9,
+      "type": "self_snapshot",
+      "event_id": "cfd6c09b-1a11-4d1e-8d6a-1ecbaceda899",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "51f0f291-945e-484b-8891-6854d35faf44",
+      "causation_kind": "precedent_intra_operation",
+      "operation": "self_snapshot",
+      "link": null,
+      "parent_correlation_id": null
+    },
+    {
+      "revision": 10,
+      "type": "llm_call",
+      "event_id": "f270b025-78f7-49aa-a8c1-38deca4f119b",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "cfd6c09b-1a11-4d1e-8d6a-1ecbaceda899",
+      "causation_kind": "precedent_intra_operation",
+      "operation": "llm_call",
+      "link": null,
+      "parent_correlation_id": null
+    },
+    {
+      "revision": 11,
+      "type": "free_action",
+      "event_id": "938d967b-fb63-4a2d-8914-5df127187a61",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "f270b025-78f7-49aa-a8c1-38deca4f119b",
+      "causation_kind": "declenchement_direct",
+      "operation": "free_action",
+      "link": null,
+      "parent_correlation_id": null
+    },
+    {
+      "revision": 12,
+      "type": "self_snapshot",
+      "event_id": "feb6cf90-33e3-4d93-ac0d-5742b60d5629",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "938d967b-fb63-4a2d-8914-5df127187a61",
+      "causation_kind": "precedent_intra_operation",
+      "operation": "self_snapshot",
+      "link": null,
+      "parent_correlation_id": null
+    },
+    {
+      "revision": 13,
+      "type": "llm_call",
+      "event_id": "acca06e1-eecc-4fed-9110-57bae5db4426",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "feb6cf90-33e3-4d93-ac0d-5742b60d5629",
+      "causation_kind": "precedent_intra_operation",
+      "operation": "llm_call",
+      "link": null,
+      "parent_correlation_id": null
+    },
+    {
+      "revision": 14,
+      "type": "self_memory_declined",
+      "event_id": "7fd4f04b-035f-42af-9e6d-835b49f44ba2",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "acca06e1-eecc-4fed-9110-57bae5db4426",
+      "causation_kind": "declenchement_direct",
+      "operation": "self_memory_declined",
+      "link": null,
+      "parent_correlation_id": null
+    }
+  ],
+  "all_events": [
+    {
+      "revision": 1,
+      "type": "genesis",
+      "event_id": "186d21cb-52db-452f-a544-869cc9f2b27a",
+      "correlation_id": "dfee2ab2-8707-48d3-93b9-8395c01d1de7",
+      "causation_id": null
+    },
+    {
+      "revision": 2,
+      "type": "llm_call",
+      "event_id": "8f96c59c-05e5-471f-b1fe-beeaafde0355",
+      "correlation_id": "fc2db2b5-c9e6-456a-b4ed-e6ef456ca4f9",
+      "causation_id": null
+    },
+    {
+      "revision": 3,
+      "type": "interaction",
+      "event_id": "f745ada3-de47-4440-aecd-8ca801a1de3f",
+      "correlation_id": "542175d4-a592-4132-80e5-d6df3dee9bfb",
+      "causation_id": null
+    },
+    {
+      "revision": 4,
+      "type": "memory_recorded",
+      "event_id": "acfebdb8-6a0d-432b-8c61-353dc81aaef5",
+      "correlation_id": "d08fe39d-7cb2-4054-8db4-ac73fbb2dc71",
+      "causation_id": null
+    },
+    {
+      "revision": 5,
+      "type": "time_advanced",
+      "event_id": "aec8b7a7-c651-46ef-ac5d-d868392d699a",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": null
+    },
+    {
+      "revision": 6,
+      "type": "absence_detected",
+      "event_id": "5971af8b-2a27-4c08-a144-450af9afb657",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "aec8b7a7-c651-46ef-ac5d-d868392d699a"
+    },
+    {
+      "revision": 7,
+      "type": "resumed_after_absence",
+      "event_id": "b217da09-0dd5-4b52-85d3-8aed08332683",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "aec8b7a7-c651-46ef-ac5d-d868392d699a"
+    },
+    {
+      "revision": 8,
+      "type": "tick",
+      "event_id": "51f0f291-945e-484b-8891-6854d35faf44",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "b217da09-0dd5-4b52-85d3-8aed08332683"
+    },
+    {
+      "revision": 9,
+      "type": "self_snapshot",
+      "event_id": "cfd6c09b-1a11-4d1e-8d6a-1ecbaceda899",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "51f0f291-945e-484b-8891-6854d35faf44"
+    },
+    {
+      "revision": 10,
+      "type": "llm_call",
+      "event_id": "f270b025-78f7-49aa-a8c1-38deca4f119b",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "cfd6c09b-1a11-4d1e-8d6a-1ecbaceda899"
+    },
+    {
+      "revision": 11,
+      "type": "free_action",
+      "event_id": "938d967b-fb63-4a2d-8914-5df127187a61",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "f270b025-78f7-49aa-a8c1-38deca4f119b"
+    },
+    {
+      "revision": 12,
+      "type": "self_snapshot",
+      "event_id": "feb6cf90-33e3-4d93-ac0d-5742b60d5629",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "938d967b-fb63-4a2d-8914-5df127187a61"
+    },
+    {
+      "revision": 13,
+      "type": "llm_call",
+      "event_id": "acca06e1-eecc-4fed-9110-57bae5db4426",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "feb6cf90-33e3-4d93-ac0d-5742b60d5629"
+    },
+    {
+      "revision": 14,
+      "type": "self_memory_declined",
+      "event_id": "7fd4f04b-035f-42af-9e6d-835b49f44ba2",
+      "correlation_id": "cbfcc36c-35f5-49df-a019-5f55edcccf54",
+      "causation_id": "acca06e1-eecc-4fed-9110-57bae5db4426"
+    },
+    {
+      "revision": 15,
+      "type": "interaction",
+      "event_id": "c12adb71-9cae-44b8-af64-1f7b159558f4",
+      "correlation_id": "9a67d5d4-84da-47aa-aa04-68a6b2a35508",
+      "causation_id": null
+    }
+  ],
+  "journal_verify": {
+    "valid": true,
+    "count": 15,
+    "head_hash": "d97e99a1499db70bca3128824a54a654562cad86f4776f1c3a334b89308e0bab",
+    "empty": false,
+    "segments": [
+      {
+        "instance_id": "6a2667e4-288e-462b-a511-5be8c181a74f",
+        "valid": true,
+        "chain_valid": true,
+        "causation_valid": true,
+        "orphan_causations": [],
+        "qualified_causations": [],
+        "count": 15,
+        "head_hash": "d97e99a1499db70bca3128824a54a654562cad86f4776f1c3a334b89308e0bab",
+        "empty": false
+      }
+    ],
+    "global_single_chain_valid": true,
+    "contract": "segments+liaison ; global vrai pour clones 0.18+, référentiel pour clones historiques"
+  },
+  "note": "un seul correlation_id pour advance_time (CHRONOS) -> tick -> self_snapshot -> llm_call -> free_action -> self_snapshot -> llm_call -> mémoire auto-écrite ou refus journalisé ; opérations hors scope = fils distincts, aucune fusion inventée"
+}
